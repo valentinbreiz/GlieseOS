@@ -2,13 +2,15 @@ using System;
 using Aura.UI;
 using Cosmos.Kernel.System.Diagnostics;
 using Cosmos.Kernel.System.Graphics;
+using Cosmos.Kernel.System.Input;
 using Sys = Cosmos.Kernel.System;
 
 namespace GlieseOS;
 
 /// <summary>
 /// The GlieseOS kernel. Takes the watch's panel, starts the UI kit on it and shows the watch
-/// face: a pass reads the time, and a frame is drawn when the face changed.
+/// face: a pass reads the time and the pointer, and a frame is drawn when the face changed or
+/// the pointer did.
 /// </summary>
 public class Kernel : Sys.Kernel
 {
@@ -18,6 +20,9 @@ public class Kernel : Sys.Kernel
 
     private Canvas? _canvas;
     private WatchFace? _face;
+
+    /// <summary>The mouse that stands in for the finger, null in a kernel built without mouse support.</summary>
+    private TouchPointer? _pointer;
 
     protected override void BeforeRun()
     {
@@ -33,6 +38,9 @@ public class Kernel : Sys.Kernel
             Gui.Initialize(canvas, WatchFont.Load(lineHeight));
             _face = new WatchFace(canvas.Width, canvas.Height);
             _canvas = canvas;
+
+            // CosmosEnableMouse in the project says whether the kernel reads a mouse.
+            _pointer = MouseManager.IsEnabled ? new TouchPointer(canvas.Width, canvas.Height) : null;
 
             Log.WriteString("[GlieseOS] panel ");
             Log.WriteNumber(canvas.Width);
@@ -51,6 +59,7 @@ public class Kernel : Sys.Kernel
     {
         Canvas? canvas = _canvas;
         WatchFace? face = _face;
+        TouchPointer? pointer = _pointer;
         if (canvas is null || face is null)
         {
             Stop();
@@ -66,12 +75,16 @@ public class Kernel : Sys.Kernel
                 // A pass does not wait for the next one: Cosmos's wait halts the CPU until an
                 // interrupt, and nothing says yet that the watch's timer raises one.
                 bool timeChanged = face.Tick(DateTime.Now);
-                if (!face.RefreshDirty())
+                bool pointerChanged = pointer is not null && pointer.Update();
+                if (!face.RefreshDirty() && !pointerChanged)
                 {
                     continue;
                 }
 
+                // Composing the frame puts the face back over the whole panel, so the mark of
+                // the frame before is gone: the pointer is marked on top of it, last.
                 Gui.Windows.DrawWindows();
+                pointer?.Draw(canvas);
                 canvas.Display();
 
                 if (!timeChanged)
@@ -85,7 +98,7 @@ public class Kernel : Sys.Kernel
 
                 // A frame leaves garbage (the time's text, its glyphs), and the collector
                 // otherwise runs only once memory is out: collect when the time changed, which
-                // is once a minute.
+                // is once a minute, and not at each frame the pointer asks for.
                 MemoryDiagnostics.Collect();
             }
         }
