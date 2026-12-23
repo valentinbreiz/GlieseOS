@@ -85,3 +85,5 @@ The UEFI will find `BOOTAA64.EFI` (Limine), which loads `GlieseOS.elf` from the 
 GlieseOS is under the [BSD 3-Clause License](LICENSE).
 
 The watch's font (`Resources/Fonts/OpenSans-Regular.ttf`) is Open Sans Regular 3.003, copyright 2020 The Open Sans Project Authors, under the [SIL Open Font License 1.1](Resources/Fonts/OFL.txt). It is the file of [googlefonts/opensans](https://github.com/googlefonts/opensans) as published there (`fonts/ttf/`, commit `bd7e376`), and the kernel embeds the license with it.
+
+The skin (`Resources/Themes/`) and the layouts of the apps (`Resources/Apps/`) are those of [PegasiOS](https://github.com/valentinbreiz/PegasiOS), copyright 2026 valentinbreiz, under the BSD 3-Clause license: the files of `src/PegasiOS/Resources/Themes/` and of `apps/<Name>/<Name>.xml` as that repository has them at commit `b82b3d2`. `src/Ui/AccentPainter.cs` is its `src/PegasiOS/Shell/AccentPainter.cs`, with an accent given as two colors.

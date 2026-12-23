@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using Aura.UI;
 using Cosmos.Kernel.System.Diagnostics;
 using Cosmos.Kernel.System.Graphics;
@@ -8,9 +9,9 @@ using Sys = Cosmos.Kernel.System;
 namespace GlieseOS;
 
 /// <summary>
-/// The GlieseOS kernel. Takes the watch's panel, starts the UI kit on it and shows the watch
-/// face: a pass reads the time and the pointer, and a frame is drawn when the face changed or
-/// the pointer did.
+/// The GlieseOS kernel. Takes the watch's panel, starts the UI kit on it and shows the watch's
+/// shell, its face first: a pass reads the time and the pointer, and a frame is drawn when
+/// what is shown changed or the pointer did.
 /// </summary>
 public class Kernel : Sys.Kernel
 {
@@ -18,11 +19,21 @@ public class Kernel : Sys.Kernel
     private const int MinLineHeight = 8;
     private const int MaxLineHeight = 255;
 
+    /// <summary>
+    /// The width and the height of the panel shown on a screen that is not square, which is
+    /// not the watch's: the 41 mm Pixel Watch 3's.
+    /// </summary>
+    private const int VirtualPanel = 408;
+
     private Canvas? _canvas;
-    private WatchFace? _face;
+    private WatchShell? _shell;
 
     /// <summary>The mouse that stands in for the finger, null in a kernel built without mouse support.</summary>
     private TouchPointer? _pointer;
+
+    /// <summary>The frames drawn since the minute changed, and the time they took, for the log.</summary>
+    private int _frames;
+    private long _frameTicks;
 
     protected override void BeforeRun()
     {
@@ -30,13 +41,16 @@ public class Kernel : Sys.Kernel
         {
             Canvas canvas = Canvas.GetFullScreen();
 
-            // The dial is the largest circle the panel holds, and the text is sized from it.
-            int diameter = Math.Min(canvas.Width, canvas.Height);
-            int lineHeight = Math.Clamp(diameter / WatchFace.LinesPerDial, MinLineHeight, MaxLineHeight);
+            // The watch's panel is square, and the dial is the circle it holds. A screen that is
+            // not square is a virtual machine's: the shell shows the watch's panel in its middle.
+            int panel = canvas.Width == canvas.Height
+                ? canvas.Width
+                : Math.Min(VirtualPanel, Math.Min(canvas.Width, canvas.Height));
+            int lineHeight = Math.Clamp(panel / WatchFace.LinesPerDial, MinLineHeight, MaxLineHeight);
 
             // The kit's components are created once it has started.
             Gui.Initialize(canvas, WatchFont.Load(lineHeight));
-            _face = new WatchFace(canvas.Width, canvas.Height);
+            _shell = new WatchShell(canvas.Width, canvas.Height, panel);
             _canvas = canvas;
 
             // CosmosEnableMouse in the project says whether the kernel reads a mouse.
@@ -46,6 +60,10 @@ public class Kernel : Sys.Kernel
             Log.WriteNumber(canvas.Width);
             Log.WriteString("x");
             Log.WriteNumber(canvas.Height);
+            Log.WriteString(", the watch's ");
+            Log.WriteNumber(panel);
+            Log.WriteString("x");
+            Log.WriteNumber(panel);
             Log.WriteString("\n");
         }
         catch (Exception ex)
@@ -58,9 +76,9 @@ public class Kernel : Sys.Kernel
     protected override void Run()
     {
         Canvas? canvas = _canvas;
-        WatchFace? face = _face;
+        WatchShell? shell = _shell;
         TouchPointer? pointer = _pointer;
-        if (canvas is null || face is null)
+        if (canvas is null || shell is null)
         {
             Stop();
             return;
@@ -74,32 +92,40 @@ public class Kernel : Sys.Kernel
             {
                 // A pass does not wait for the next one: Cosmos's wait halts the CPU until an
                 // interrupt, and nothing says yet that the watch's timer raises one.
-                bool timeChanged = face.Tick(DateTime.Now);
                 bool pointerChanged = pointer is not null && pointer.Update();
-                if (!face.RefreshDirty() && !pointerChanged)
+                bool shellChanged = shell.Update(DateTime.Now);
+                if (!shellChanged && !pointerChanged)
                 {
                     continue;
                 }
 
-                // Composing the frame puts the face back over the whole panel, so the mark of
-                // the frame before is gone: the pointer is marked on top of it, last.
+                // Composing the frame puts what is shown back over the whole screen, so the
+                // mark of the frame before is gone: the pointer is marked on top of it, last.
+                long started = Stopwatch.GetTimestamp();
                 Gui.Windows.DrawWindows();
                 pointer?.Draw(canvas);
                 canvas.Display();
+                _frames++;
+                _frameTicks += Stopwatch.GetTimestamp() - started;
 
-                if (!timeChanged)
+                if (!shell.MinuteChanged)
                 {
                     continue;
                 }
 
                 Log.WriteString("[GlieseOS] face ");
-                Log.WriteString(face.Time);
+                Log.WriteString(shell.Time);
                 Log.WriteString("\n");
+                WriteFrames();
 
-                // A frame leaves garbage (the time's text, its glyphs), and the collector
-                // otherwise runs only once memory is out: collect when the time changed, which
-                // is once a minute, and not at each frame the pointer asks for.
+                // A frame leaves garbage (the time's text, a line cut to its row), and the
+                // collector otherwise runs only once memory is out: collect when the time
+                // changed, which is once a minute, and not at each frame.
+                long before = Stopwatch.GetTimestamp();
                 MemoryDiagnostics.Collect();
+                Log.WriteString("[GlieseOS] collected in ");
+                Log.WriteNumber((int)((Stopwatch.GetTimestamp() - before) * 1000 / Stopwatch.Frequency));
+                Log.WriteString(" ms\n");
             }
         }
         catch (Exception ex)
@@ -107,6 +133,18 @@ public class Kernel : Sys.Kernel
             ReportFailure("frame", ex);
             Stop();
         }
+    }
+
+    /// <summary>Writes how many frames the minute that ended had, and how long one took to draw and show.</summary>
+    private void WriteFrames()
+    {
+        Log.WriteString("[GlieseOS] frames ");
+        Log.WriteNumber(_frames);
+        Log.WriteString(", ");
+        Log.WriteNumber(_frames == 0 ? 0 : (int)(_frameTicks * 1000000 / Stopwatch.Frequency / _frames));
+        Log.WriteString(" us each\n");
+        _frames = 0;
+        _frameTicks = 0;
     }
 
     private static void ReportFailure(string stage, Exception ex)
