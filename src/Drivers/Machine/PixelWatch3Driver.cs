@@ -1,0 +1,73 @@
+using System;
+using Cosmos.Kernel.HAL.DriverKit;
+using Cosmos.Kernel.HAL.DriverKit.Buses.Platform;
+using Cosmos.Kernel.HAL.DriverKit.Buses.Synthetic;
+using Cosmos.Kernel.HAL.DriverKit.Resources;
+using GlieseOS.Drivers.I2c;
+using GlieseOS.Drivers.Qualcomm;
+using GlieseOS.Drivers.Touch;
+
+namespace GlieseOS.Drivers.Machine;
+
+/// <summary>
+/// The description of the Pixel Watch 3 for Cosmos's driver kit: the devices of its SoC that
+/// nothing enumerates, published as platform nodes for their drivers to bind.
+/// <para>
+/// Cosmos 3.0.105 lets a kernel publish no platform node and publishes none from a device
+/// tree but a PCI host and virtio devices. So the kernel publishes one synthetic node for the
+/// machine (<see cref="MachineDevices"/>), this driver binds it, and the devices are its
+/// children, named and matched as a device tree would have them. The day Cosmos publishes a
+/// tree's nodes, the tree takes this class's place and the drivers below stay as they are.
+/// </para>
+/// </summary>
+[Driver]
+internal sealed class PixelWatch3Driver : Driver
+{
+    /// <summary>What the root of the watch's device tree says it is.</summary>
+    public const string Compatible = "google,pixel-watch-3";
+
+    /// <summary>The key of the machine's node on the synthetic bus.</summary>
+    public const string Key = "pixel-watch-3";
+
+    /// <summary>Serial engine 1 of the SoC's first QUP wrapper, the I2C bus of the touch controller.</summary>
+    public const ulong TouchBusBase = 0x04A84000;
+    private const ulong TouchBusLength = 0x4000;
+
+    /// <summary>The SoC's clock controller, up to the processor's vote registers.</summary>
+    private const ulong ClockControllerBase = 0x01400000;
+    private const ulong ClockControllerLength = 0x80000;
+
+    /// <summary>The SoC's pin controller: its first sixteen pins, which hold the bus's two.</summary>
+    private const ulong PinControllerBase = 0x00500000;
+    private const ulong PinControllerLength = 0x10000;
+
+    /// <summary>The pins of the touch controller's bus, and the engine's place among their functions.</summary>
+    public const uint TouchBusDataPin = 10;
+    public const uint TouchBusClockPin = 11;
+    public const uint TouchBusPinFunction = 1;
+
+    private readonly DeviceMatch[] _matches = [SyntheticMatch.Key(Key)];
+
+    /// <inheritdoc/>
+    public override string Name => nameof(PixelWatch3Driver);
+
+    /// <inheritdoc/>
+    public override ReadOnlySpan<DeviceMatch> Matches => _matches;
+
+    /// <summary>Publishes the watch's devices. Thread context.</summary>
+    public override ProbeResult Probe(DeviceBinding binding)
+    {
+        // The resources in the order GeniI2cDriver reads them: the engine, the clocks, the pins.
+        DeviceResource[] resources =
+        [
+            DeviceResource.MemoryWindow(TouchBusBase, TouchBusLength),
+            DeviceResource.MemoryWindow(ClockControllerBase, ClockControllerLength),
+            DeviceResource.MemoryWindow(PinControllerBase, PinControllerLength),
+        ];
+        I2cDevice[] devices = [new I2cDevice(Nt38350.ChipAddress, [Nt38350Driver.Compatible])];
+        GeniI2cBoard board = new(TouchBusDataPin, TouchBusClockPin, TouchBusPinFunction, devices, bench: null);
+
+        binding.PublishChild(new PlatformIdentity($"i2c@{TouchBusBase:x}", [GeniI2cDriver.Compatible]), resources, [], board);
+        return ProbeResult.Bound;
+    }
+}

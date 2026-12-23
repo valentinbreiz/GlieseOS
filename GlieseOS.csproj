@@ -14,6 +14,12 @@
     <TargetFramework>net10.0</TargetFramework>
     <OutputType>Exe</OutputType>
     <CosmosKernelClass>GlieseOS.Kernel</CosmosKernelClass>
+    <!-- The watch's drivers (src/Drivers) are written on Cosmos's driver kit, which is
+         experimental: a project that uses it says so with COSMOS0003. -->
+    <NoWarn>$(NoWarn);COSMOS0003</NoWarn>
+    <!-- For the device tree the bootloader hands over, which the kernel reads to know the
+         machine it runs on (src/Drivers/Machine/DeviceTreeRoot.cs). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- The Cosmos release of the packages and of the UI kit: the one of the Sdk attribute above. -->
     <GlieseCosmosVersion>3.0.105</GlieseCosmosVersion>
   </PropertyGroup>
@@ -44,6 +50,24 @@
   <Target Name="CheckAuraUIClone" BeforeTargets="Restore;CollectPackageReferences;BeforeBuild" Condition="!Exists('$(AuraUIProject)')">
     <Error Text="Aura.UI was not found at $(AuraUIProject). Clone the Aura.UI repository next to GlieseOS, or pass -p:AuraUIProject=&lt;path to Aura.UI.csproj&gt;." />
   </Target>
+
+  <!-- Two builds made to try the touchscreen's drivers, never for the watch's daily kernel.
+       -p:TouchDiagnostics=true writes what the drivers found over the face.
+       -p:TouchBench=true adds a model of the watch's I2C bus and touch controller
+       (src/Drivers/Bench), which the kernel runs its drivers against on a virtual machine
+       whose device tree says it is the bench.
+       tests/ holds the same drivers run on Linux, in a project of its own. -->
+  <PropertyGroup Condition="'$(TouchDiagnostics)' == 'true'">
+    <DefineConstants>$(DefineConstants);TOUCH_DIAGNOSTICS</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(TouchBench)' == 'true'">
+    <DefineConstants>$(DefineConstants);TOUCH_BENCH</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="tests\**" />
+    <Compile Remove="src\TouchDiagnostics.cs" Condition="'$(TouchDiagnostics)' != 'true'" />
+    <Compile Remove="src\Drivers\Bench\**" Condition="'$(TouchBench)' != 'true'" />
+  </ItemGroup>
 
   <!-- Every file under Resources/ (the font and its license, the skin, the layouts of the
        apps) is embedded as "GlieseOS/<path under Resources, '/'-separated>". -->

@@ -4,16 +4,18 @@ using Aura.UI;
 using Cosmos.Kernel.System.Diagnostics;
 using Cosmos.Kernel.System.Graphics;
 using Cosmos.Kernel.System.Input;
+using GlieseOS.Drivers.Touch;
 
 namespace GlieseOS;
 
 /// <summary>
-/// The pointer, which stands in for the finger on a machine with a mouse and no touchscreen,
-/// the virtual machine for one: it moves over the panel, and a ring marks where it is, thicker
-/// while it presses. A ring and not a disc, so what is under the finger stays visible.
+/// The pointer: the finger on the watch, whose touchscreen Cosmos takes as a pointer, and a
+/// mouse that stands in for it on a machine with no touchscreen, the virtual machine for one.
+/// A ring marks where it is, thicker while it presses. A ring and not a disc, so what is
+/// under the finger stays visible.
 /// <para>
-/// The mark shows from the first time the pointer moves or presses. On a machine with no
-/// mouse, the watch for one, it never does, and nothing is drawn over the face.
+/// A mouse's mark shows from the first time it moves or presses, and stays. A finger's shows
+/// while it touches, and nothing is drawn over the face once it has lifted.
 /// </para>
 /// </summary>
 internal sealed class TouchPointer
@@ -55,6 +57,14 @@ internal sealed class TouchPointer
     /// <returns>True when the pointer moved, pressed or lifted since the last call.</returns>
     public bool Update()
     {
+        // A kernel that gets no timer interrupt has no thread to read the touchscreen from:
+        // its reports are then read here, in the kernel's loop.
+        TouchScreen? touch = TouchScreen.Current;
+        if (touch is not null && touch.PolledByKernel)
+        {
+            touch.PollIfDue();
+        }
+
         PointerManager pointer = Gui.Pointer;
         pointer.Update();
 
@@ -82,7 +92,7 @@ internal sealed class TouchPointer
     /// <summary>Marks the pointer on the screen. Call it once the frame is composed, before it is shown.</summary>
     public void Draw(Canvas screen)
     {
-        if (!_seen)
+        if (!_seen || (!_pressed && TouchScreen.Current is not null))
         {
             return;
         }
