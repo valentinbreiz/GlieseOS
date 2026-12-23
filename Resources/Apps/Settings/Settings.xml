@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings' screen, in pages. The first lists the parts of the phone that have settings: a tap
+     on one shows its page, and Back gives the list back. Date & time has a page of time zones
+     under it. Program.cs fills every page from the system's settings, and changes them as the
+     finger does; the dialogs open over the screen when it asks. -->
+<Screen title="Settings" onBack="back">
+  <Page id="sections">
+    <ListBox id="sections-list" fill="true" onTap="open" />
+    <Label id="kept" color="dim" wrap="true" />
+  </Page>
+  <Page id="personalization" title="Personalization">
+    <Label text="Accent color" />
+    <Swatches id="accents" onChange="accent" />
+    <Label id="accent-name" color="dim" />
+    <Card>
+      <Row label="Tiles in the accent">
+        <Switch id="accent-tiles" onChange="accent-tiles" />
+      </Row>
+      <Row label="Picture on Start">
+        <Switch id="wallpaper" onChange="wallpaper" />
+      </Row>
+    </Card>
+  </Page>
+  <Page id="time" title="Date &amp; time">
+    <Card>
+      <Row id="now" label="Time" />
+      <Row id="today" label="Date" />
+    </Card>
+    <Card>
+      <Row id="zone" label="Time zone" onClick="zones" />
+      <Row label="24-hour clock">
+        <Switch id="clock24" onChange="clock24" />
+      </Row>
+    </Card>
+  </Page>
+  <Page id="zones" title="Time zone">
+    <ListBox id="zones-list" fill="true" onTap="zone" />
+  </Page>
+  <Page id="network" title="Network">
+    <Card>
+      <Row label="Automatic address">
+        <Switch id="automatic" onChange="automatic" />
+      </Row>
+    </Card>
+    <Card>
+      <Row id="address" label="IP address" onClick="edit-address" />
+      <Row id="subnet-mask" label="Subnet mask" onClick="edit-subnet-mask" />
+      <Row id="gateway" label="Gateway" onClick="edit-gateway" />
+      <Row id="dns-server" label="DNS server" onClick="edit-dns-server" />
+    </Card>
+    <Label id="network-note" color="dim" wrap="true" />
+  </Page>
+  <Dialog id="address-dialog" title="IP address" text="Four numbers from 0 to 255, with a dot between two." accept="Set" onAccept="set-address">
+    <TextField id="address-field" />
+  </Dialog>
+  <Dialog id="subnet-mask-dialog" title="Subnet mask" text="255.255.255.0 for a network of 254 addresses." accept="Set" onAccept="set-subnet-mask">
+    <TextField id="subnet-mask-field" />
+  </Dialog>
+  <Dialog id="gateway-dialog" title="Gateway" text="Where the phone sends what is not for its own network. Empty for none." accept="Set" onAccept="set-gateway">
+    <TextField id="gateway-field" />
+  </Dialog>
+  <Dialog id="dns-server-dialog" title="DNS server" text="The server the phone asks for the address of a name. Empty for none." accept="Set" onAccept="set-dns-server">
+    <TextField id="dns-server-field" />
+  </Dialog>
+  <Dialog id="notice" title="Network" cancel="OK" />
+</Screen>

@@ -1,11 +1,12 @@
 using System;
 using System.Drawing;
 using Aura.UI.Touch;
+using GlieseOS.Ui;
 
 namespace GlieseOS;
 
 /// <summary>
-/// The watch's face: a ring in the accent color at the edge of the dial, and the time in its
+/// The watch's face: a ring in the watch's accent at the edge of the dial, and the time in its
 /// middle. It covers the whole panel, and the dial is the largest circle the panel holds.
 /// </summary>
 internal sealed class WatchFace : Container
@@ -25,7 +26,6 @@ internal sealed class WatchFace : Container
     private const int MinRingThickness = 3;
 
     private static readonly Color s_background = Color.Black;
-    private static readonly Color s_accent = Color.FromArgb(0xFF, 0x3E, 0x65, 0xFF);
     private static readonly Color s_text = Color.White;
 
     private readonly ScaledLabel _clock;
@@ -68,7 +68,7 @@ internal sealed class WatchFace : Container
 
         int diameter = Math.Min(Width, Height);
         int thickness = Math.Max(MinRingThickness, diameter / RingPerDial);
-        Shapes.DrawRing(GetBuffer(), Width / 2, Height / 2, (diameter / 2) - EdgeMargin, thickness, s_accent);
+        Shapes.DrawRing(GetBuffer(), Width / 2, Height / 2, (diameter / 2) - EdgeMargin, thickness, WatchColors.Accent);
     }
 
     private void CenterClock()

@@ -45,8 +45,8 @@
     <Error Text="Aura.UI was not found at $(AuraUIProject). Clone the Aura.UI repository next to GlieseOS, or pass -p:AuraUIProject=&lt;path to Aura.UI.csproj&gt;." />
   </Target>
 
-  <!-- Every file under Resources/ (the font and its license) is embedded as
-       "GlieseOS/<path under Resources, '/'-separated>". -->
+  <!-- Every file under Resources/ (the font and its license, the skin, the layouts of the
+       apps) is embedded as "GlieseOS/<path under Resources, '/'-separated>". -->
   <ItemGroup>
     <EmbeddedResource Include="Resources\**\*">
       <LogicalName>GlieseOS/$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/'))%(Filename)%(Extension)</LogicalName>

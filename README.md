@@ -4,6 +4,14 @@ A simple Pixel Watch OS made with [Cosmos](https://github.com/CosmosOS/Cosmos) a
 
 https://github.com/user-attachments/assets/8584ebbb-62d6-49ec-b24a-c1fa0925c170
 
+## Apps
+
+A tap on the watch face shows the watch's apps: About, Settings and Files. Their screens are the layout files of the same apps of [PegasiOS](https://github.com/valentinbreiz/PegasiOS), unchanged, drawn for a round panel. [docs/apps.md](docs/apps.md) says how, and how to try them in a virtual machine: nothing reads a touch on the watch yet.
+
+<p align="center">
+  <img src="docs/images/watch-apps.png" width="860" alt="The watch face, the list of the apps, About, Settings, the accent colors, Files, its commands and a dialog, each on the round panel">
+</p>
+
 ## Boot chain
 
 A concise sequence of what runs and who loads what when deploying and booting GlieseOS:
@@ -85,3 +93,5 @@ The UEFI will find `BOOTAA64.EFI` (Limine), which loads `GlieseOS.elf` from the 
 GlieseOS is under the [BSD 3-Clause License](LICENSE).
 
 The watch's font (`Resources/Fonts/OpenSans-Regular.ttf`) is Open Sans Regular 3.003, copyright 2020 The Open Sans Project Authors, under the [SIL Open Font License 1.1](Resources/Fonts/OFL.txt). It is the file of [googlefonts/opensans](https://github.com/googlefonts/opensans) as published there (`fonts/ttf/`, commit `bd7e376`), and the kernel embeds the license with it.
+
+The skin (`Resources/Themes/`) and the layouts of the apps (`Resources/Apps/`) are those of [PegasiOS](https://github.com/valentinbreiz/PegasiOS), copyright 2026 valentinbreiz, under the BSD 3-Clause license: the files of `src/PegasiOS/Resources/Themes/` and of `apps/<Name>/<Name>.xml` as that repository has them at commit `b82b3d2`. `src/Ui/AccentPainter.cs` is its `src/PegasiOS/Shell/AccentPainter.cs`, with an accent given as two colors.
