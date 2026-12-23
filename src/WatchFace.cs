@@ -1,75 +1,84 @@
+using System;
 using System.Drawing;
-using Cosmos.Kernel.System.Graphics;
-using Cosmos.Kernel.System.Graphics.Fonts;
+using Aura.UI.Touch;
 
-namespace GlieseOS
+namespace GlieseOS;
+
+/// <summary>
+/// The watch's face: a ring in the accent color at the edge of the dial, and the time in its
+/// middle. It covers the whole panel, and the dial is the largest circle the panel holds.
+/// </summary>
+internal sealed class WatchFace : Container
 {
-    public class WatchFace
+    /// <summary>How many lines of the watch's text the dial is high: Kernel sizes the font from it.</summary>
+    public const int LinesPerDial = 16;
+
+    /// <summary>The time is drawn that many times larger than the text.</summary>
+    private const int ClockScale = 4;
+
+    /// <summary>The pixels left between the ring and the edge of the panel.</summary>
+    private const int EdgeMargin = 2;
+
+    /// <summary>The ring is one part in that many of the dial thick.</summary>
+    private const int RingPerDial = 80;
+
+    private const int MinRingThickness = 3;
+
+    private static readonly Color s_background = Color.Black;
+    private static readonly Color s_accent = Color.FromArgb(0xFF, 0x3E, 0x65, 0xFF);
+    private static readonly Color s_text = Color.White;
+
+    private readonly ScaledLabel _clock;
+
+    /// <summary>The minute of the day the clock shows, -1 before the first one.</summary>
+    private int _minute = -1;
+
+    /// <summary>The time shown, as text ("09:41").</summary>
+    public string Time => _clock.Text;
+
+    public WatchFace(int width, int height) : base(0, 0, width, height)
     {
-        private readonly Canvas _canvas;
-        private readonly int _cx, _cy, _radius;
+        _clock = new ScaledLabel("00:00", s_text, ClockScale, 0, 0);
+        AddChild(_clock);
+        CenterClock();
+    }
 
-        private static readonly Color ColorBlack    = Color.Black;
-        private static readonly Color ColorDarkGray = Color.FromArgb(255, 26, 26, 26);
-        private static readonly Color ColorBlue     = Color.FromArgb(255, 74, 158, 255);
-        private static readonly Color ColorWhite    = Color.White;
-        private static readonly Color ColorGray     = Color.FromArgb(255, 150, 150, 150);
-
-        public WatchFace(Canvas canvas)
+    /// <summary>Writes the time again when its minute changed.</summary>
+    /// <returns>True when the time shown changed.</returns>
+    public bool Tick(DateTime now)
+    {
+        int minute = (now.Hour * 60) + now.Minute;
+        if (minute == _minute)
         {
-            _canvas = canvas;
-            var mode = canvas.Mode;
-            _cx     = (int)mode.Width / 2;
-            _cy     = (int)mode.Height / 2;
-            _radius = (int)System.Math.Min(mode.Width, mode.Height) / 2 - 2;
+            return false;
         }
 
-        public void Draw()
-        {
-            // Background: full black (covers display corners outside the circle)
-            _canvas.Clear(ColorBlack);
+        _minute = minute;
+        _clock.Text = $"{TwoDigits(now.Hour)}:{TwoDigits(now.Minute)}";
 
-            // Watch face circle: dark gray fill
-            _canvas.DrawFilledCircle(ColorDarkGray, _cx, _cy, _radius);
+        // Another text can have another width.
+        CenterClock();
+        return true;
+    }
 
-            // Accent ring border (5 px wide, blue)
-            for (int r = _radius - 4; r <= _radius; r++)
-                _canvas.DrawCircle(ColorBlue, _cx, _cy, r);
+    /// <summary>The panel's background and the ring, under the time.</summary>
+    protected override void DrawBackground()
+    {
+        Clear(s_background);
 
-            var font = PCScreenFont.DefaultFont;
+        int diameter = Math.Min(Width, Height);
+        int thickness = Math.Max(MinRingThickness, diameter / RingPerDial);
+        Shapes.DrawRing(GetBuffer(), Width / 2, Height / 2, (diameter / 2) - EdgeMargin, thickness, s_accent);
+    }
 
-            // Center: hour with seconds (default font, normal spacing)
-            var now = DateTime.Now;
-            string time = now.ToString("HH:mm:ss");
-            int tw = time.Length * font.Width;
-            _canvas.DrawString(time, font, ColorWhite, _cx - tw / 2, _cy - font.Height / 2);
+    private void CenterClock()
+    {
+        _clock.X = (Width - _clock.Width) / 2;
+        _clock.Y = (Height - _clock.Height) / 2;
+    }
 
-            // Debug/version labels UI (inside circle, below time)
-            int labelPad = 8;
-            string[] debugLabels = {
-                "Gliese 0.0.1",
-                "Cosmos 3.0.38",
-                "Dotnet 10.0.100"
-            };
-            int labelStartY = _cy + font.Height;
-            for (int i = 0; i < debugLabels.Length; i++)
-            {
-                string label = debugLabels[i];
-                int lw = label.Length * font.Width;
-                int ly = labelStartY + i * (font.Height + labelPad);
-                // Draw rectangle background (rounded not supported)
-                int rectX = _cx - lw / 2 - 6;
-                int rectY = ly - 2;
-                int rectW = lw + 12;
-                int rectH = font.Height + 4;
-                _canvas.DrawFilledRectangle(ColorDarkGray, rectX, rectY, rectW, rectH);
-                // Draw label text
-                _canvas.DrawString(label, font, ColorBlue, _cx - lw / 2, ly);
-            }
-
-            string accent = "GlieseOS";
-            int accentw = accent.Length * font.Width;
-            _canvas.DrawString(accent, font, ColorGray, _cx - accentw / 2, _cy - _radius + 20);
-        }
+    private static string TwoDigits(int value)
+    {
+        return value < 10 ? "0" + value : value.ToString();
     }
 }

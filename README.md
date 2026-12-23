@@ -1,6 +1,6 @@
 # GlieseOS
 
-A simple Pixel Watch OS made with [Cosmos](https://github.com/valentinbreiz/nativeaot-patcher).
+A simple Pixel Watch OS made with [Cosmos](https://github.com/CosmosOS/Cosmos) and [Aura.UI](https://github.com/aura-systems/Aura.UI).
 
 https://github.com/user-attachments/assets/8584ebbb-62d6-49ec-b24a-c1fa0925c170
 
@@ -21,7 +21,8 @@ Use the UEFI image from the [mu_seluna_platforms](https://github.com/valentinbre
 ## Prerequisites
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
-- [CosmosOS gen3](https://github.com/valentinbreiz/nativeaot-patcher)
+- The [Cosmos](https://github.com/CosmosOS/Cosmos) tools (`dotnet tool install -g Cosmos.Tools`, then `cosmos install`), at the release `GlieseOS.csproj` names: 3.0.105
+- The [Aura.UI](https://github.com/aura-systems/Aura.UI) repository, cloned next to this one as `../Aura.UI`
 - `adb` and `fastboot`
 - UEFI image for your watch from [mu_seluna_platforms releases](https://github.com/WOA-Project/mu_seluna_platforms/releases/latest)
   - Use **Selene** for the Pixel Watch 3 41mm, **Luna** for the 45mm
@@ -33,9 +34,10 @@ Use the UEFI image from the [mu_seluna_platforms](https://github.com/valentinbre
 ## Build
 
 ```bash
+git clone https://github.com/aura-systems/Aura.UI
 git clone https://github.com/valentinbreiz/GlieseOS
 cd GlieseOS
-dotnet build
+dotnet build -r linux-arm64
 ```
 
 Output:
@@ -75,3 +77,11 @@ Then run:
 The script will build GlieseOS, flash `bootpkg.bin` to the inactive modem slot, boot the UEFI, guide you through mass storage, copy Limine + the kernel to the EFI partition, and boot GlieseOS automatically.
 
 The UEFI will find `BOOTAA64.EFI` (Limine), which loads `GlieseOS.elf` from the EFI partition. The watch face renders via the UEFI GOP framebuffer.
+
+---
+
+## License
+
+GlieseOS is under the [BSD 3-Clause License](LICENSE).
+
+The watch's font (`Resources/Fonts/OpenSans-Regular.ttf`) is Open Sans Regular 3.003, copyright 2020 The Open Sans Project Authors, under the [SIL Open Font License 1.1](Resources/Fonts/OFL.txt). It is the file of [googlefonts/opensans](https://github.com/googlefonts/opensans) as published there (`fonts/ttf/`, commit `bd7e376`), and the kernel embeds the license with it.

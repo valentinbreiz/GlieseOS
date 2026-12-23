@@ -1,21 +1,54 @@
-<Project Sdk="Microsoft.NET.Sdk">
-
-  <Sdk Name="Cosmos.Sdk" Version="3.0.38" />
+<Project Sdk="Cosmos.Sdk/3.0.105">
 
   <PropertyGroup>
     <CosmosEnableKeyboard>false</CosmosEnableKeyboard>
     <CosmosEnableMouse>false</CosmosEnableMouse>
     <CosmosEnableNetwork>false</CosmosEnableNetwork>
     <CosmosEnablePci>false</CosmosEnablePci>
+    <!-- Off: on ARM64 Cosmos writes its serial log to a PL011 at the address QEMU's virt
+         machine has one, and the watch is not that machine. A build for the virtual machine
+         turns the log on: -p:CosmosEnableUART=true. -->
     <CosmosEnableUART>false</CosmosEnableUART>
     <TargetFramework>net10.0</TargetFramework>
     <OutputType>Exe</OutputType>
     <CosmosKernelClass>GlieseOS.Kernel</CosmosKernelClass>
+    <!-- The Cosmos release of the packages and of the UI kit: the one of the Sdk attribute above. -->
+    <GlieseCosmosVersion>3.0.105</GlieseCosmosVersion>
   </PropertyGroup>
 
+  <!-- The arm64 HAL and native packages come from the SDK, picked by the runtime identifier:
+       build with `dotnet build -r linux-arm64`. -->
   <ItemGroup>
-    <PackageReference Include="Cosmos.Kernel" Version="3.0.38" />
-    <PackageReference Include="Cosmos.Kernel.System" Version="3.0.38" />
+    <PackageReference Include="Cosmos.Kernel" Version="$(GlieseCosmosVersion)" />
+    <PackageReference Include="Cosmos.Kernel.System" Version="$(GlieseCosmosVersion)" />
+  </ItemGroup>
+
+  <!-- The UI kit the watch face is built on: Aura.UI, which PegasiOS's shell is built on too.
+       It has a repository of its own and is built from a clone of it next to this one. It is
+       not published as a package, and the Aura.UI on nuget.org is another library, so nothing
+       is restored in its place. A clone somewhere else:
+       -p:AuraUIProject=<path to Aura.UI.csproj>.
+       The kit is told the kernel's Cosmos release, so that both build against the same one.
+       NuGet reads what a project reference is told only when it restores from the project
+       graph, hence RestoreUseStaticGraphEvaluation: without it the kit is restored against
+       the release of its own Directory.Build.props. -->
+  <PropertyGroup>
+    <AuraUIProject Condition="'$(AuraUIProject)' == ''">$(MSBuildThisFileDirectory)../Aura.UI/src/Aura.UI/Aura.UI.csproj</AuraUIProject>
+    <RestoreUseStaticGraphEvaluation>true</RestoreUseStaticGraphEvaluation>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(AuraUIProject)" AdditionalProperties="CosmosVersion=$(GlieseCosmosVersion)" />
+  </ItemGroup>
+  <Target Name="CheckAuraUIClone" BeforeTargets="Restore;CollectPackageReferences;BeforeBuild" Condition="!Exists('$(AuraUIProject)')">
+    <Error Text="Aura.UI was not found at $(AuraUIProject). Clone the Aura.UI repository next to GlieseOS, or pass -p:AuraUIProject=&lt;path to Aura.UI.csproj&gt;." />
+  </Target>
+
+  <!-- Every file under Resources/ (the font and its license) is embedded as
+       "GlieseOS/<path under Resources, '/'-separated>". -->
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\**\*">
+      <LogicalName>GlieseOS/$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/'))%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
 
 </Project>
