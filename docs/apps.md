@@ -1,0 +1,121 @@
+# Apps
+
+A tap on the watch face shows the watch's apps: About, Settings and Files. They are the apps of [PegasiOS](https://github.com/valentinbreiz/PegasiOS), the phone system built on the same UI kit. Each one's screen is the phone's own layout file, unchanged, which the watch draws its own way.
+
+<p align="center">
+  <img src="images/watch-apps.png" width="860" alt="The watch face, the list of the apps, About, Settings, the accent colors, Files, its commands and a dialog, each on the round panel">
+</p>
+
+Nothing reads a touch on the watch yet, so all of this was only ever used in a virtual machine, where a mouse stands in for the finger.
+
+## What an app is made of
+
+On PegasiOS an app is a package: a layout file that describes its screen, and a WebAssembly module that fills the screen and answers its events. The module never draws. It finds the elements of its layout by their `id` and changes what they say.
+
+The watch has the first half of that.
+
+| Part | On the watch |
+|---|---|
+| The layout | `Resources/Apps/<Name>/<Name>.xml`, the file of PegasiOS's `apps/<Name>/`, byte for byte |
+| The code | a class of the kernel, `src/Apps/<Name>Sample.cs`, in place of the module |
+
+The watch has no engine for a module yet. Each sample class does what the app's module does on the phone, with values of its own where the module asks the system: About's rows are a Pixel Watch 3's data sheet and not what the kernel found, and Files shows folders and files that exist in memory only.
+
+A sample class reaches its screen the way a module does, under the names of PegasiOS's SDK, so that the same code can later run from the module:
+
+```csharp
+app.Find("memory").SetText("2048 MB");
+app.On("open", OnOpen);
+app.Find("sections-list").SetRows(rows);
+app.Find("delete-dialog").Show();
+```
+
+## How the watch draws a layout
+
+A layout has no coordinates. It names elements and the order they come in, and the system places them. The phone stacks them in a screen that is higher than wide, between a status bar and a navigation bar. The watch puts them in one column that scrolls as a whole, on a round panel, where a row is as wide as the circle leaves room for at its height.
+
+| Element | On the phone | On the watch |
+|---|---|---|
+| `Screen`, `Page` | a title under the status bar | the time, then the title, at the top of the column |
+| `Label` | a line of text | a line in the middle of the column, on two lines when it is long, smaller when it is `dim` |
+| `Card`, `Row` | a panel of rows, the label on the left and the value on the right | each row a shape of its own, the label over the value |
+| `Switch` | at the right of its row | the same |
+| `Swatches` | a grid of squares | discs, five a row, with a ring on the one chosen |
+| `ListBox` | a frame that scrolls its own rows | its rows are rows of the column, and what the phone writes at the right of a row goes on a second line |
+| `CommandBar`, `Command` | a bar that stays at the bottom of the screen | round buttons at the bar's place in the column, each with its word under it |
+| `Dialog`, `TextField` | a box in the middle of the screen | the whole panel, with a round button that leaves and the button that goes on |
+
+What nears the top or the bottom of the panel fades while the column goes on that way, and a mark on the right edge says how far the column is scrolled.
+
+`src/Layout/WatchLayout.cs` reads a layout, and each kind of element is a class of `src/Ui/Blocks/`. The pictures (the icons of a list, the glyphs of the commands, the switch, the marks) are those of PegasiOS's skin, read from `Resources/Themes/`. The shapes around them are drawn in code, since the skin's are sized for a phone.
+
+## Getting around
+
+The watch has no Back and no Home button.
+
+| Gesture | What it does |
+|---|---|
+| A tap on the face | shows the apps |
+| A tap | opens an app, a row, a command, however long the finger stays |
+| A finger that stays half a second on a row of Files | starts a selection |
+| A finger that moves up or down | scrolls, and the column goes on by itself after a flick |
+| The screen pulled to the right from the panel's left edge | Back: out of a dialog, to the page above, out of the app, then back to the face |
+
+An app that is left ends. It starts afresh the next time it is opened.
+
+## The settings
+
+Settings changes the watch's settings, which `src/WatchSettings.cs` keeps in memory until the watch restarts.
+
+The accent is applied at once, as on the phone: the skin's pictures are painted in it (`src/Ui/AccentPainter.cs`, with the mask PegasiOS's skin comes with), and the shapes the watch draws take it, the ring of the face included.
+
+<p align="center">
+  <img src="images/watch-accent.png" width="860" alt="Pink chosen in Settings, then the watch face, the list of the apps and Files in a selection, all in that accent">
+</p>
+
+The other settings are kept and shown again, and change nothing else yet. The time zone and the 24-hour clock do not move the watch's clock, which shows UTC. The tiles in the accent and the picture on Start are the phone's: the watch has neither.
+
+## Trying it in a virtual machine
+
+```bash
+git clone https://github.com/aura-systems/Aura.UI
+git clone https://github.com/valentinbreiz/GlieseOS
+cd GlieseOS
+dotnet build -r linux-arm64 -p:CosmosEnableUART=true
+```
+
+`-p:CosmosEnableUART=true` turns on the serial log, which the project keeps off for the watch. Then, with the QEMU of the Cosmos tools:
+
+```bash
+Q=~/.cosmos/tools/qemu
+LD_LIBRARY_PATH=$Q/lib $Q/qemu-system-aarch64.real -L $Q/share/qemu \
+  -M virt -cpu cortex-a72 -m 1G -bios $Q/share/qemu/edk2-aarch64-code.fd \
+  -drive if=none,id=cd,format=raw,readonly=on,file=bin/Debug/net10.0/linux-arm64/cosmos/GlieseOS.iso \
+  -device virtio-scsi-pci -device scsi-cd,drive=cd,bootindex=0 \
+  -device virtio-keyboard-device -device virtio-mouse-device -device ramfb \
+  -serial file:uart.log -display sdl
+```
+
+The virtual machine's screen is 800x600. A screen that is not square is not the watch's, so the kernel shows a panel of 408x408, the 41 mm watch's, in its middle. A click in the window takes the mouse and Ctrl+Alt+G gives it back. A white ring marks where the pointer is.
+
+The serial log says what the watch shows and what an app does, and once a minute how many frames were drawn and how long one took:
+
+```
+[GlieseOS] screen Settings
+[Settings] page personalization
+[GlieseOS] accent Pink
+[Files] open /Documents: 10
+[GlieseOS] frames 237, 6648 us each
+```
+
+An app whose code throws is ended, with the reason in the log, and the watch goes back to the list of its apps.
+
+## What is missing
+
+- A touch driver. Without one, nothing here answers on the watch itself, where the face is all there is to see.
+- The modules. The apps' own code does not run: the sample classes stand in for it.
+- A keyboard. A dialog that asks for a name comes with one in its field, and an address is accepted as it is shown.
+- `Button`, `Stack`, `TextArea`, `Wasm4` and `GamePad`. A layout that has one is refused by name, and the watch stays on the list of its apps. That leaves out the Store, the Task Manager, the Text Editor and the two games.
+- `onEnd` of a `ListBox`, which has an app add rows as the list nears its end, and `onOpen` of a `Screen`, which gives an app a file to open.
+- A name longer than its row is cut, with an ellipsis.
+- About's layout credits the phone's wallpaper, which the watch does not show.
