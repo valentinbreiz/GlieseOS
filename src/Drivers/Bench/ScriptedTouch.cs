@@ -1,0 +1,153 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using Cosmos.Kernel.System.Diagnostics;
+using GlieseOS.Drivers.Machine;
+using GlieseOS.Drivers.Touch;
+
+namespace GlieseOS.Drivers.Bench;
+
+/// <summary>
+/// The bench's finger: the model of the touch controller with a script that touches it. Once
+/// the kernel's screen is up it taps the middle of the panel, then drags across it, and says
+/// each step in the kernel's log, where the bench's runner reads it to take its screen dumps.
+/// The script moves on when a report is read, so it runs on whichever thread reads them.
+/// </summary>
+internal sealed class ScriptedTouch : II2cSlave
+{
+    /// <summary>When each step starts, in milliseconds from the moment the screen is up.</summary>
+    private const long TapAt = 4000;
+    private const long TapLiftAt = 5200;
+    private const long DragAt = 9000;
+    private const long DragLiftAt = 15000;
+    private const long EndAt = 17000;
+
+    /// <summary>Where the tap lands and where the drag goes, in the controller's range.</summary>
+    private const int TapX = 204;
+    private const int TapY = 204;
+    private const int DragFromX = 70;
+    private const int DragToX = 340;
+    private const int DragY = 250;
+
+    private readonly TouchControllerModel _chip;
+    private readonly BenchLedger _ledger;
+
+    private long _armedAt;
+    private int _step;
+    private bool _moved;
+
+    public ScriptedTouch(TouchControllerModel chip, BenchLedger ledger)
+    {
+        _chip = chip;
+        _ledger = ledger;
+    }
+
+    /// <inheritdoc/>
+    public bool Answers(byte address)
+    {
+        return _chip.Answers(address);
+    }
+
+    /// <inheritdoc/>
+    public void Write(byte address, ReadOnlySpan<byte> data)
+    {
+        _chip.Write(address, data);
+    }
+
+    /// <inheritdoc/>
+    public void Read(byte address, Span<byte> data)
+    {
+        if (_chip.ReportSelected)
+        {
+            Advance();
+        }
+
+        _chip.Read(address, data);
+    }
+
+    /// <summary>Puts the finger where the script has it now.</summary>
+    private void Advance()
+    {
+        if (_step == 0)
+        {
+            if (!PointerPlacement.HasPanel)
+            {
+                return;
+            }
+
+            _armedAt = Stopwatch.GetTimestamp();
+            _step = 1;
+            Say("armed");
+            return;
+        }
+
+        long now = (Stopwatch.GetTimestamp() - _armedAt) * 1000 / Stopwatch.Frequency;
+        switch (_step)
+        {
+            case 1 when now >= TapAt:
+                _chip.Touch(1, TapX, TapY, moving: false);
+                _step = 2;
+                Say("tap");
+                break;
+            case 2 when now >= TapLiftAt:
+                _chip.Lift(1);
+                _step = 3;
+                Say("tap done");
+                break;
+            case 2:
+                _chip.Touch(1, TapX, TapY, moving: true);
+                break;
+            case 3 when now >= DragAt:
+                _chip.Touch(1, DragFromX, DragY, moving: false);
+                _moved = false;
+                _step = 4;
+                Say("drag");
+                break;
+            case 4 when now >= DragLiftAt:
+                _chip.Lift(1);
+                _step = 5;
+                Say("drag done");
+                break;
+            case 4:
+                long along = (now - DragAt) * (DragToX - DragFromX) / (DragLiftAt - DragAt);
+                _chip.Touch(1, DragFromX + (int)along, DragY, moving: true);
+                if (!_moved && along > (DragToX - DragFromX) / 2)
+                {
+                    _moved = true;
+                    Say("drag half way");
+                }
+
+                break;
+            case 5 when now >= EndAt:
+                _step = 6;
+                Report();
+                break;
+        }
+    }
+
+    /// <summary>Says what the bench saw, the last line being the one its runner waits for.</summary>
+    private void Report()
+    {
+        List<string> nodes = MachineDevices.Describe();
+        for (int i = 0; i < nodes.Count; i++)
+        {
+            Say($"node {nodes[i]}");
+        }
+
+        for (int i = 0; i < _ledger.Violations.Count; i++)
+        {
+            Say($"violation {_ledger.Violations[i]}");
+        }
+
+        TouchScreen? screen = TouchScreen.Current;
+        string read = screen is null ? "no touchscreen" : $"reports {screen.Reports}, lost {screen.Failures}, read by the {(screen.PolledByKernel ? "kernel's loop" : "kit")}";
+        Say($"end: {read}, violations {_ledger.Violations.Count}");
+    }
+
+    private static void Say(string text)
+    {
+        Log.WriteString("[TouchBench] ");
+        Log.WriteString(text);
+        Log.WriteString("\n");
+    }
+}
