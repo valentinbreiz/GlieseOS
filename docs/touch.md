@@ -2,7 +2,7 @@
 
 The Pixel Watch 3's touch controller has drivers in the kernel, written on the driver kit of [Cosmos](https://github.com/CosmosOS/Cosmos). With them the finger is the pointer: the first finger on the panel moves it, and it presses while it touches.
 
-**They have not read a touch on a watch yet.** They were written from the watch's own kernel sources and run against a model of its hardware, on Linux and in a virtual machine. The model was written from the same documents, so it shows that the drivers hold together, not that the watch answers the way the model does.
+They read the finger on a Pixel Watch 3 of 41 mm, the one watch they were tried on. They were written from the watch's own kernel sources and are also run against a model of its hardware, on Linux and in a virtual machine. The model was written from the same documents, so it shows that the drivers hold together, not that a watch answers the way the model does: the first run on the watch stopped on a clock the model had wrong.
 
 <p align="center">
   <img src="images/touch-bench.png" width="860" alt="The bench in a virtual machine: the face with what the drivers found, a scripted finger pressing its middle, and the list of the apps that the tap opened">
