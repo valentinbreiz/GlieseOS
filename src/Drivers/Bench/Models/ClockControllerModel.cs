@@ -4,6 +4,8 @@ namespace GlieseOS.Drivers.Bench;
 /// A model of the part of the SW5100's clock controller the touch bus needs: the processor's
 /// vote register, the status of the five clocks it votes for and the clock generator of
 /// serial engine 1. A clock runs when it is voted for, unless the bench says it never starts.
+/// A bus clock the bench says the hardware gates reads what a watch's did at rest, off and
+/// gated, and still runs for an access once it is voted for.
 /// </summary>
 internal sealed class ClockControllerModel : IRegisters
 {
@@ -20,6 +22,9 @@ internal sealed class ClockControllerModel : IRegisters
     private const uint DoubleCoreStatus = 0x1F018;
     private const uint EngineStatus = 0x1F280;
     private const uint ClockOff = 1u << 31;
+
+    /// <summary>What the status of the watch's slave bus clock read, voted for and at rest: off, gated by the hardware.</summary>
+    private const uint GatedAtRest = 0x8000000A;
 
     private const uint GeneratorCommand = 0x1F288;
     private const uint GeneratorConfig = 0x1F28C;
@@ -55,6 +60,11 @@ internal sealed class ClockControllerModel : IRegisters
     /// <summary>A vote register that keeps nothing of what is written to it.</summary>
     public bool IgnoresVotes { get; set; }
 
+    /// <summary>Bus clocks the hardware gates by itself.</summary>
+    public bool MasterBusGated { get; set; }
+
+    public bool SlaveBusGated { get; set; }
+
     /// <summary>Clocks that stay off whatever is voted, and a generator that never takes a new setting.</summary>
     public bool BusClocksNeverStart { get; set; }
 
@@ -82,9 +92,9 @@ internal sealed class ClockControllerModel : IRegisters
             case Vote:
                 return VoteValue;
             case MasterBusStatus:
-                return Status(!BusClocksNeverStart && (VoteValue & MasterBusVote) != 0);
+                return MasterBusGated ? GatedAtRest : Status(!BusClocksNeverStart && (VoteValue & MasterBusVote) != 0);
             case SlaveBusStatus:
-                return Status(!BusClocksNeverStart && (VoteValue & SlaveBusVote) != 0);
+                return SlaveBusGated ? GatedAtRest : Status(!BusClocksNeverStart && (VoteValue & SlaveBusVote) != 0);
             case CoreStatus:
                 return Status(!CoreClocksNeverStart && (VoteValue & CoreVote) != 0);
             case DoubleCoreStatus:

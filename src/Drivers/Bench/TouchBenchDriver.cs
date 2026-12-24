@@ -25,8 +25,8 @@ internal sealed class TouchBenchDriver : Driver
     /// <summary>The key of the bench's node on the synthetic bus.</summary>
     public const string Key = "touch-bench";
 
-    /// <summary>The clock votes the models start with: the wrapper's two bus clocks, as a firmware may leave them.</summary>
-    private const uint FirmwareVote = 0xC0;
+    /// <summary>The clock votes the models start with: what a watch's firmware left, every clock of the bus among them.</summary>
+    private const uint FirmwareVote = 0x10BE0;
 
     private readonly DeviceMatch[] _matches = [SyntheticMatch.Key(Key)];
 
@@ -40,7 +40,8 @@ internal sealed class TouchBenchDriver : Driver
     public override ProbeResult Probe(DeviceBinding binding)
     {
         BenchLedger ledger = new();
-        ClockControllerModel clocks = new(ledger, FirmwareVote, generatorConfig: 0);
+        // The slave bus clock gated by the hardware, as on that watch.
+        ClockControllerModel clocks = new(ledger, FirmwareVote, generatorConfig: 0) { SlaveBusGated = true };
         PinControllerModel pins = new(ledger);
         ScriptedTouch finger = new(new TouchControllerModel(), ledger);
         SerialEngineModel engine = new(

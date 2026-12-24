@@ -14,6 +14,9 @@ internal sealed class Rig
     /// <summary>The vote register as the firmware may leave it: the wrapper's two bus clocks on, the rest off.</summary>
     public const uint FirmwareVote = 0xC0;
 
+    /// <summary>The vote register as a watch read it at the kernel's start: every clock of the bus voted for, and three votes of others.</summary>
+    public const uint WatchVote = 0x10BE0;
+
     public const uint DataPin = 10;
     public const uint ClockPin = 11;
     public const uint PinFunction = 1;

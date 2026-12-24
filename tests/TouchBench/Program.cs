@@ -56,6 +56,24 @@ internal static class Program
         Check.Null(rig.Bus.Start(), "the bus starts");
         Check.Equal(0x4BC1u, rig.Clocks.VoteValue, "the votes of others are still there");
         rig.CheckClean();
+
+        Check.Case("The clocks as a watch's firmware left them: all voted for, the slave bus clock gated by the hardware");
+        rig = new Rig(vote: Rig.WatchVote);
+        rig.Clocks.SlaveBusGated = true;
+        Check.Null(rig.Bus.Start(), "the bus starts");
+        Check.Equal(Rig.WatchVote, rig.Clocks.VoteValue, "the votes are as they were");
+        Check.That(rig.Log.Mentions("clk: votes 10BE0 > 10BE0"), "the log says the votes");
+        Check.That(rig.Log.Mentions("clk: bus 0 8000000A"), "the log says what the two bus clocks read");
+        Check.Null(rig.Chip.Start(), "the controller is found");
+        rig.CheckClean();
+
+        Check.Case("Both bus clocks gated by the hardware, nothing voted for");
+        rig = new Rig(vote: 0);
+        rig.Clocks.MasterBusGated = true;
+        rig.Clocks.SlaveBusGated = true;
+        Check.Null(rig.Bus.Start(), "the bus starts");
+        Check.Equal(I2cStatus.Done, rig.Bus.Master.Transfer(Rig.PatternAddress, [0x10], Span<byte>.Empty), "a write goes through");
+        rig.CheckClean();
     }
 
     private static void BusFromNothing()

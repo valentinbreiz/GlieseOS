@@ -8,6 +8,10 @@ namespace GlieseOS.Drivers.Qualcomm;
 /// They are votes: the processor sets its bit, and the clock runs while anyone votes for it.
 /// A vote is never taken back here, so nothing the firmware relies on is turned off.
 /// </para>
+/// <para>
+/// A bus clock can also be gated by the hardware, which then runs it only while the bus is
+/// used. The watch's firmware leaves the slave one that way, with every vote already there.
+/// </para>
 /// </summary>
 internal sealed class Sw5100QupClocks
 {
@@ -27,6 +31,12 @@ internal sealed class Sw5100QupClocks
     private const uint DoubleCoreStatus = 0x1F018;
     private const uint EngineStatus = 0x1F280;
     private const uint ClockOff = 1u << 31;
+
+    /// <summary>
+    /// Set in the status of a bus clock the hardware gates by itself. Such a clock starts with
+    /// the access that needs it, so its status reads off at rest and says nothing.
+    /// </summary>
+    private const uint GatedByHardware = 1u << 1;
 
     /// <summary>The engine's clock generator: its command, its configuration, and whether the engine picks its frequency itself.</summary>
     private const uint GeneratorCommand = 0x1F288;
@@ -74,9 +84,13 @@ internal sealed class Sw5100QupClocks
             return $"clock votes did not take ({after:X})";
         }
 
-        if (!Runs(MasterBusStatus) || !Runs(SlaveBusStatus))
+        bool runs = BusClockRuns(MasterBusStatus) && BusClockRuns(SlaveBusStatus);
+        uint master = _registers.Read32(MasterBusStatus);
+        uint slave = _registers.Read32(SlaveBusStatus);
+        _log.Stage($"clk: bus {master:X} {slave:X}");
+        if (!runs)
         {
-            return $"bus clocks off ({_registers.Read32(MasterBusStatus):X} {_registers.Read32(SlaveBusStatus):X})";
+            return $"bus clocks off ({master:X} {slave:X})";
         }
 
         // The processor's vote does not start the core clocks when their source, which the
@@ -105,6 +119,15 @@ internal sealed class Sw5100QupClocks
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Waits for a bus clock's status to say it runs. A clock the hardware gates is not waited
+    /// for: voted for, it runs whenever the bus is used, and reads off until then.
+    /// </summary>
+    private bool BusClockRuns(uint status)
+    {
+        return (_registers.Read32(status) & GatedByHardware) != 0 || Runs(status);
     }
 
     /// <summary>Waits for a clock's status to say it runs.</summary>

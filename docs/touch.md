@@ -2,7 +2,7 @@
 
 The Pixel Watch 3's touch controller has drivers in the kernel, written on the driver kit of [Cosmos](https://github.com/CosmosOS/Cosmos). With them the finger is the pointer: the first finger on the panel moves it, and it presses while it touches.
 
-**They have not run on a watch yet.** They were written from the watch's own kernel sources and run against a model of its hardware, on Linux and in a virtual machine. The model was written from the same documents, so it shows that the drivers hold together, not that the watch answers the way the model does.
+**They have not read a touch on a watch yet.** They were written from the watch's own kernel sources and run against a model of its hardware, on Linux and in a virtual machine. The model was written from the same documents, so it shows that the drivers hold together, not that the watch answers the way the model does.
 
 <p align="center">
   <img src="images/touch-bench.png" width="860" alt="The bench in a virtual machine: the face with what the drivers found, a scripted finger pressing its middle, and the list of the apps that the tap opened">
@@ -45,7 +45,7 @@ Three things are the way they are because of Cosmos 3.0.105:
 - **Nothing waits for an interrupt.** On the watch's interrupt controller (a GICv3 with no ITS) the kernel starts no thread in a virtual machine, which suggests it gets no timer interrupt there. So a transfer reads the engine's status until the command is done, and the reports are read at a steady pace: by the kit's worker when the kernel has one, by the kernel's own loop when it has none. Time comes from the processor's counter, which needs no interrupt.
 - **The pointer is placed by hand.** The kit takes an absolute position from a driver and applies its buttons only. Until a release scales the position to the screen, `PointerPlacement` sets it, before the button is reported.
 
-The I2C master was written to do nothing the watch does not forgive: it does not read a register of the engine before the engine's bus clocks are known to run, never takes back a clock vote, and stays off the pins that belong to the secure world.
+The I2C master was written to do nothing the watch does not forgive: it does not read a register of the engine before the engine's bus clocks are voted for and either run or are gated by the hardware, which starts them with the access, never takes back a clock vote, and stays off the pins that belong to the secure world.
 
 ## Only on the watch
 

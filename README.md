@@ -14,7 +14,7 @@ A tap on the watch face shows the watch's apps: About, Settings and Files. Their
 
 ## Touchscreen
 
-The watch's touch controller has drivers, written on Cosmos's driver kit: the I2C bus of the SW5100 it sits on, and the controller itself, which Cosmos takes as a pointer. They run against a model of the watch's hardware, on Linux and in a virtual machine, and have not run on a watch yet. [docs/touch.md](docs/touch.md) says how they are made and how to try them.
+The watch's touch controller has drivers, written on Cosmos's driver kit: the I2C bus of the SW5100 it sits on, and the controller itself, which Cosmos takes as a pointer. They run against a model of the watch's hardware, on Linux and in a virtual machine, and have not read a touch on a watch yet. [docs/touch.md](docs/touch.md) says how they are made and how to try them.
 
 ## Boot chain
 
