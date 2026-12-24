@@ -4,6 +4,8 @@ using Aura.UI;
 using Cosmos.Kernel.System.Diagnostics;
 using Cosmos.Kernel.System.Graphics;
 using Cosmos.Kernel.System.Input;
+using GlieseOS.Drivers.Machine;
+using GlieseOS.Drivers.Touch;
 using Sys = Cosmos.Kernel.System;
 
 namespace GlieseOS;
@@ -12,6 +14,10 @@ namespace GlieseOS;
 /// The GlieseOS kernel. Takes the watch's panel, starts the UI kit on it and shows the watch's
 /// shell, its face first: a pass reads the time and the pointer, and a frame is drawn when
 /// what is shown changed or the pointer did.
+/// <para>
+/// The pointer is the finger on the watch, whose touchscreen has drivers of its own on
+/// Cosmos's driver kit (src/Drivers), and a mouse on a machine that has one.
+/// </para>
 /// </summary>
 public class Kernel : Sys.Kernel
 {
@@ -35,6 +41,25 @@ public class Kernel : Sys.Kernel
     private int _frames;
     private long _frameTicks;
 
+#if TOUCH_DIAGNOSTICS
+    /// <summary>What the touchscreen's drivers found, written over the face in a build made to try them.</summary>
+    private TouchDiagnostics? _diagnostics;
+#endif
+
+    public Kernel()
+    {
+        // The machine's devices are published before Cosmos starts the drivers, so that what
+        // their drivers say shows on the panel, where the kernel's log still is at that point.
+        try
+        {
+            MachineDevices.Publish();
+        }
+        catch (Exception ex)
+        {
+            ReportFailure("devices", ex);
+        }
+    }
+
     protected override void BeforeRun()
     {
         try
@@ -53,8 +78,13 @@ public class Kernel : Sys.Kernel
             _shell = new WatchShell(canvas.Width, canvas.Height, panel);
             _canvas = canvas;
 
-            // CosmosEnableMouse in the project says whether the kernel reads a mouse.
+            // CosmosEnableMouse in the project says whether the kernel reads a pointer: the
+            // watch's touchscreen, or a mouse. The touchscreen covers the panel.
             _pointer = MouseManager.IsEnabled ? new TouchPointer(canvas.Width, canvas.Height) : null;
+            PointerPlacement.UsePanel((canvas.Width - panel) / 2, (canvas.Height - panel) / 2, panel, panel);
+#if TOUCH_DIAGNOSTICS
+            _diagnostics = new TouchDiagnostics((canvas.Width - panel) / 2, (canvas.Height - panel) / 2, panel);
+#endif
 
             Log.WriteString("[GlieseOS] panel ");
             Log.WriteNumber(canvas.Width);
@@ -94,6 +124,9 @@ public class Kernel : Sys.Kernel
                 // interrupt, and nothing says yet that the watch's timer raises one.
                 bool pointerChanged = pointer is not null && pointer.Update();
                 bool shellChanged = shell.Update(DateTime.Now);
+#if TOUCH_DIAGNOSTICS
+                pointerChanged |= _diagnostics is not null && _diagnostics.Changed();
+#endif
                 if (!shellChanged && !pointerChanged)
                 {
                     continue;
@@ -103,6 +136,9 @@ public class Kernel : Sys.Kernel
                 // mark of the frame before is gone: the pointer is marked on top of it, last.
                 long started = Stopwatch.GetTimestamp();
                 Gui.Windows.DrawWindows();
+#if TOUCH_DIAGNOSTICS
+                _diagnostics?.Draw(canvas);
+#endif
                 pointer?.Draw(canvas);
                 canvas.Display();
                 _frames++;

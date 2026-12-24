@@ -12,6 +12,10 @@ A tap on the watch face shows the watch's apps: About, Settings and Files. Their
   <img src="docs/images/watch-apps.png" width="860" alt="The watch face, the list of the apps, About, Settings, the accent colors, Files, its commands and a dialog, each on the round panel">
 </p>
 
+## Touchscreen
+
+The watch's touch controller has drivers, written on Cosmos's driver kit: the I2C bus of the SW5100 it sits on, and the controller itself, which Cosmos takes as a pointer. They read the finger on a Pixel Watch 3 of 41 mm, the one watch they were tried on, and run against a model of the watch's hardware on Linux and in a virtual machine. [docs/touch.md](docs/touch.md) says how they are made and how to try them.
+
 ## Boot chain
 
 A concise sequence of what runs and who loads what when deploying and booting GlieseOS:

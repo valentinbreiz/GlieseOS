@@ -1,0 +1,14 @@
+/dts-v1/;
+
+/*
+ * The device tree of the touch bench (docs/touch.md): in a virtual machine, a kernel built
+ * with -p:TouchBench=true runs the watch's touch drivers against a model of its hardware.
+ */
+/ {
+	#address-cells = <2>;
+	#size-cells = <2>;
+	model = "GlieseOS touch bench";
+	compatible = "glieseos,touch-bench";
+
+	chosen { };
+};

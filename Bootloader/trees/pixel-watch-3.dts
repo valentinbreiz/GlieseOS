@@ -1,0 +1,14 @@
+/dts-v1/;
+
+/*
+ * The device tree Limine hands GlieseOS on the watch (docs/touch.md). It only names the
+ * machine: the kernel publishes the watch's devices itself.
+ */
+/ {
+	#address-cells = <2>;
+	#size-cells = <2>;
+	model = "Google Pixel Watch 3";
+	compatible = "google,pixel-watch-3";
+
+	chosen { };
+};
