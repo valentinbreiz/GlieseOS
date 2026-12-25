@@ -4,10 +4,17 @@ namespace GlieseOS.Drivers.Sdio;
 
 /// <summary>
 /// An SDIO card on an SD controller: found, given its address and selected, then read and
-/// written a register at a time. The WiFi chip of the watch is one, soldered beside the SoC.
+/// written, a register at a time or many bytes in one go. The WiFi chip of the watch is one,
+/// soldered beside the SoC.
 /// <para>
 /// A card has up to seven functions besides function 0, which holds what the card says of
-/// itself: its common registers and, in a list of tuples, who made it.
+/// itself: its common registers and, in a list of tuples, who made it. Each function has
+/// tuples of its own, which say the longest block it takes.
+/// </para>
+/// <para>
+/// Many bytes are cut into commands the way the watch's own kernel cuts them: whole blocks of
+/// the function's block length when there are more bytes than one command takes without
+/// blocks, then the rest without blocks.
 /// </para>
 /// </summary>
 internal sealed class SdioCard
@@ -40,9 +47,14 @@ internal sealed class SdioCard
     private const int AddressShift = 9;
     private const uint AddressMask = 0x1FFFF;
 
-    /// <summary>In an extended command, the address goes up with each byte (26), and the count is in 8:0.</summary>
+    /// <summary>In an extended command: the count is of blocks (27), the address goes up with each byte (26), and the count is in 8:0.</summary>
+    private const uint CountsBlocks = 1u << 27;
     private const uint IncrementAddress = 1u << 26;
     private const uint LargestBlock = 511;
+
+    /// <summary>The most a command moves: 511 blocks, or 512 bytes without blocks, written as a count of 0.</summary>
+    private const int MostBlocks = 511;
+    private const int MostBytes = 512;
 
     /// <summary>The flags of an answer to a read or a write (15:8) that say it failed.</summary>
     private const uint RefusalFlags = 0xCB00;
@@ -51,7 +63,17 @@ internal sealed class SdioCard
     private const uint RevisionRegister = 0x00;
     private const uint FunctionEnable = 0x02;
     private const uint FunctionReady = 0x03;
+    private const uint AbortRegister = 0x06;
+    private const uint CapabilitiesRegister = 0x08;
     private const uint TuplesPointer = 0x09;
+
+    /// <summary>In the card's capabilities: it moves several blocks in one command.</summary>
+    private const byte ManyBlocksCapability = 0x02;
+
+    /// <summary>The revision of the SDIO specification is the high half of the revision register; 0 is 1.00, 1 is 1.10.</summary>
+    private const int SpecificationShift = 4;
+    private const byte Specification100 = 0;
+    private const byte Specification110 = 1;
 
     /// <summary>Each function's own registers start at 0x100 times its number; its block length is two bytes at 0x10 of them.</summary>
     private const uint FunctionRegisters = 0x100;
@@ -65,6 +87,16 @@ internal sealed class SdioCard
     private const int MakerTupleBytes = 4;
     private const uint MostTupleBytes = 512;
 
+    /// <summary>
+    /// The tuple that describes a function, when its first byte is 1: its longest block is at
+    /// bytes 12 and 13. It has 28 bytes in the first SDIO specification and 42 since.
+    /// </summary>
+    private const byte FunctionTuple = 0x22;
+    private const byte FunctionTupleKind = 0x01;
+    private const uint LongestBlockAt = 12;
+    private const byte FunctionTupleBytes100 = 28;
+    private const byte FunctionTupleBytes = 42;
+
     /// <summary>How long a function is given to come up once enabled, and how often it is asked.</summary>
     private const uint EnableWaitMicroseconds = 1000000;
     private const uint EnableStepMicroseconds = 5000;
@@ -74,6 +106,10 @@ internal sealed class SdioCard
     private readonly ISdioHost _host;
     private readonly IDelay _delay;
     private readonly IDriverLog _log;
+
+    /// <summary>Each function's block length as it was last set, and its longest block as its tuples give it; 0 for unknown.</summary>
+    private readonly uint[] _blockLength = new uint[HighestFunction + 1];
+    private readonly uint[] _longestBlock = new uint[HighestFunction + 1];
 
     public SdioCard(ISdioHost host, IDelay delay, IDriverLog log)
     {
@@ -99,8 +135,47 @@ internal sealed class SdioCard
 
     public ushort Device { get; private set; }
 
-    /// <summary>The status of the last command that did not go through.</summary>
+    /// <summary>What the card says it can do, 0 before <see cref="ReadLimits"/>.</summary>
+    public byte Capabilities { get; private set; }
+
+    /// <summary>The status of the last command that did not go through, and how many did not.</summary>
     public SdioStatus LastFailure { get; private set; }
+
+    public int FailureCount { get; private set; }
+
+    /// <summary>What the controller read when the last command was lost: a line for a log.</summary>
+    public string LastLoss => _host.LastLoss;
+
+    /// <summary>
+    /// Set for a card that is given no more than one block in a command, though it says it
+    /// takes several: what is left to try when a command of several blocks was lost.
+    /// </summary>
+    public bool OneBlockACommand { get; set; }
+
+    /// <summary>Whether data longer than a block goes several blocks to a command.</summary>
+    public bool MovesBlocks => (Capabilities & ManyBlocksCapability) != 0 && !OneBlockACommand;
+
+    /// <summary>A function's longest block as its tuples give it, 0 when they were not read or do not say.</summary>
+    public uint LongestBlockOf(uint function)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(function, HighestFunction);
+        return _longestBlock[function];
+    }
+
+    /// <summary>A function's block length as it was last set here, 0 when it was not.</summary>
+    public uint BlockLengthOf(uint function)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(function, HighestFunction);
+        return _blockLength[function];
+    }
+
+    /// <summary>Changes the speed of the card's clock: the card was found, and takes either without being told.</summary>
+    /// <param name="fast">The speed a found card takes, else the one a card is found at.</param>
+    /// <returns>Null once the card has its clock at that speed, else what did not pass.</returns>
+    public string? SetSpeed(bool fast)
+    {
+        return _host.SetSpeed(fast);
+    }
 
     /// <summary>Finds the card, selects it and reads who made it.</summary>
     /// <returns>Null once the card's registers can be read, else the step that did not pass.</returns>
@@ -209,7 +284,7 @@ internal sealed class SdioCard
         }
 
         uint argument = Argument(function, address) | IncrementAddress | (uint)data.Length;
-        SdioStatus status = _host.Receive(ReadWriteExtended, argument, SdioAnswer.Checked, data, out uint answer);
+        SdioStatus status = _host.Read(ReadWriteExtended, argument, SdioAnswer.Checked, data, data.Length, out uint answer);
         if (status == SdioStatus.Done && (answer & RefusalFlags) != 0)
         {
             status = SdioStatus.Refused;
@@ -235,7 +310,64 @@ internal sealed class SdioCard
 
         uint register = (function * FunctionRegisters) + BlockLength;
         SdioStatus status = WriteByte(0, register, (byte)length);
-        return status == SdioStatus.Done ? WriteByte(0, register + 1, (byte)(length >> 8)) : status;
+        if (status == SdioStatus.Done)
+        {
+            status = WriteByte(0, register + 1, (byte)(length >> 8));
+        }
+
+        if (status == SdioStatus.Done)
+        {
+            _blockLength[function] = length;
+        }
+
+        return status;
+    }
+
+    /// <summary>
+    /// Reads what decides how many bytes go in a command: whether the card moves several
+    /// blocks in one, and the longest block of a function, from the function's own tuples.
+    /// </summary>
+    /// <param name="function">The function, 1 to 7.</param>
+    /// <exception cref="ArgumentOutOfRangeException">A card has functions 1 to 7.</exception>
+    public SdioStatus ReadLimits(uint function)
+    {
+        if (function == 0 || function > HighestFunction)
+        {
+            throw new ArgumentOutOfRangeException(nameof(function), "A card has functions 1 to 7.");
+        }
+
+        SdioStatus status = ReadByte(0, CapabilitiesRegister, out byte capabilities);
+        if (status != SdioStatus.Done)
+        {
+            return status;
+        }
+
+        Capabilities = capabilities;
+        return ReadLongestBlock(function);
+    }
+
+    /// <summary>Reads consecutive bytes of a function, as many as asked, in as many commands as that takes.</summary>
+    /// <param name="address">Where the first byte is in the function, 17 bits.</param>
+    /// <param name="sameAddress">Every byte is read at <paramref name="address"/>, as from a queue, instead of each at the next.</param>
+    public SdioStatus Read(uint function, uint address, Span<byte> data, bool sameAddress = false)
+    {
+        return Move(function, address, data, ReadOnlySpan<byte>.Empty, sameAddress);
+    }
+
+    /// <summary>Writes consecutive bytes of a function, as many as given, in as many commands as that takes.</summary>
+    /// <param name="address">Where the first byte goes in the function, 17 bits.</param>
+    /// <param name="sameAddress">Every byte is written at <paramref name="address"/>, as to a queue, instead of each at the next.</param>
+    public SdioStatus Write(uint function, uint address, ReadOnlySpan<byte> data, bool sameAddress = false)
+    {
+        return Move(function, address, Span<byte>.Empty, data, sameAddress);
+    }
+
+    /// <summary>Tells the card to stop the command a function is in the middle of, after one that failed with data.</summary>
+    /// <param name="function">The function, 1 to 7.</param>
+    public SdioStatus Abort(uint function)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(function, HighestFunction);
+        return WriteByte(0, AbortRegister, (byte)function);
     }
 
     /// <summary>Turns a function on and waits for it to say it is ready.</summary>
@@ -377,6 +509,171 @@ internal sealed class SdioCard
         return SdioStatus.Done;
     }
 
+    /// <summary>The most bytes a command moves without blocks for a function: the controller's longest block, the function's, and 512.</summary>
+    private int MostBytesOf(uint function)
+    {
+        // A function that does not say its longest block is given no more than its block length.
+        uint own = _longestBlock[function] != 0 ? _longestBlock[function] : _blockLength[function];
+        int most = Math.Min(_host.LongestBlock, MostBytes);
+        return own != 0 ? Math.Min(most, (int)own) : most;
+    }
+
+    private SdioStatus Move(uint function, uint address, Span<byte> received, ReadOnlySpan<byte> sent, bool sameAddress)
+    {
+        bool writes = sent.Length > 0;
+        int left = writes ? sent.Length : received.Length;
+        int at = 0;
+        uint flags = (writes ? WriteBit : 0) | (sameAddress ? 0 : IncrementAddress);
+        int mostBytes = MostBytesOf(function);
+        int block = (int)_blockLength[function];
+
+        // Whole blocks first, when there is more than a command without blocks takes.
+        if (MovesBlocks && block != 0 && left > mostBytes)
+        {
+            while (left >= block)
+            {
+                int blocks = Math.Min(left / block, MostBlocks);
+                int length = blocks * block;
+                uint argument = Argument(function, address) | flags | CountsBlocks | (uint)blocks;
+                SdioStatus status = Extended(argument, writes, received, sent, at, length, block);
+                if (status != SdioStatus.Done)
+                {
+                    return status;
+                }
+
+                left -= length;
+                at += length;
+                if (!sameAddress)
+                {
+                    address += (uint)length;
+                }
+            }
+        }
+
+        while (left > 0)
+        {
+            int length = Math.Min(left, mostBytes);
+            uint argument = Argument(function, address) | flags | (uint)(length == MostBytes ? 0 : length);
+            SdioStatus status = Extended(argument, writes, received, sent, at, length, length);
+            if (status != SdioStatus.Done)
+            {
+                return status;
+            }
+
+            left -= length;
+            at += length;
+            if (!sameAddress)
+            {
+                address += (uint)length;
+            }
+        }
+
+        return SdioStatus.Done;
+    }
+
+    private SdioStatus Extended(uint argument, bool writes, Span<byte> received, ReadOnlySpan<byte> sent, int at, int length, int blockLength)
+    {
+        SdioStatus status = writes
+            ? _host.Write(ReadWriteExtended, argument, SdioAnswer.Checked, sent.Slice(at, length), blockLength, out uint answer)
+            : _host.Read(ReadWriteExtended, argument, SdioAnswer.Checked, received.Slice(at, length), blockLength, out answer);
+        if (status == SdioStatus.Done && (answer & RefusalFlags) != 0)
+        {
+            status = SdioStatus.Refused;
+        }
+
+        return Note(status);
+    }
+
+    /// <summary>Reads the tuples of a function up to the one that describes it, for its longest block.</summary>
+    private SdioStatus ReadLongestBlock(uint function)
+    {
+        uint pointer = 0;
+        for (uint i = 0; i < 3; i++)
+        {
+            SdioStatus status = ReadByte(0, (function * FunctionRegisters) + TuplesPointer + i, out byte part);
+            if (status != SdioStatus.Done)
+            {
+                return status;
+            }
+
+            pointer |= (uint)part << (int)(8 * i);
+        }
+
+        if (pointer == 0)
+        {
+            return SdioStatus.Done;
+        }
+
+        uint end = pointer + MostTupleBytes;
+        while (pointer < end)
+        {
+            SdioStatus status = ReadByte(0, pointer++, out byte code);
+            if (status != SdioStatus.Done)
+            {
+                return status;
+            }
+
+            if (code == LastTuple)
+            {
+                break;
+            }
+
+            if (code == EmptyTuple)
+            {
+                continue;
+            }
+
+            status = ReadByte(0, pointer++, out byte length);
+            if (status != SdioStatus.Done)
+            {
+                return status;
+            }
+
+            if (length == LastTuple)
+            {
+                break;
+            }
+
+            byte kind = 0;
+            if (code == FunctionTuple && length > 0)
+            {
+                status = ReadByte(0, pointer, out kind);
+                if (status != SdioStatus.Done)
+                {
+                    return status;
+                }
+            }
+
+            // The tuple is taken at the lengths the watch's own kernel takes it at: 42 bytes,
+            // or 28 from a card of the first specification or of the second with that fault.
+            byte specification = (byte)(Revision >> SpecificationShift);
+            bool whole = length >= (specification == Specification100 ? FunctionTupleBytes100 : FunctionTupleBytes)
+                || (length == FunctionTupleBytes100 && specification == Specification110);
+            if (code != FunctionTuple || kind != FunctionTupleKind || !whole)
+            {
+                pointer += length;
+                continue;
+            }
+
+            status = ReadByte(0, pointer + LongestBlockAt, out byte low);
+            byte high = 0;
+            if (status == SdioStatus.Done)
+            {
+                status = ReadByte(0, pointer + LongestBlockAt + 1, out high);
+            }
+
+            if (status != SdioStatus.Done)
+            {
+                return status;
+            }
+
+            _longestBlock[function] = (uint)(low | (high << 8));
+            break;
+        }
+
+        return SdioStatus.Done;
+    }
+
     private SdioStatus Direct(uint argument, out uint answer)
     {
         SdioStatus status = _host.Send(ReadWriteDirect, argument, SdioAnswer.Checked, out answer);
@@ -400,6 +697,7 @@ internal sealed class SdioCard
         if (status != SdioStatus.Done)
         {
             LastFailure = status;
+            FailureCount++;
         }
 
         return status;

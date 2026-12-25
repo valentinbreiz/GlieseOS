@@ -81,6 +81,21 @@
     <Compile Remove="src\Drivers\Bench\WifiBenchDriver.cs" Condition="'$(WifiBench)' != 'true'" />
   </ItemGroup>
 
+  <!-- The WiFi chip has no firmware of its own: the kernel gives it one at each start
+       (src/Drivers/Wifi). The firmware is Broadcom's and is not in this repository. A build
+       for a watch is told the folder that holds the three files Wear OS ships,
+       -p:WifiFirmware=<folder with fw_bcmdhd.bin, bcmdhd.cal and bcmdhd_clm.blob>, and embeds
+       them as "GlieseOS/Wifi/<name>". A build that is not told finds the chip and leaves it
+       without firmware. -->
+  <ItemGroup Condition="'$(WifiFirmware)' != ''">
+    <EmbeddedResource Include="$(WifiFirmware)/fw_bcmdhd.bin;$(WifiFirmware)/bcmdhd.cal;$(WifiFirmware)/bcmdhd_clm.blob">
+      <LogicalName>GlieseOS/Wifi/%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+  <Target Name="CheckWifiFirmware" BeforeTargets="BeforeBuild" Condition="'$(WifiFirmware)' != '' and (!Exists('$(WifiFirmware)/fw_bcmdhd.bin') or !Exists('$(WifiFirmware)/bcmdhd.cal') or !Exists('$(WifiFirmware)/bcmdhd_clm.blob'))">
+    <Error Text="No WiFi firmware at $(WifiFirmware): fw_bcmdhd.bin, bcmdhd.cal and bcmdhd_clm.blob are expected there." />
+  </Target>
+
   <!-- Every file under Resources/ (the font and its license, the skin, the layouts of the
        apps) is embedded as "GlieseOS/<path under Resources, '/'-separated>". -->
   <ItemGroup>

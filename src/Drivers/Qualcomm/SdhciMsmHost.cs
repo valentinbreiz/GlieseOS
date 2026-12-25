@@ -5,11 +5,14 @@ namespace GlieseOS.Drivers.Qualcomm;
 
 /// <summary>
 /// An SD controller of the SW5100: a standard SD host controller with Qualcomm's registers
-/// beside it. It is brought up for an SDIO card and then sends one command at a time.
+/// beside it. It is brought up for an SDIO card and then sends one command at a time, with
+/// the blocks of data the command moves.
 /// <para>
 /// Nothing here waits for an interrupt: the controller is told to raise none, and its status
 /// is read until the command is over. Its registers are read and written 32 bits at a time,
-/// the narrower ones with their neighbours kept as they read.
+/// the narrower ones with their neighbours kept as they read. Data goes through the
+/// controller's buffer a block at a time, four bytes a register: no memory is handed to the
+/// controller to fill by itself.
 /// </para>
 /// <para>
 /// Qualcomm's part is a handshake on power. When the bus is powered, the controller asks for
@@ -28,7 +31,9 @@ internal sealed class SdhciMsmHost : ISdioHost
 
     /// <summary>How data moves (15:0) and the command (31:16); the command goes out when this is written.</summary>
     private const uint CommandRegister = 0x0C;
+    private const uint CountsBlocks = 1u << 1;
     private const uint ReadsData = 1u << 4;
+    private const uint ManyBlocks = 1u << 5;
     private const int CommandFlagsShift = 16;
     private const int CommandNumberShift = 24;
 
@@ -72,6 +77,7 @@ internal sealed class SdhciMsmHost : ISdioHost
     private const uint SignalEnableRegister = 0x38;
     private const uint CommandDone = 1u << 0;
     private const uint TransferDone = 1u << 1;
+    private const uint BufferWritable = 1u << 4;
     private const uint BufferReadable = 1u << 5;
     private const uint AnswerTimeout = 1u << 16;
     private const uint AnswerCrc = 1u << 17;
@@ -82,11 +88,14 @@ internal sealed class SdhciMsmHost : ISdioHost
     private const uint DataEndBit = 1u << 22;
     private const uint AnswerErrors = AnswerTimeout | AnswerCrc | AnswerEndBit | AnswerNumber;
     private const uint DataErrors = DataTimeout | DataCrc | DataEndBit;
-    private const uint Watched = CommandDone | TransferDone | BufferReadable | AnswerErrors | DataErrors;
+    private const uint Watched = CommandDone | TransferDone | BufferWritable | BufferReadable | AnswerErrors | DataErrors;
     private const uint EveryStatus = 0xFFFFFFFF;
 
-    /// <summary>What the controller can do: among it, the voltages (3.0 V is bit 25, 1.8 V bit 26).</summary>
+    /// <summary>What the controller can do: among it, its longest block (17:16) and the voltages (3.0 V is bit 25, 1.8 V bit 26).</summary>
     private const uint CapabilitiesRegister = 0x40;
+    private const int LongestBlockShift = 16;
+    private const uint LongestBlockBits = 0x3;
+    private const int ShortestLongestBlock = 512;
     private const uint CanThreeVolts = 1u << 25;
     private const uint CanLowVoltage = 1u << 26;
 
@@ -142,9 +151,11 @@ internal sealed class SdhciMsmHost : ISdioHost
     /// <summary>The pause before a command whose CRC is checked when the one before had none.</summary>
     private const uint AfterUncheckedMicroseconds = 8;
 
-    private const int LargestBlock = 512;
+    /// <summary>The most blocks one command moves: the count is 16 bits wide.</summary>
+    private const int MostBlocks = 0xFFFF;
 
     private readonly IRegisters _registers;
+    private readonly Sw5100SdccClocks _clocks;
     private readonly IDelay _delay;
     private readonly IDriverLog _log;
 
@@ -155,12 +166,17 @@ internal sealed class SdhciMsmHost : ISdioHost
     private bool _lastWasUnchecked;
 
     /// <param name="registers">The controller's registers, from its base.</param>
-    public SdhciMsmHost(IRegisters registers, IDelay delay, IDriverLog log)
+    /// <param name="clocks">The controller's clocks, already on: the generator of its core clock sets the card's speed.</param>
+    public SdhciMsmHost(IRegisters registers, Sw5100SdccClocks clocks, IDelay delay, IDriverLog log)
     {
         _registers = registers;
+        _clocks = clocks;
         _delay = delay;
         _log = log;
     }
+
+    /// <inheritdoc/>
+    public int LongestBlock { get; private set; } = ShortestLongestBlock;
 
     /// <summary>The commands sent since the start, and the ones that did not go through.</summary>
     public int Commands { get; private set; }
@@ -171,6 +187,34 @@ internal sealed class SdhciMsmHost : ISdioHost
     public byte LastFailedCommand { get; private set; }
 
     public uint LastFailedStatus { get; private set; }
+
+    /// <summary>
+    /// The controller's state and its answer register when that command was given up, read
+    /// before its lines were reset: a command line still busy then is a command that never
+    /// ended, a free one with an answer is a command that ended and was not reported.
+    /// </summary>
+    public uint LastFailedState { get; private set; }
+
+    public uint LastFailedAnswer { get; private set; }
+
+    /// <summary>
+    /// For a command lost with its data: how many of its blocks had gone through the buffer
+    /// and how many it had. As many as it had is a command whose end was never said; none
+    /// is a buffer that was never ready. Both 0 for a command lost before its data.
+    /// </summary>
+    public int LastFailedMoved { get; private set; }
+
+    public int LastFailedBlocks { get; private set; }
+
+    /// <summary>The commands that did not go through since the last <see cref="Start"/>, the first of them and the state then.</summary>
+    public int FailuresSinceStart { get; private set; }
+
+    public byte FirstFailedCommand { get; private set; }
+
+    public uint FirstFailedState { get; private set; }
+
+    /// <summary>Set for a start that only says how it ended and what was asked of the regulators: one that is a second try.</summary>
+    public bool Quiet { get; set; }
 
     /// <summary>The power requests answered since the start, and whether they only showed once unmasked.</summary>
     public int PowerRequests { get; private set; }
@@ -187,17 +231,22 @@ internal sealed class SdhciMsmHost : ISdioHost
     /// <returns>Null once a command can be sent, else the step that did not pass.</returns>
     public string? Start()
     {
-        _log.Stage("sdhc: reading");
+        FailuresSinceStart = 0;
+        Say("sdhc: reading");
         uint version = _registers.Read32(VersionRegister) >> VersionShift;
         uint capabilities = _registers.Read32(CapabilitiesRegister);
         uint core = _registers.Read32(CoreVersionRegister);
-        _log.Stage($"sdhc: ver {version:X} {core:X}");
-        _log.Stage($"sdhc: caps {capabilities:X}");
+        Say($"sdhc: ver {version:X} {core:X}");
+        Say($"sdhc: caps {capabilities:X}");
 
         // What the watch's own kernel writes before anything else: Qualcomm's settings at
         // their starting value, the data buffer in its standard place, and 3.0 V added to what
         // the controller says it can do. The chip is told 3 V and its lines stay on 1.8 V.
         _capabilities = capabilities | CanThreeVolts;
+
+        // The longest block is 512 bytes, doubled once or twice; the fourth value means nothing.
+        uint longest = (capabilities >> LongestBlockShift) & LongestBlockBits;
+        LongestBlock = ShortestLongestBlock << (longest == LongestBlockBits ? 0 : (int)longest);
         _registers.Write32(VendorSettings, VendorSettingsAtStart);
         _registers.Write32(VendorSettings3, _registers.Read32(VendorSettings3) & ~AlternateBuffer);
         _registers.Write32(CapabilitiesOverride, _capabilities);
@@ -207,7 +256,7 @@ internal sealed class SdhciMsmHost : ISdioHost
 
         // A reset of a controller whose bus has power asks for the power to be cut: the
         // request is answered while the reset is waited for.
-        _log.Stage("sdhc: reset");
+        Say("sdhc: reset");
         _registers.Write32(ClockRegister, _registers.Read32(ClockRegister) | ResetAll);
         bool ended = false;
         for (uint waited = 0; !ended && waited <= ResetWaitMicroseconds; waited += StepMicroseconds)
@@ -232,7 +281,7 @@ internal sealed class SdhciMsmHost : ISdioHost
         _registers.Write32(StatusEnableRegister, Watched);
         _registers.Write32(StatusRegister, EveryStatus);
 
-        _log.Stage("sdhc: power");
+        Say("sdhc: power");
         uint control = _registers.Read32(ControlRegister) & ~(PowerBits << PowerShift);
         _registers.Write32(ControlRegister, control | ((ThreeVolts | PowerOn) << PowerShift));
         if (!WaitForPowerRequest())
@@ -246,7 +295,7 @@ internal sealed class SdhciMsmHost : ISdioHost
         _delay.Wait(SettleMicroseconds);
 
         // The card's clock is the core clock itself: no divider is set here.
-        _log.Stage("sdhc: clock");
+        Say("sdhc: clock");
         uint clock = _registers.Read32(ClockRegister) & ~(ClockBits | (DataWaitBits << DataWaitShift));
         clock |= LongestDataWait << DataWaitShift;
         _registers.Write32(ClockRegister, clock);
@@ -263,32 +312,80 @@ internal sealed class SdhciMsmHost : ISdioHost
     }
 
     /// <inheritdoc/>
-    public SdioStatus Send(byte command, uint argument, SdioAnswer answer, out uint value)
+    public string? SetSpeed(bool fast)
     {
-        return Run(command, argument, answer, Span<byte>.Empty, out value);
+        // The watch's own kernel changes the generator's setting, then stops the card's clock
+        // and starts it again: the internal clock, once it is stable the card's.
+        string? failure = _clocks.SetSpeed(fast);
+        if (failure is not null)
+        {
+            return failure;
+        }
+
+        uint clock = _registers.Read32(ClockRegister) & ~ClockBits;
+        _registers.Write32(ClockRegister, clock);
+        _registers.Write32(ClockRegister, clock | InternalClock);
+        if (!Rises(ClockRegister, InternalClockStable, ClockWaitMicroseconds))
+        {
+            return $"sd clock never settles ({_registers.Read32(ClockRegister):X})";
+        }
+
+        _registers.Write32(ClockRegister, clock | InternalClock | CardClock);
+        _delay.Wait(SettleMicroseconds);
+        return null;
     }
 
     /// <inheritdoc/>
-    /// <exception cref="ArgumentOutOfRangeException">No block has that length.</exception>
-    public SdioStatus Receive(byte command, uint argument, SdioAnswer answer, Span<byte> data, out uint value)
+    public SdioStatus Send(byte command, uint argument, SdioAnswer answer, out uint value)
     {
-        if (data.Length == 0 || data.Length > LargestBlock)
-        {
-            throw new ArgumentOutOfRangeException(nameof(data), "A block has 1 to 512 bytes.");
-        }
-
-        return Run(command, argument, answer, data, out value);
+        return Run(command, argument, answer, Span<byte>.Empty, ReadOnlySpan<byte>.Empty, 0, out value);
     }
 
-    private SdioStatus Run(byte command, uint argument, SdioAnswer answer, Span<byte> data, out uint value)
+    /// <inheritdoc/>
+    /// <exception cref="ArgumentOutOfRangeException">No block has that length, or the data is not a whole number of blocks.</exception>
+    public SdioStatus Read(byte command, uint argument, SdioAnswer answer, Span<byte> data, int blockLength, out uint value)
+    {
+        CheckBlocks(data.Length, blockLength);
+        return Run(command, argument, answer, data, ReadOnlySpan<byte>.Empty, blockLength, out value);
+    }
+
+    /// <inheritdoc/>
+    /// <exception cref="ArgumentOutOfRangeException">No block has that length, or the data is not a whole number of blocks.</exception>
+    public SdioStatus Write(byte command, uint argument, SdioAnswer answer, ReadOnlySpan<byte> data, int blockLength, out uint value)
+    {
+        CheckBlocks(data.Length, blockLength);
+        return Run(command, argument, answer, Span<byte>.Empty, data, blockLength, out value);
+    }
+
+    private void CheckBlocks(int length, int blockLength)
+    {
+        if (blockLength <= 0 || blockLength > LongestBlock)
+        {
+            throw new ArgumentOutOfRangeException(nameof(blockLength), "A block has 1 byte to the controller's longest.");
+        }
+
+        if (length == 0 || length % blockLength != 0 || length / blockLength > MostBlocks)
+        {
+            throw new ArgumentOutOfRangeException(nameof(length), "Data is a whole number of blocks, 1 to 65535.");
+        }
+    }
+
+    /// <param name="received">Where the blocks a command reads go; empty for one that reads none.</param>
+    /// <param name="sent">The blocks a command writes; empty for one that writes none.</param>
+    private SdioStatus Run(byte command, uint argument, SdioAnswer answer, Span<byte> received, ReadOnlySpan<byte> sent, int blockLength, out uint value)
     {
         value = 0;
         Commands++;
 
-        uint busy = data.Length > 0 ? CommandLineBusy | DataLinesBusy : CommandLineBusy;
+        bool writes = sent.Length > 0;
+        int length = writes ? sent.Length : received.Length;
+        bool withData = length > 0;
+        int blocks = withData ? length / blockLength : 0;
+
+        uint busy = withData ? CommandLineBusy | DataLinesBusy : CommandLineBusy;
         if (!Settles(StateRegister, busy, LinesWaitMicroseconds))
         {
-            return Fail(command, SdioStatus.HostStuck, data.Length > 0);
+            return Fail(command, SdioStatus.HostStuck, withData);
         }
 
         uint flags = answer switch
@@ -298,11 +395,13 @@ internal sealed class SdhciMsmHost : ISdioHost
             _ => 0,
         };
         uint mode = 0;
-        if (data.Length > 0)
+        if (withData)
         {
-            _registers.Write32(BlockRegister, (1u << BlockCountShift) | (uint)data.Length);
+            // The controller counts the blocks, as the watch's own kernel has it count them
+            // for one block as for many.
+            _registers.Write32(BlockRegister, ((uint)blocks << BlockCountShift) | (uint)blockLength);
             flags |= DataFollows;
-            mode = ReadsData;
+            mode = CountsBlocks | (blocks > 1 ? ManyBlocks : 0) | (writes ? 0 : ReadsData);
         }
 
         if (_lastWasUnchecked && (flags & CheckCrc) != 0)
@@ -318,12 +417,12 @@ internal sealed class SdhciMsmHost : ISdioHost
         uint status = WaitFor(CommandDone | AnswerErrors, AnswerWaitMicroseconds);
         if ((status & AnswerErrors) != 0)
         {
-            return Fail(command, (status & AnswerTimeout) != 0 ? SdioStatus.NoAnswer : SdioStatus.BadAnswer, data.Length > 0);
+            return Fail(command, (status & AnswerTimeout) != 0 ? SdioStatus.NoAnswer : SdioStatus.BadAnswer, withData);
         }
 
         if ((status & CommandDone) == 0)
         {
-            return Fail(command, SdioStatus.HostStuck, data.Length > 0);
+            return Fail(command, SdioStatus.HostStuck, withData);
         }
 
         _registers.Write32(StatusRegister, CommandDone);
@@ -332,36 +431,117 @@ internal sealed class SdhciMsmHost : ISdioHost
             value = _registers.Read32(AnswerRegister);
         }
 
-        if (data.Length == 0)
+        if (!withData)
         {
             return SdioStatus.Done;
         }
 
-        status = WaitFor(BufferReadable | DataErrors, DataWaitMicroseconds);
-        if ((status & DataErrors) != 0 || (status & BufferReadable) == 0)
+        // The buffer says each time it holds a block, or has room for one. That is
+        // acknowledged, then one block is moved, and the next waits to be said in its turn:
+        // the order the controller's specification gives. A block moved on the buffer's
+        // state alone leaves its own word unacknowledged, which then reads as the word for a
+        // block the buffer is not ready for: the watch's controller lost the first piece of
+        // the firmware that way, the first command it was ever given more than one block in.
+        uint ready = writes ? BufferWritable : BufferReadable;
+        for (int moved = 0; moved < blocks; moved++)
         {
-            return Fail(command, (status & (DataCrc | DataEndBit)) != 0 ? SdioStatus.BadData : SdioStatus.NoData, true);
-        }
-
-        // The block is read four bytes at a time, the first in the low byte.
-        _registers.Write32(StatusRegister, BufferReadable);
-        for (int i = 0; i < data.Length; i += 4)
-        {
-            uint word = _registers.Read32(BufferRegister);
-            for (int j = 0; j < 4 && i + j < data.Length; j++)
+            status = WaitFor(ready | DataErrors, DataWaitMicroseconds);
+            if ((status & DataErrors) != 0 || (status & ready) == 0)
             {
-                data[i + j] = (byte)(word >> (8 * j));
+                return FailData(command, status, moved, blocks);
+            }
+
+            _registers.Write32(StatusRegister, ready);
+            int at = moved * blockLength;
+            if (writes)
+            {
+                WriteBlock(sent.Slice(at, blockLength));
+            }
+            else
+            {
+                ReadBlock(received.Slice(at, blockLength));
             }
         }
 
         status = WaitFor(TransferDone | DataErrors, DataWaitMicroseconds);
         if ((status & DataErrors) != 0 || (status & TransferDone) == 0)
         {
-            return Fail(command, (status & (DataCrc | DataEndBit)) != 0 ? SdioStatus.BadData : SdioStatus.NoData, true);
+            return FailData(command, status, blocks, blocks);
         }
 
         _registers.Write32(StatusRegister, TransferDone);
         return SdioStatus.Done;
+    }
+
+    /// <summary>Takes a block out of the buffer, four bytes at a time, the first in the low byte.</summary>
+    private void ReadBlock(Span<byte> block)
+    {
+        for (int i = 0; i < block.Length; i += 4)
+        {
+            uint word = _registers.Read32(BufferRegister);
+            for (int j = 0; j < 4 && i + j < block.Length; j++)
+            {
+                block[i + j] = (byte)(word >> (8 * j));
+            }
+        }
+    }
+
+    /// <summary>Puts a block in the buffer, four bytes at a time, the first in the low byte.</summary>
+    private void WriteBlock(ReadOnlySpan<byte> block)
+    {
+        for (int i = 0; i < block.Length; i += 4)
+        {
+            uint word = 0;
+            for (int j = 0; j < 4 && i + j < block.Length; j++)
+            {
+                word |= (uint)block[i + j] << (8 * j);
+            }
+
+            _registers.Write32(BufferRegister, word);
+        }
+    }
+
+    /// <summary>
+    /// Says what the controller read of the commands lost since its start: how many, the first
+    /// of them and the state then, the state and the answer register at the last.
+    /// </summary>
+    /// <param name="withRegisters">
+    /// Also what a command needs: which statuses are kept, the clock and the power registers,
+    /// and what is asked of the regulators with its mask.
+    /// </param>
+    public void ReportLost(bool withRegisters)
+    {
+        _log.Stage($"sdhc: lost {FailuresSinceStart}, first {FirstFailedCommand} {FirstFailedState:X}");
+        _log.Stage($"sdhc: last {LastFailedState:X} {LastFailedAnswer:X}");
+        if (!withRegisters)
+        {
+            return;
+        }
+
+        _log.Stage($"sdhc: sees {_registers.Read32(StatusEnableRegister):X} {_registers.Read32(ClockRegister):X} {_registers.Read32(ControlRegister):X}");
+        _log.Stage($"sdhc: asks {_registers.Read32(PowerRequest):X} {_registers.Read32(PowerRequestMask):X}");
+    }
+
+    /// <summary>A stage of the start that a second try does not say again.</summary>
+    private void Say(string text)
+    {
+        if (!Quiet)
+        {
+            _log.Stage(text);
+        }
+    }
+
+    /// <summary>What the last lost command was, and what the controller read then: for a log.</summary>
+    public string LastLoss => $"sdhc: {LastFailedCommand} lost {LastFailedStatus:X} {LastFailedState:X} {LastFailedAnswer:X} {LastFailedMoved}/{LastFailedBlocks}";
+
+    /// <summary>Notes a command lost while its data moved: how far the data got, then as any other.</summary>
+    /// <param name="status">The controller's status when it was given up.</param>
+    private SdioStatus FailData(byte command, uint status, int moved, int blocks)
+    {
+        SdioStatus how = Fail(command, (status & (DataCrc | DataEndBit)) != 0 ? SdioStatus.BadData : SdioStatus.NoData, true);
+        LastFailedMoved = moved;
+        LastFailedBlocks = blocks;
+        return how;
     }
 
     /// <summary>
@@ -372,7 +552,16 @@ internal sealed class SdhciMsmHost : ISdioHost
     {
         Failures++;
         LastFailedCommand = command;
+        LastFailedMoved = 0;
+        LastFailedBlocks = 0;
         LastFailedStatus = _registers.Read32(StatusRegister);
+        LastFailedState = _registers.Read32(StateRegister);
+        LastFailedAnswer = _registers.Read32(AnswerRegister);
+        if (FailuresSinceStart++ == 0)
+        {
+            FirstFailedCommand = command;
+            FirstFailedState = LastFailedState;
+        }
 
         uint lines = withData ? ResetCommandLine | ResetDataLines : ResetCommandLine;
         _registers.Write32(ClockRegister, _registers.Read32(ClockRegister) | lines);

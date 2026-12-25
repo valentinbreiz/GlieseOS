@@ -8,6 +8,18 @@ namespace GlieseOS.Drivers.Qualcomm;
 /// is the point: a register of a controller whose bus clock is off stops the machine, so the
 /// controller is not touched before its clocks are known to run, and the chip is only turned
 /// on once the bus it wakes up on is there.
+/// <para>
+/// A card that is not found is looked for again, the chip turned off and the controller
+/// started anew in between. The watch's own kernel looks once each time it is told a card may
+/// be there, and cuts the bus's power when it finds none. A controller started anew with its
+/// bus powered asks for the same cut, which leaves the lines marked as on 1.8 V from the
+/// second try on, as that kernel's are once it has looked in vain.
+/// </para>
+/// <para>
+/// The watch's controller was seen to take the first question and say nothing of how it went,
+/// on a start whose code up to there had passed three hours before. What the controller, the
+/// clocks and the clock's line read at a lost question is said, the cause not being known.
+/// </para>
 /// </summary>
 internal sealed class Sw5100SdioBus
 {
@@ -18,6 +30,19 @@ internal sealed class Sw5100SdioBus
     /// <summary>How long the chip is held off before it is turned on, and how long it is then given to start.</summary>
     private const uint OffMicroseconds = 20000;
     private const uint StartMicroseconds = 200000;
+
+    /// <summary>
+    /// How many times the card is looked for. The number is this driver's: the watch's own
+    /// kernel looks once, at 400 kHz, the lowest speed its controller has, each time it is told to.
+    /// </summary>
+    private const int Tries = 3;
+
+    /// <summary>
+    /// How many times the clock's line is read to see whether it moves. The reads are 1 to
+    /// 3 microseconds apart in turn, so that they do not keep step with a clock of 400 kHz.
+    /// </summary>
+    public const int ClockSamples = 64;
+    private const uint SampleSteps = 3;
 
     private readonly Sw5100SdccClocks _clocks;
     private readonly Sw5100Pins _pins;
@@ -35,7 +60,7 @@ internal sealed class Sw5100SdioBus
     {
         _clocks = new Sw5100SdccClocks(clocks, delay, log);
         _pins = new Sw5100Pins(pins);
-        _host = new SdhciMsmHost(host, delay, log);
+        _host = new SdhciMsmHost(host, _clocks, delay, log);
         _card = new SdioCard(_host, delay, log);
         _board = board;
         _delay = delay;
@@ -45,8 +70,34 @@ internal sealed class Sw5100SdioBus
     /// <summary>The controller, for what it counted.</summary>
     public SdhciMsmHost Host => _host;
 
+    /// <summary>The speed of the card's clock, in hertz.</summary>
+    public uint ClockHertz => _clocks.Hertz;
+
     /// <summary>The card, to read and write once <see cref="Start"/> returned null.</summary>
     public SdioCard Card => _card;
+
+    /// <summary>How many times the card was looked for by <see cref="Start"/>.</summary>
+    public int TriesMade { get; private set; }
+
+    /// <summary>
+    /// Reads the clock's line <see cref="ClockSamples"/> times and counts the times it is high:
+    /// about half of them on a line whose clock runs, none or all on one that stands still.
+    /// </summary>
+    public int SampleClock()
+    {
+        int highs = 0;
+        for (uint i = 0; i < ClockSamples; i++)
+        {
+            if (_pins.IsHigh(_board.ClockPin))
+            {
+                highs++;
+            }
+
+            _delay.Wait((i % SampleSteps) + 1);
+        }
+
+        return highs;
+    }
 
     /// <summary>Whether the chip holds the line it wakes the processor with high.</summary>
     public bool HostWakeIsHigh => _pins.IsHigh(_board.HostWakePin);
@@ -94,17 +145,59 @@ internal sealed class Sw5100SdioBus
         }
 
         _log.Stage("wl: turning the chip on");
-        _pins.SetLevel(_board.PowerPin, high: true);
-        _delay.Wait(StartMicroseconds);
+        TurnChipOn();
         _log.Stage($"wl: on, lines {_host.State:X}");
 
-        failure = _card.Start();
-        if (failure is not null && _host.Failures > 0)
+        failure = FindCard(first: true);
+        for (int attempt = 2; failure is not null && _host.FailuresSinceStart > 0 && attempt <= Tries; attempt++)
         {
-            // What the controller read when the card did not answer: the command, its status and the lines.
-            _log.Stage($"sdio: lost {_host.LastFailedCommand} {_host.LastFailedStatus:X} {_host.State:X}");
+            // Only a card that left a command without an answer is looked for again: one that
+            // answered, and whose answer was not the one wanted, would answer the same.
+            _pins.SetLevel(_board.PowerPin, high: false);
+            _delay.Wait(OffMicroseconds);
+            _host.Quiet = true;
+            string? restart = _host.Start();
+            _host.Quiet = false;
+            if (restart is not null)
+            {
+                return restart;
+            }
+
+            TurnChipOn();
+            _log.Stage($"sdio: again {attempt}, lines {_host.State:X}");
+            failure = FindCard(first: false);
         }
 
+        return failure;
+    }
+
+    /// <summary>Turns the chip on and gives it its time to start.</summary>
+    private void TurnChipOn()
+    {
+        _pins.SetLevel(_board.PowerPin, high: true);
+        _delay.Wait(StartMicroseconds);
+    }
+
+    /// <summary>Looks for the card once, and says what the controller read when a command was lost.</summary>
+    /// <param name="first">The first time, the registers a command needs are said as well.</param>
+    private string? FindCard(bool first)
+    {
+        TriesMade++;
+        string? failure = _card.Start();
+        if (failure is not null && _host.FailuresSinceStart > 0)
+        {
+            // The command, its status and the lines once they were let go of; then the rest.
+            _log.Stage($"sdio: lost {_host.LastFailedCommand} {_host.LastFailedStatus:X} {_host.State:X}");
+            _host.ReportLost(withRegisters: first);
+            if (first)
+            {
+                _clocks.Report();
+            }
+        }
+
+        // Said for a card that was found as for one that was not: the first tells what the
+        // second should read.
+        _log.Stage($"sdpin: clock high {SampleClock()} of {ClockSamples}");
         return failure;
     }
 }

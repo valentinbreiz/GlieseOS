@@ -6,9 +6,9 @@ namespace GlieseOS.Drivers.Wifi;
 
 /// <summary>
 /// The driver of the Pixel Watch 3's WiFi chip over Cosmos's driver kit, as far as it goes
-/// yet: it reaches the chip behind its SDIO card (<see cref="Bcm4381"/>) and reads what it
-/// is. The chip has no firmware in it after that, and joins no network.
-/// <see cref="Probe"/> runs in thread context.
+/// yet: it reaches the chip behind its SDIO card and reads what it is, then gives it the
+/// firmware the build holds and asks the firmware what it is and which address it has
+/// (<see cref="Bcm4381"/>). It joins no network. <see cref="Probe"/> runs in thread context.
 /// </summary>
 [Driver]
 internal sealed class Bcm4381Driver : Driver
@@ -21,9 +21,9 @@ internal sealed class Bcm4381Driver : Driver
     /// <inheritdoc/>
     public override ReadOnlySpan<DeviceMatch> Matches => _matches;
 
-    /// <summary>Reaches the chip and reads what it is.</summary>
+    /// <summary>Reaches the chip, reads what it is and starts its firmware.</summary>
     /// <param name="binding">The card's node and the kit's facilities for it.</param>
-    /// <returns>Bound when it is the watch's chip; failed with the step that did not pass.</returns>
+    /// <returns>Bound when it is the watch's chip, whatever its firmware does; failed with the step that did not pass.</returns>
     public override ProbeResult Probe(DeviceBinding binding)
     {
         KitHost host = new(binding, DriverTrace.Wifi);
@@ -34,7 +34,23 @@ internal sealed class Bcm4381Driver : Driver
             return ProbeResult.Failed(failure);
         }
 
+        // The node is bound from here whatever the firmware does: what the chip read, and
+        // why its firmware does not run, stay on the node for whoever looks. A node whose
+        // driver failed keeps nothing.
         binding.DriverState = chip;
+        WifiFirmware? firmware = WifiFirmwareFiles.Load();
+        if (firmware is null)
+        {
+            host.Stage("bcm: no firmware in this build");
+            return ProbeResult.Bound;
+        }
+
+        failure = chip.StartFirmware(firmware);
+        if (failure is not null)
+        {
+            host.Stage($"bcm: {failure}");
+        }
+
         return ProbeResult.Bound;
     }
 }

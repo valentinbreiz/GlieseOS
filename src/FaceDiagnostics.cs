@@ -80,12 +80,26 @@ internal abstract class FaceDiagnostics
     /// <param name="first">The starts of the paths of the devices these diagnostics are about: one of them with no driver is named before any other.</param>
     protected void DrawDevices(Canvas screen, params string[] first)
     {
+        DrawAbove(screen, Devices(first));
+    }
+
+    /// <summary>Writes a text above the time, on as many of the lines there as it takes.</summary>
+    protected void DrawAbove(Canvas screen, string text)
+    {
         int above = _top + (_panel * AboveStartsAt / 100);
-        List<string> lines = WatchText.Wrap(Devices(first), s_style, WidthAt(above), LinesAbove);
+        List<string> lines = WatchText.Wrap(text, s_style, WidthAt(above), LinesAbove);
         for (int i = 0; i < lines.Count; i++)
         {
             DrawLine(screen, lines[i], above + (i * s_style.LineHeight));
         }
+    }
+
+    /// <summary>Cuts a text at its spaces into lines the dial has room for under the time.</summary>
+    /// <param name="line">The line under the time, 0 for the first, whose room every line is cut to.</param>
+    /// <param name="maxLines">No more lines than this are made: what is left is dropped.</param>
+    protected List<string> WrapUnder(string text, int line, int maxLines)
+    {
+        return WatchText.Wrap(text, s_style, WidthAt(Under + (line * s_style.LineHeight)), maxLines);
     }
 
     /// <summary>Writes a line in the middle of the dial, cut to the width the dial has there.</summary>

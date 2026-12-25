@@ -7,7 +7,8 @@ namespace GlieseOS.Drivers.Qualcomm;
 /// <para>
 /// Unlike a serial engine's, they are plain enables of the processor's own, and the core
 /// clock has a generator the processor sets: here to 400 kHz, the speed a card is found at,
-/// from the 19.2 MHz crystal, which always runs.
+/// from the 19.2 MHz crystal, which always runs, and then to the crystal's own 19.2 MHz,
+/// which a card that was found takes without being told.
 /// </para>
 /// </summary>
 internal sealed class Sw5100SdccClocks
@@ -59,6 +60,12 @@ internal sealed class Sw5100SdccClocks
     /// <summary>The speed that setting gives.</summary>
     public const uint SlowHertz = 400000;
 
+    /// <summary>19.2 MHz: the crystal divided by 1, written 2 x 1 - 1, with no fraction.</summary>
+    private const uint FastSetting = 0x0001;
+
+    /// <summary>The speed that setting gives: under the 25 MHz every card takes once found.</summary>
+    public const uint FastHertz = 19200000;
+
     /// <summary>How long a clock is given to start or the generator to switch, and how often it is asked.</summary>
     private const uint WaitMicroseconds = 5000;
     private const uint StepMicroseconds = 50;
@@ -74,6 +81,9 @@ internal sealed class Sw5100SdccClocks
         _delay = delay;
         _log = log;
     }
+
+    /// <summary>The speed the core clock was last set to, 0 before <see cref="Enable"/>.</summary>
+    public uint Hertz { get; private set; }
 
     /// <summary>Turns the two clocks on, the core clock at 400 kHz, and waits for them to run.</summary>
     /// <returns>Null once the controller's registers can be read and it has its clock, else what did not start.</returns>
@@ -112,21 +122,8 @@ internal sealed class Sw5100SdccClocks
 
         // The watch's own kernel keeps the generator on by force while it changes its
         // setting, and so does this; the core clock then keeps it on, and is turned on before
-        // the force is let go. A generator that stays off is said, and the setting is still
-        // written: the crystal it asks for always runs.
-        uint command = _registers.Read32(GeneratorCommand);
-        _registers.Write32(GeneratorCommand, command | GeneratorForcedOn);
-        if (!Settles(GeneratorCommand, GeneratorOff))
-        {
-            _log.Stage($"sdcc: generator off {_registers.Read32(GeneratorCommand):X}");
-        }
-
-        _registers.Write32(GeneratorM, (_registers.Read32(GeneratorM) & ~FractionBits) | SlowM);
-        _registers.Write32(GeneratorN, (_registers.Read32(GeneratorN) & ~FractionBits) | SlowN);
-        _registers.Write32(GeneratorD, (_registers.Read32(GeneratorD) & ~FractionBits) | SlowD);
-        _registers.Write32(GeneratorConfig, (_registers.Read32(GeneratorConfig) & ~SettingBits) | SlowSetting);
-        _registers.Write32(GeneratorCommand, _registers.Read32(GeneratorCommand) | GeneratorUpdate);
-        if (!Settles(GeneratorCommand, GeneratorUpdate))
+        // the force is let go.
+        if (!Configure(fast: false))
         {
             return $"sd clock generator stuck ({_registers.Read32(GeneratorCommand):X})";
         }
@@ -139,8 +136,66 @@ internal sealed class Sw5100SdccClocks
             return $"sd core clock off ({_registers.Read32(CoreClock):X})";
         }
 
+        Hertz = SlowHertz;
         _log.Stage($"sdcc: now {_registers.Read32(BusClock):X} {_registers.Read32(CoreClock):X} {_registers.Read32(GeneratorConfig):X}");
         return null;
+    }
+
+    /// <summary>Says whether the two clocks and the generator read as running: their registers, for a log.</summary>
+    public void Report()
+    {
+        _log.Stage($"sdcc: runs {_registers.Read32(BusClock):X} {_registers.Read32(CoreClock):X} {_registers.Read32(GeneratorCommand):X}");
+    }
+
+    /// <summary>
+    /// Sets the core clock to one of its two speeds, the clocks being on. The generator
+    /// changes its setting without a pulse cut short, so the controller keeps its clock
+    /// through it.
+    /// </summary>
+    /// <param name="fast">19.2 MHz, else 400 kHz.</param>
+    /// <returns>Null once the generator took the setting, else what did not pass.</returns>
+    public string? SetSpeed(bool fast)
+    {
+        _log.Stage(fast ? "sdcc: to 19.2 MHz" : "sdcc: to 400 kHz");
+        bool taken = Configure(fast);
+        _registers.Write32(GeneratorCommand, _registers.Read32(GeneratorCommand) & ~GeneratorForcedOn);
+        if (!taken)
+        {
+            return $"sd clock generator stuck ({_registers.Read32(GeneratorCommand):X})";
+        }
+
+        Hertz = fast ? FastHertz : SlowHertz;
+        return null;
+    }
+
+    /// <summary>
+    /// Gives the generator a setting, keeping it on by force meanwhile; the force is left on
+    /// for the caller to let go. A generator that stays off is said, and the setting is still
+    /// written: the crystal it asks for always runs.
+    /// </summary>
+    /// <returns>False when the generator never took the setting.</returns>
+    private bool Configure(bool fast)
+    {
+        uint command = _registers.Read32(GeneratorCommand);
+        _registers.Write32(GeneratorCommand, command | GeneratorForcedOn);
+        if (!Settles(GeneratorCommand, GeneratorOff))
+        {
+            _log.Stage($"sdcc: generator off {_registers.Read32(GeneratorCommand):X}");
+        }
+
+        // The fraction is written only for a setting that has one, as the watch's own kernel
+        // writes it: the setting's mode is what turns it on.
+        if (!fast)
+        {
+            _registers.Write32(GeneratorM, (_registers.Read32(GeneratorM) & ~FractionBits) | SlowM);
+            _registers.Write32(GeneratorN, (_registers.Read32(GeneratorN) & ~FractionBits) | SlowN);
+            _registers.Write32(GeneratorD, (_registers.Read32(GeneratorD) & ~FractionBits) | SlowD);
+        }
+
+        uint setting = fast ? FastSetting : SlowSetting;
+        _registers.Write32(GeneratorConfig, (_registers.Read32(GeneratorConfig) & ~SettingBits) | setting);
+        _registers.Write32(GeneratorCommand, _registers.Read32(GeneratorCommand) | GeneratorUpdate);
+        return Settles(GeneratorCommand, GeneratorUpdate);
     }
 
     /// <summary>Waits for <paramref name="bits"/> of a register to read 0.</summary>
