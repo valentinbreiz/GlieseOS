@@ -84,6 +84,12 @@ internal sealed class SdccClockModel : IRegisters
     /// <summary>Whether a register of the SD controller can be read.</summary>
     public bool BusClockRuns => !BusClockNeverStarts && (BusValue & ClockEnable) != 0 && (ResetValue & HeldInReset) == 0;
 
+    /// <summary>How many times the generator took a setting other than the one it had: the core clock changed speed.</summary>
+    public int SettingChanges { get; private set; }
+
+    /// <summary>Whether the generator is kept on by force, which a driver lets go of once the core clock keeps it on.</summary>
+    public bool GeneratorForced => (CommandValue & GeneratorForcedOn) != 0;
+
     /// <summary>Whether the controller has the clock it works with and gives the card.</summary>
     public bool CoreClockRuns => !CoreClockNeverStarts && (CoreValue & ClockEnable) != 0 && (ResetValue & HeldInReset) == 0;
 
@@ -200,6 +206,11 @@ internal sealed class SdccClockModel : IRegisters
         if (!_updatePending || !GeneratorOn || GeneratorNeverSettles)
         {
             return;
+        }
+
+        if (_appliedConfig != ConfigValue || _appliedM != MValue || _appliedN != NValue)
+        {
+            SettingChanges++;
         }
 
         _appliedConfig = ConfigValue;

@@ -3,8 +3,9 @@ using System.Collections.Generic;
 namespace GlieseOS.Drivers.Bench;
 
 /// <summary>
-/// A model of an SD controller of the SW5100, as far as an SDIO card is found and read with
-/// it: the standard registers a command goes through, and Qualcomm's handshake on power. It
+/// A model of an SD controller of the SW5100, as far as an SDIO card is found, read and
+/// written with it: the standard registers a command goes through, with the buffer its
+/// blocks of data go through a block at a time, and Qualcomm's handshake on power. It
 /// answers a register only while its bus clock runs, and a command reaches the card only
 /// once the bus has power and a clock and its pins are the controller's.
 /// </summary>
@@ -32,7 +33,9 @@ internal sealed class SdControllerModel : IRegisters
     private const uint VendorSettings3 = 0x250;
     private const uint CoreVersionRegister = 0x318;
 
+    private const uint CountsBlocks = 1u << 1;
     private const uint ReadsData = 1u << 4;
+    private const uint ManyBlocks = 1u << 5;
     private const uint AnswerLengthBits = 0x3;
     private const uint CheckCrc = 0x08;
     private const uint CheckNumber = 0x10;
@@ -40,6 +43,7 @@ internal sealed class SdControllerModel : IRegisters
 
     private const uint CommandLineBusy = 1u << 0;
     private const uint DataLinesBusy = 1u << 1;
+    private const uint BufferTakesData = 1u << 10;
     private const uint BufferHasData = 1u << 11;
     private const uint LinesHigh = 0x01F00000;
 
@@ -58,6 +62,7 @@ internal sealed class SdControllerModel : IRegisters
 
     private const uint CommandDone = 1u << 0;
     private const uint TransferDone = 1u << 1;
+    private const uint BufferWritable = 1u << 4;
     private const uint BufferReadable = 1u << 5;
     private const uint AnyError = 1u << 15;
     private const uint AnswerTimeout = 1u << 16;
@@ -101,6 +106,18 @@ internal sealed class SdControllerModel : IRegisters
     private int _busyReads;
     private byte[]? _data;
     private int _dataAt;
+    private byte[]? _written;
+    private int _writtenAt;
+    private uint _writtenArgument;
+    private int _blockLength;
+    private int _transfers;
+    private bool _failsAtEnd;
+    private int _blockWait;
+    private int _blockCount;
+    private int _inBuffer;
+    private int _delivered;
+    private bool _stalled;
+    private int _settingAtClockStart;
 
     /// <param name="card">The chip on the bus, null for a bus with nothing on it.</param>
     /// <param name="dataPins">The pins of the bus's data lines, line 0 first.</param>
@@ -115,6 +132,10 @@ internal sealed class SdControllerModel : IRegisters
         _commandPin = commandPin;
         _dataPins = dataPins;
         _pinFunction = pinFunction;
+
+        // The card's clock is on its line whenever the controller sends it: this controller
+        // is not told to stop it between commands.
+        pins.Moves = pin => pin == _clockPin && CardClocked && _pins.HasFunction(_clockPin, _pinFunction);
     }
 
     /// <summary>What the controller says it can do: 1.8 V and no other voltage until told otherwise.</summary>
@@ -138,6 +159,66 @@ internal sealed class SdControllerModel : IRegisters
 
     /// <summary>How many times the command line reads busy after a command, before it is free for the next.</summary>
     public int BusyReadsAfterCommand { get; set; } = 2;
+
+    /// <summary>
+    /// Which transfer of data fails, counted from 1 over the commands that move data from
+    /// here on, and how: its data does not check, or never comes. 0 for none.
+    /// </summary>
+    public int FailTransfer { get; set; }
+
+    public bool FailsWithTimeout { get; set; }
+
+    /// <summary>
+    /// The argument of a command with data that fails the same way, once: the first sent
+    /// with it, or the one after <see cref="FailArgumentSkips"/> of them went through. Null
+    /// for none. A command is named by its argument so that a check does not depend on how
+    /// many came before it.
+    /// </summary>
+    public uint? FailArgument { get; set; }
+
+    public int FailArgumentSkips { get; set; }
+
+    /// <summary>
+    /// The transfer that fails does so at its end, once its blocks have moved, as a write
+    /// the card did not check does: the card takes none of it, and the controller says both
+    /// that the data ended and that it failed.
+    /// </summary>
+    public bool FailsAtTheEnd { get; set; }
+
+    /// <summary>
+    /// How many of the next commands the controller takes and says nothing of, neither that
+    /// they are done nor that no answer came: what the watch's did of its first question once.
+    /// </summary>
+    public int SilentCommands { get; set; }
+
+    /// <summary>
+    /// How many reads of the state or of the status the lines take to move a block between
+    /// the buffer and the card; 0 for no time at all.
+    /// </summary>
+    public int ReadsBetweenBlocks { get; set; }
+
+    /// <summary>
+    /// How many blocks the buffer holds. One that holds several says it is ready again as
+    /// soon as a block was moved, for as long as it has room for one more, or another one
+    /// waiting: its status is then raised for a block the driver may already have moved by
+    /// the time it looks, and says nothing of the block after.
+    /// </summary>
+    public int BufferBlocks { get; set; } = 1;
+
+    /// <summary>A buffer that moves the first block of a command and is never ready for a second.</summary>
+    public bool NeverReadyAgain { get; set; }
+
+    /// <summary>When not 0, the most bytes a command moves: one with more ends as <see cref="FailsWithTimeout"/> says, each time.</summary>
+    public int MostDataBytes { get; set; }
+
+    /// <summary>The commands that moved data, the blocks moved each way, and the most blocks one command moved.</summary>
+    public int Transfers => _transfers;
+
+    public int BlocksRead { get; private set; }
+
+    public int BlocksWritten { get; private set; }
+
+    public int MostBlocksInACommand { get; private set; }
 
     /// <summary>A power request left from before the kernel started.</summary>
     public uint PowerRequestValue
@@ -236,9 +317,11 @@ internal sealed class SdControllerModel : IRegisters
                     _busyReads--;
                 }
 
+                NextBlockComes();
                 return (busy ? CommandLineBusy : 0)
-                    | (_dataLinesHeld || _data is not null ? DataLinesBusy : 0)
-                    | (_data is not null ? BufferHasData : 0)
+                    | (_dataLinesHeld || _data is not null || _written is not null ? DataLinesBusy : 0)
+                    | (_data is not null && HasBlock ? BufferHasData : 0)
+                    | (_written is not null && HasRoom ? BufferTakesData : 0)
                     | (PinsWired ? LinesHigh : 0)
                     | OtherStateBits;
             case ControlRegister:
@@ -247,6 +330,7 @@ internal sealed class SdControllerModel : IRegisters
                 bool stable = (_clock & InternalClock) != 0 && !InternalClockNeverSettles && _clocks.CoreClockRuns;
                 return _clock | (stable ? InternalClockStable : 0) | _stuckResets;
             case StatusRegister:
+                NextBlockComes();
                 return _status | ((_status & ErrorBits) != 0 ? AnyError : 0);
             case StatusEnableRegister:
                 return _statusEnable;
@@ -295,6 +379,9 @@ internal sealed class SdControllerModel : IRegisters
             case CommandRegister:
                 _command = value;
                 Send();
+                break;
+            case BufferRegister:
+                TakeWord(value);
                 break;
             case ControlRegister:
                 WriteControl(value);
@@ -397,7 +484,13 @@ internal sealed class SdControllerModel : IRegisters
     private void WriteClock(uint value)
     {
         uint resets = value & ResetBits;
+        bool ran = (_clock & InternalClock) != 0;
         _clock = value & ClockAndWaitBits;
+        if (!ran && (_clock & InternalClock) != 0)
+        {
+            _settingAtClockStart = _clocks.SettingChanges;
+        }
+
         if (ResetNeverEnds)
         {
             _stuckResets |= resets;
@@ -420,6 +513,9 @@ internal sealed class SdControllerModel : IRegisters
             _commandLineHeld = false;
             _dataLinesHeld = false;
             _data = null;
+            _written = null;
+            EmptyBuffer();
+            _failsAtEnd = false;
             WriteControl(0);
         }
 
@@ -433,6 +529,9 @@ internal sealed class SdControllerModel : IRegisters
         {
             _dataLinesHeld = false;
             _data = null;
+            _written = null;
+            EmptyBuffer();
+            _failsAtEnd = false;
         }
     }
 
@@ -445,7 +544,7 @@ internal sealed class SdControllerModel : IRegisters
         bool withData = (flags & DataFollows) != 0;
         Commands.Add($"{number}:{_argument:X}");
 
-        if (_commandLineHeld || (withData && (_dataLinesHeld || _data is not null)))
+        if (_commandLineHeld || (withData && (_dataLinesHeld || _data is not null || _written is not null)))
         {
             _ledger.Violation($"sd controller: command {number} sent on a line still held by the one before");
         }
@@ -462,6 +561,20 @@ internal sealed class SdControllerModel : IRegisters
         {
             _commandLineHeld = true;
             return;
+        }
+
+        if (SilentCommands > 0)
+        {
+            SilentCommands--;
+            _commandLineHeld = true;
+            return;
+        }
+
+        // The watch's own kernel stops the controller's clock and starts it again each time
+        // the core clock changes speed: a command sent without that is one it never sends.
+        if (_clocks.SettingChanges != _settingAtClockStart)
+        {
+            _ledger.Violation($"sd controller: command {number} sent after the core clock changed speed, the controller's clock not stopped and started since");
         }
 
         // The watch's own kernel never takes the voltage of this bus's lines in hand, and the
@@ -509,32 +622,207 @@ internal sealed class SdControllerModel : IRegisters
             return;
         }
 
-        if ((mode & ReadsData) == 0)
-        {
-            _ledger.Violation($"sd controller: command {number} moves data in a direction the bench has no model of");
-        }
-
         if ((Vendor3Value & AlternateBuffer) != 0)
         {
-            _ledger.Violation("sd controller: data read with the buffer moved from its standard place");
+            _ledger.Violation("sd controller: data moved with the buffer away from its standard place");
         }
 
-        uint length = _block & 0xFFF;
-        uint count = _block >> 16;
-        if (answer.Data is null)
+        // The controller is told the length of a block and how many there are; more than
+        // one is said in the mode too, and counted by the controller.
+        int length = (int)(_block & 0xFFF);
+        int count = (int)(_block >> 16);
+        bool reads = (mode & ReadsData) != 0;
+        if (length == 0 || count == 0 || (count > 1) != ((mode & ManyBlocks) != 0) || (count > 1 && (mode & CountsBlocks) == 0))
         {
+            _ledger.Violation($"sd controller: command {number} with {count} blocks of {length} bytes and mode 0x{mode:X}");
+        }
+
+        _transfers++;
+        bool fails = FailTransfer > 0 && --FailTransfer == 0;
+        if (FailArgument == _argument && FailArgumentSkips-- <= 0)
+        {
+            fails = true;
+            FailArgument = null;
+        }
+
+        if (MostDataBytes > 0 && length * count > MostDataBytes)
+        {
+            fails = true;
+        }
+        byte[]? data = answer.Data;
+        int moved = reads ? data?.Length ?? 0 : answer.Takes;
+        _failsAtEnd = fails && FailsAtTheEnd;
+        EmptyBuffer();
+        _blockCount = count;
+        if (fails && !FailsAtTheEnd)
+        {
+            Fail(FailsWithTimeout ? DataTimeout : DataCrc, withData: true);
+        }
+        else if (moved == 0 || reads != (data is not null))
+        {
+            // The card moves nothing, or the other way: the controller waits for nothing.
             Fail(DataTimeout, withData: true);
         }
-        else if (count != 1 || length != (uint)answer.Data.Length)
+        else if (length * count != moved || (count > 1 && length != answer.BlockLength))
         {
-            Fail(length < (uint)answer.Data.Length ? DataCrc : DataTimeout, withData: true);
+            Fail(length * count < moved ? DataCrc : DataTimeout, withData: true);
+        }
+        else if (reads)
+        {
+            _data = data;
+            _dataAt = 0;
+            _blockLength = length;
+            BlocksRead += count;
+            MostBlocksInACommand = System.Math.Max(MostBlocksInACommand, count);
+
+            // The first block is there; a buffer with room for more has the lines bring the next.
+            _inBuffer = 1;
+            _delivered = 1;
+            if (ReadsBetweenBlocks > 0 && BufferBlocks > 1 && count > 1)
+            {
+                _blockWait = ReadsBetweenBlocks;
+            }
+
+            Raise(BufferReadable);
         }
         else
         {
-            _data = answer.Data;
-            _dataAt = 0;
+            _written = new byte[moved];
+            _writtenAt = 0;
+            _writtenArgument = _argument;
+            _blockLength = length;
+            BlocksWritten += count;
+            MostBlocksInACommand = System.Math.Max(MostBlocksInACommand, count);
+            Raise(BufferWritable);
+        }
+    }
+
+    /// <summary>Whether the buffer holds a whole block to read.</summary>
+    private bool HasBlock => _inBuffer > 0 && !_stalled;
+
+    /// <summary>Whether the buffer has room for a block to write.</summary>
+    private bool HasRoom => _inBuffer < BufferBlocks && !_stalled;
+
+    private void EmptyBuffer()
+    {
+        _blockWait = 0;
+        _inBuffer = 0;
+        _delivered = 0;
+        _stalled = false;
+    }
+
+    /// <summary>A read of the state or of the status: the block on the lines is that much nearer its end.</summary>
+    private void NextBlockComes()
+    {
+        if (_blockWait == 0 || --_blockWait > 0)
+        {
+            return;
+        }
+
+        if (_written is not null)
+        {
+            // A block left for the card. A buffer that was full has room again, and says so.
+            bool wasFull = _inBuffer >= BufferBlocks;
+            _inBuffer--;
+            if (wasFull)
+            {
+                Raise(BufferWritable);
+            }
+
+            if (_inBuffer > 0)
+            {
+                _blockWait = ReadsBetweenBlocks;
+            }
+        }
+        else if (_data is not null)
+        {
+            // A block came from the card. A buffer that was empty has one to read, and says so.
+            bool wasEmpty = _inBuffer == 0;
+            _inBuffer++;
+            _delivered++;
+            if (wasEmpty)
+            {
+                Raise(BufferReadable);
+            }
+
+            if (_inBuffer < BufferBlocks && _delivered < _blockCount)
+            {
+                _blockWait = ReadsBetweenBlocks;
+            }
+        }
+    }
+
+    /// <summary>A block was written to the buffer and another follows.</summary>
+    private void BlockWritten()
+    {
+        if (NeverReadyAgain)
+        {
+            _stalled = true;
+            return;
+        }
+
+        if (ReadsBetweenBlocks <= 0)
+        {
+            // It left at once: ready again, which is said again.
+            Raise(BufferWritable);
+            return;
+        }
+
+        _inBuffer++;
+        if (_inBuffer == 1)
+        {
+            _blockWait = ReadsBetweenBlocks;
+        }
+
+        // Room for one more: ready again at once, said for the block that follows.
+        if (_inBuffer < BufferBlocks)
+        {
+            Raise(BufferWritable);
+        }
+    }
+
+    /// <summary>A block was read from the buffer and another follows.</summary>
+    private void BlockRead()
+    {
+        if (NeverReadyAgain)
+        {
+            _stalled = true;
+            return;
+        }
+
+        if (ReadsBetweenBlocks <= 0)
+        {
+            // The next is there at once, which is said again.
+            Raise(BufferReadable);
+            return;
+        }
+
+        _inBuffer--;
+        if (_inBuffer > 0)
+        {
+            // Another one waited behind it: said again at once.
             Raise(BufferReadable);
         }
+
+        if (_blockWait == 0 && _delivered < _blockCount)
+        {
+            _blockWait = ReadsBetweenBlocks;
+        }
+    }
+
+    /// <summary>The last block went through: the data ended, well or not.</summary>
+    /// <returns>Whether it ended well.</returns>
+    private bool DataEnded()
+    {
+        Raise(TransferDone);
+        if (!_failsAtEnd)
+        {
+            return true;
+        }
+
+        _failsAtEnd = false;
+        Fail(FailsWithTimeout ? DataTimeout : DataCrc, withData: true);
+        return false;
     }
 
     private uint NextWord()
@@ -545,8 +833,17 @@ internal sealed class SdControllerModel : IRegisters
             return 0;
         }
 
+        if (!HasBlock)
+        {
+            // What a controller gives then is not the block: nothing moves.
+            _ledger.Violation("sd controller: the data buffer read before its next block was there");
+            return 0;
+        }
+
+        // A word never holds bytes of two blocks.
+        int blockEnd = ((_dataAt / _blockLength) + 1) * _blockLength;
         uint word = 0;
-        for (int i = 0; i < 4 && _dataAt < _data.Length; i++)
+        for (int i = 0; i < 4 && _dataAt < blockEnd; i++)
         {
             word |= (uint)_data[_dataAt++] << (8 * i);
         }
@@ -554,10 +851,52 @@ internal sealed class SdControllerModel : IRegisters
         if (_dataAt >= _data.Length)
         {
             _data = null;
-            Raise(TransferDone);
+            EmptyBuffer();
+            DataEnded();
+        }
+        else if (_dataAt == blockEnd)
+        {
+            BlockRead();
         }
 
         return word;
+    }
+
+    private void TakeWord(uint word)
+    {
+        if (_written is null)
+        {
+            _ledger.Violation("sd controller: the data buffer written with no data asked for");
+            return;
+        }
+
+        if (!HasRoom)
+        {
+            // A controller takes nothing then: the word is lost.
+            _ledger.Violation("sd controller: the data buffer written before it had room for the next block");
+            return;
+        }
+
+        int blockEnd = ((_writtenAt / _blockLength) + 1) * _blockLength;
+        for (int i = 0; i < 4 && _writtenAt < blockEnd; i++)
+        {
+            _written[_writtenAt++] = (byte)(word >> (8 * i));
+        }
+
+        if (_writtenAt >= _written.Length)
+        {
+            byte[] data = _written;
+            _written = null;
+            EmptyBuffer();
+            if (DataEnded())
+            {
+                _card!.Written(_writtenArgument, data);
+            }
+        }
+        else if (_writtenAt == blockEnd)
+        {
+            BlockWritten();
+        }
     }
 
     /// <summary>A status is kept only when it is enabled.</summary>

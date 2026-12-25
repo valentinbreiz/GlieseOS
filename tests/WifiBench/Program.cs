@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using GlieseOS.Drivers.Bench;
 using GlieseOS.Drivers.Qualcomm;
 using GlieseOS.Drivers.Sdio;
@@ -6,10 +7,11 @@ using GlieseOS.Drivers.Sdio;
 namespace GlieseOS.Tests;
 
 /// <summary>
-/// The WiFi chip's drivers against a model of the watch's hardware, as far as the chip is
-/// found and says what it is. The model was written from the same documents as the drivers:
-/// a pass says the drivers hold together and do none of the things the documents say stop
-/// the watch, not that the watch answers as the model does.
+/// The WiFi chip's drivers against a model of the watch's hardware: here as far as the chip
+/// is found and says what it is, and in <see cref="FirmwareChecks"/> as far as it is given a
+/// firmware that says what it is. The model was written from the same documents as the
+/// drivers: a pass says the drivers hold together and do none of the things the documents
+/// say stop the watch, not that the watch answers as the model does.
 /// </summary>
 internal static class Program
 {
@@ -45,6 +47,23 @@ internal static class Program
         "bcm: chip 10214381",
     ];
 
+    /// <summary>
+    /// What a start says of the clock's line once the card was looked for, on a bus whose
+    /// clock runs: the watch has not said it yet, the model reads its line high one time in two.
+    /// </summary>
+    internal const string ClockLine = "sdpin: clock high 32 of 64";
+
+    /// <summary>The line after which that one comes: the last the card's own start says.</summary>
+    private const string LastCardLine = "sdio: rev 43 id 02D0:4381";
+
+    /// <summary>The stages the watch named, with the line on the clock's line where a start now says it.</summary>
+    internal static List<string> WatchStagesWithClockLine()
+    {
+        List<string> stages = [.. s_watchStages];
+        stages.Insert(stages.IndexOf(LastCardLine) + 1, ClockLine);
+        return stages;
+    }
+
     private static int Main()
     {
         FromNothing();
@@ -55,10 +74,12 @@ internal static class Program
         ControllerThatDoesNotStart();
         PowerRequests();
         NoChip();
+        LostQuestions();
         OddCards();
         ChipBehindFunctionOne();
         Commands();
         Pins();
+        FirmwareChecks.Run();
 
         Console.WriteLine();
         Console.WriteLine($"{Check.Passed} passed, {Check.Failed} failed");
@@ -104,7 +125,7 @@ internal static class Program
         Check.That(!rig.Bus.Host.PowerRequestsNeedMask && rig.Bus.Host.PowerRequests == 1, "the driver says so too");
         Check.That(rig.Log.Mentions("sdhc: asked 2, answered 1"), "the log says what was asked and answered");
         Check.Equal(0x000E0005u, rig.Controller.ClockValue, "the card has its clock, and data is waited for the longest");
-        Check.Equal(0x007F0023u, rig.Controller.StatusEnableValue, "every status that is read is kept");
+        Check.Equal(0x007F0033u, rig.Controller.StatusEnableValue, "every status that is read is kept");
         Check.That(rig.Log.Mentions("sdhc: ver 7202 10000080") && rig.Log.Mentions("sdhc: caps 428C8B2"), "the log says what the controller is");
         Check.That(rig.Log.Mentions("sdhc: on D00 1F00000 10A9C"), "and how it stands once on, the card's lines high");
 
@@ -136,7 +157,8 @@ internal static class Program
         WifiWatchState.Apply(rig.Clocks, rig.Pins, rig.Controller, rig.Chip, WifiRig.DataPins[0]);
         Check.Null(rig.Bus.Start(), "the bus starts and the card is found");
         Check.Null(rig.Wifi.Start(), "the chip is the watch's");
-        Check.Equal(string.Join(" | ", s_watchStages), string.Join(" | ", rig.Log.Lines), "the stages are the 25 read off the watch's face, in their order");
+        Check.Equal(string.Join(" | ", WatchStagesWithClockLine()), string.Join(" | ", rig.Log.Lines), "the stages are the 25 read off the watch's face, in their order, and the line on the clock's line after the card's");
+        Check.Equal(1, rig.Bus.TriesMade, "times the card was looked for");
         Check.Equal(28, rig.Bus.Host.Commands, "commands sent, as the watch counted");
         Check.Equal(0, rig.Bus.Host.Failures, "commands lost, as on the watch");
         Check.That(rig.Wifi.ChipNumber == 0x4381 && rig.Wifi.Revision == 1 && rig.Wifi.Package == 2, "a 4381, revision 1, package 2");
@@ -294,7 +316,8 @@ internal static class Program
         rig.Controller.AsksNothing = true;
         Check.Fails(rig.Bus.Start(), "no card answers", "the start goes on, as the watch's kernel does, and finds no card on a bus without power");
         Check.That(rig.Log.Mentions("sdhc: no power request 0 F"), "the log says no request came, unmasked or not");
-        Check.That(rig.Delay.Total <= 1000000, $"in {rig.Delay.Total / 1000} ms");
+        Check.Equal(3, rig.Bus.TriesMade, "times the card was looked for");
+        Check.That(rig.Delay.Total <= 2000000, $"in {rig.Delay.Total / 1000} ms, the three tries together");
         Check.That(rig.Ledger.Violations.Count == 0, "nothing the watch would not forgive");
     }
 
@@ -303,9 +326,14 @@ internal static class Program
         Check.Case("A bus with nothing on it");
         WifiRig rig = new(withChip: false);
         Check.Fails(rig.Bus.Start(), "no card answers", "the start stops at the first question");
-        Check.That(rig.Bus.Host.Failures == 1 && rig.Bus.Host.LastFailedCommand == 5, "one command failed: the question");
+        Check.Equal(3, rig.Bus.TriesMade, "times the card was looked for");
+        Check.That(rig.Bus.Host.Failures == 3 && rig.Bus.Host.LastFailedCommand == 5, "one command failed each time: the question");
+        Check.Equal(1, rig.Bus.Host.FailuresSinceStart, "and one since the controller's last start");
         Check.That((rig.Bus.Host.LastFailedStatus & AnswerTimeoutBit) != 0, "for want of an answer");
-        Check.That(rig.Log.Mentions("sdio: lost 5 18000 1F00000"), "the log says which command was lost, the status then and the lines");
+        Check.Equal(3, Count(rig, "sdio: lost 5 18000 1F00000"), "times the log says which command was lost, the status then and the lines");
+        Check.Equal(3, Count(rig, "sdhc: lost 1, first 5 1F00001"), "times it says one was lost, the question, its command line held as an error holds it");
+        Check.Equal(3, Count(rig, ClockLine), "times it says the clock's line moves");
+        Check.That(rig.Log.Mentions("sdio: again 2, lines 1F00000") && rig.Log.Mentions("sdio: again 3, lines 1F00000"), "and it names the second try and the third");
         Check.Fails(rig.Bus.Card.Start(), "no card answers", "asked again, the same, on a line that was let go of");
         rig.CheckClean();
 
@@ -320,6 +348,120 @@ internal static class Program
         rig.Chip.StartMicroseconds = 400000;
         Check.Fails(rig.Bus.Start(), "no card answers", "the start stops at the first question");
         rig.CheckClean();
+    }
+
+    private static void LostQuestions()
+    {
+        Check.Case("A controller that says nothing of the first question, as the watch's did once, then answers");
+        WifiRig rig = new();
+        WifiWatchState.Apply(rig.Clocks, rig.Pins, rig.Controller, rig.Chip, WifiRig.DataPins[0]);
+        rig.Controller.SilentCommands = 2;
+        Check.Null(rig.Bus.Start(), "the bus starts and the card is found");
+        Check.Equal(2, rig.Bus.TriesMade, "times the card was looked for");
+        Check.Equal(2, rig.Chip.TimesTurnedOn, "times the chip was turned on");
+        Check.That(rig.Bus.Host.Failures == 2 && rig.Bus.Host.FailuresSinceStart == 0, "two commands were lost, none since the controller's second start");
+        Check.That(rig.Log.Mentions("sdio: lost 5 0 1F800F0"), "the log has the line the watch showed: the question lost, no status, the lines high");
+        Check.That(rig.Log.Mentions("sdhc: lost 2, first 0 1F800F1"), "then that two were lost, the first the one before the question, its command line still busy when it was given up");
+        Check.That(rig.Log.Mentions("sdhc: last 1F800F1 0"), "that the question's was as busy, with no answer in the register");
+        Check.That(rig.Log.Mentions("sdhc: sees 7F0033 E0007 D00"), "the statuses kept, the clock register with the card's clock on, the bus's power");
+        Check.That(rig.Log.Mentions("sdhc: asks 0 0"), "that nothing is asked of the regulators");
+        Check.That(rig.Log.Mentions("sdcc: runs 1 4221 0"), "and that the two clocks and their generator read on");
+        Check.Equal(2, Count(rig, ClockLine), "times it says the clock's line moves: after the try that failed and after the one that did not");
+        Check.That(rig.Log.Mentions("sdio: again 2, lines 1F800F0"), "it names the second try");
+        Check.Equal(1, Count(rig, "sdhc: reading"), "times the controller's start says what it reads: the second is quiet");
+        Check.Equal(1, Count(rig, "sdhc: on D00 1F800F0 A9C"), "times it says it ended as on the watch, the lines not marked as on 1.8 V: the first");
+        Check.Equal(1, Count(rig, "sdhc: on D00 1F800F0 10A9C"), "times it says it ended with the lines marked as on 1.8 V: the second, as the watch's kernel leaves them once it has cut the bus's power");
+        Check.Equal(0x10A9Cu, rig.Controller.VendorValue, "and so they stay");
+        Check.That(rig.Log.Mentions("sdhc: asked 1, answered 1"), "the second start answered the request to cut the power, which its reset raises");
+        Check.Equal(2, Count(rig, "sdhc: asked 2, answered 1"), "times the request to power the bus was answered");
+        Check.Null(rig.Wifi.Start(), "the chip is the watch's");
+        Check.Null(rig.Wifi.StartFirmware(WifiRig.Firmware()), "and the firmware starts and answers");
+        rig.CheckClean();
+
+        Check.Case("A controller that says nothing of the command before the question only");
+        rig = new WifiRig();
+        rig.Controller.SilentCommands = 1;
+        Check.Null(rig.Bus.Start(), "the bus starts and the card is found");
+        Check.Equal(1, rig.Bus.TriesMade, "times the card was looked for: that command decides nothing");
+        Check.Equal(1, rig.Bus.Host.Failures, "commands lost");
+        Check.That(!rig.Log.Mentions("sdhc: lost 1, first 0 1F00001"), "nothing is said of it, the card being found");
+        rig.CheckClean();
+
+        Check.Case("A controller that says nothing of the first question twice");
+        rig = new WifiRig();
+        rig.Controller.SilentCommands = 4;
+        Check.Null(rig.Bus.Start(), "the bus starts and the card is found");
+        Check.Equal(3, rig.Bus.TriesMade, "times the card was looked for");
+        Check.Equal(3, rig.Chip.TimesTurnedOn, "times the chip was turned on");
+        Check.Equal(2, Count(rig, "sdhc: lost 2, first 0 1F00001"), "times the log says what was lost");
+        Check.Equal(1, Count(rig, "sdhc: sees 7F0033 E0007 D00"), "times it says the registers a command needs: the first");
+        Check.Equal(1, Count(rig, "sdcc: runs 1 1 0"), "and the clocks");
+        Check.Null(rig.Wifi.Start(), "the chip is the watch's");
+        rig.CheckClean();
+
+        Check.Case("A controller that never says anything of a command");
+        rig = new WifiRig();
+        rig.Controller.SilentCommands = 1000;
+        Check.Fails(rig.Bus.Start(), "the card failed the first question (HostStuck)", "the start stops as the watch's did");
+        Check.Equal(3, rig.Bus.TriesMade, "times the card was looked for");
+        Check.Equal(6, rig.Bus.Host.Failures, "commands lost: two each time");
+        Check.Equal(3, Count(rig, "sdio: lost 5 0 1F00000"), "times the log says so");
+        Check.That(rig.Delay.Total <= 2500000, $"in {rig.Delay.Total / 1000} ms");
+        rig.CheckClean();
+
+        Check.Case("A controller that does not start again for the second try");
+        rig = new WifiRig();
+        rig.Controller.SilentCommands = 2;
+        WifiRig stuck = rig;
+        Action<uint>? chipSees = rig.Pins.Changed;
+        rig.Pins.Changed = pin =>
+        {
+            chipSees?.Invoke(pin);
+            if (pin == WifiRig.PowerPin && stuck.Bus.TriesMade == 1 && !stuck.Pins.DrivesHigh(pin))
+            {
+                stuck.Controller.ResetNeverEnds = true;
+            }
+        };
+        Check.Fails(rig.Bus.Start(), "reset never ends", "the start stops there, and says so rather than what the first try said");
+        Check.Equal(1, rig.Bus.TriesMade, "times the card was looked for");
+        Check.Equal(1, rig.Chip.TimesTurnedOn, "times the chip was turned on: it is off");
+        Check.That(!rig.Pins.DrivesHigh(WifiRig.PowerPin), "its power line is low");
+
+        Check.Case("A card whose answer is not the one wanted is not asked again");
+        rig = new WifiRig();
+        rig.Chip.Conditions = 0x00FFFF00;
+        Check.Fails(rig.Bus.Start(), "no function (FFFF00)", "the start stops there");
+        Check.Equal(1, rig.Bus.TriesMade, "times the card was looked for");
+        Check.Equal(1, rig.Chip.TimesTurnedOn, "times the chip was turned on");
+        rig.CheckClean();
+
+        Check.Case("The clock's line, read to see whether it moves");
+        rig = WifiRig.Started();
+        Check.Equal(32, rig.Bus.SampleClock(), "times of 64 it reads high with the card's clock on");
+        ulong before = rig.Delay.Total;
+        rig.Bus.SampleClock();
+        Check.That(rig.Delay.Total - before == 127, $"the reads are 1, 2 and 3 microseconds apart in turn: {rig.Delay.Total - before} in all");
+        rig.Clocks.CoreClockNeverStarts = true;
+        int still = rig.Bus.SampleClock();
+        Check.That(still == 0 || still == 64, $"with the core clock stopped the line stands still: {still} of 64");
+        rig.Clocks.CoreClockNeverStarts = false;
+        Check.Equal(32, rig.Bus.SampleClock(), "and moves again with the clock back");
+        rig.CheckClean();
+    }
+
+    /// <summary>How many of the log's lines are exactly <paramref name="line"/>.</summary>
+    internal static int Count(WifiRig rig, string line)
+    {
+        int count = 0;
+        for (int i = 0; i < rig.Log.Lines.Count; i++)
+        {
+            if (rig.Log.Lines[i] == line)
+            {
+                count++;
+            }
+        }
+
+        return count;
     }
 
     private static void OddCards()
@@ -431,6 +573,11 @@ internal static class Program
         Check.Equal(SdioStatus.Done, card.ReadByte(0, 0x07, out byte written), "and read back");
         Check.Equal((byte)0x02, written, "as written");
         Check.Equal(SdioStatus.NoAnswer, card.LastFailure, "the card kept how its last failure ended");
+        Check.Equal(SdioStatus.Done, host.Send(52, 0, SdioAnswer.Checked, out uint answered), "a register read by a plain command");
+        Check.Equal(SdioStatus.BadAnswer, host.Send(5, 0, SdioAnswer.Checked, out _), "then a command that fails");
+        Check.That(answered != 0 && host.LastFailedAnswer == answered, $"the driver kept what the answer register held then, the answer before: {host.LastFailedAnswer:X}");
+        Check.That((host.LastFailedState & 0x1) != 0 && (host.State & 0x1) == 0, "and the state then, the command line held, which it no longer is");
+        Check.Equal($"sdhc: 5 lost 28000 1F00001 {answered:X} 0/0", host.LastLoss, "all of which makes one line for a log, with no block moved of none");
         rig.CheckClean();
 
         Check.Case("Commands no card could take");
@@ -442,7 +589,9 @@ internal static class Program
         Check.That(Throws(() => card.EnableFunction(0)), "function 0 is not one to turn on");
         Check.That(Throws(() => card.SetBlockLength(0, 64)), "nor one to set the block length of");
         Check.That(Throws(() => card.SetBlockLength(1, 513)), "a block length of 513 bytes is refused");
-        Check.That(Throws(() => host.Receive(53, 0, SdioAnswer.Checked, new byte[513], out _)), "the controller refuses a block of 513 bytes");
+        Check.That(Throws(() => host.Read(53, 0, SdioAnswer.Checked, new byte[513], 513, out _)), "the controller refuses a block of 513 bytes");
+        Check.That(Throws(() => host.Read(53, 0, SdioAnswer.Checked, new byte[100], 64, out _)), "and data that is not a whole number of blocks");
+        Check.That(Throws(() => host.Write(53, 0, SdioAnswer.Checked, [], 64, out _)), "and no data at all");
         Check.Equal(sent, rig.Controller.Commands.Count, "commands sent to the controller, as before them");
 
         Check.Case("A controller whose clock stops");

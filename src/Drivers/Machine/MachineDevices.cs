@@ -33,7 +33,7 @@ internal static class MachineDevices
         }
 #endif
 #if WIFI_BENCH
-        else if (DeviceTreeRoot.IsCompatible(Bench.WifiBenchDriver.Compatible))
+        else if (DeviceTreeRoot.IsCompatible(Bench.WifiBenchDriver.Compatible) || DeviceTreeRoot.IsCompatible(Bench.WifiBenchDriver.LostCompatible))
         {
             Root = SyntheticBus.Publish(Bench.WifiBenchDriver.Key, []);
         }

@@ -23,6 +23,20 @@ internal sealed class WifiBenchDriver : Driver
     /// <summary>What the root of the bench's device tree says it is.</summary>
     public const string Compatible = "glieseos,wifi-bench";
 
+    /// <summary>
+    /// What the root says of the same bench with a controller that says nothing of the first
+    /// question, once, as the watch's did, and whose buffer holds two blocks: the card is then
+    /// found on the second try, and the firmware goes in 32 blocks a command.
+    /// </summary>
+    public const string LostCompatible = "glieseos,wifi-bench-lost";
+
+    /// <summary>The commands that controller says nothing of: the one before the question, and the question.</summary>
+    private const int LostCommands = 2;
+
+    /// <summary>The blocks that controller's buffer holds, and the reads its lines take to move one.</summary>
+    private const int HeldBlocks = 2;
+    private const int ReadsABlock = 4;
+
     /// <summary>The key of the bench's node on the synthetic bus.</summary>
     public const string Key = "wifi-bench";
 
@@ -88,6 +102,15 @@ internal sealed class WifiBenchDriver : Driver
             dataPins,
             PixelWatch3Driver.WifiBusPinFunction);
         WifiWatchState.Apply(clocks, pins, controller, chip, dataPins[0]);
+        if (DeviceTreeRoot.IsCompatible(LostCompatible))
+        {
+            // And its buffer holds two blocks, with lines slow enough for both to fill:
+            // what the watch's controller is taken to be since it lost its first command
+            // of several blocks.
+            controller.SilentCommands = LostCommands;
+            controller.BufferBlocks = HeldBlocks;
+            controller.ReadsBetweenBlocks = ReadsABlock;
+        }
 
         SdhciMsmBoard board = new(
             PixelWatch3Driver.WifiBusClockPin,

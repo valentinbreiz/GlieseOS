@@ -36,6 +36,7 @@ internal sealed class PinControllerModel : IRegisters
     private readonly uint[] _controls;
     private readonly uint[] _levels;
     private readonly bool[] _inputs;
+    private readonly bool[] _halves;
 
     /// <param name="pinCount">How many pins the model has, from pin 0: an access past them is one the bench has no model of.</param>
     public PinControllerModel(BenchLedger ledger, uint pinCount = TouchPinCount)
@@ -44,6 +45,7 @@ internal sealed class PinControllerModel : IRegisters
         _controls = new uint[pinCount];
         _levels = new uint[pinCount];
         _inputs = new bool[pinCount];
+        _halves = new bool[pinCount];
         for (int i = 0; i < _controls.Length; i++)
         {
             _controls[i] = AtReset;
@@ -52,6 +54,12 @@ internal sealed class PinControllerModel : IRegisters
 
     /// <summary>Called with a pin's number after one of its registers was written.</summary>
     public Action<uint>? Changed { get; set; }
+
+    /// <summary>
+    /// Asked with a pin's number whether its line carries a clock just now. Such a line reads
+    /// high one time in two, which is what reads that do not keep step with a clock find.
+    /// </summary>
+    public Func<uint, bool>? Moves { get; set; }
 
     /// <summary>A pin's control register, to set a pin up as the firmware could have left it, and to read what a driver made of it.</summary>
     public uint this[uint pin]
@@ -117,6 +125,12 @@ internal sealed class PinControllerModel : IRegisters
         }
 
         bool high = IsOutput(pin) ? (_levels[pin] & LevelDriven) != 0 : _inputs[pin];
+        if (!IsOutput(pin) && Moves is not null && Moves(pin))
+        {
+            _halves[pin] = !_halves[pin];
+            high = _halves[pin];
+        }
+
         return (_levels[pin] & LevelDriven) | (high ? LevelRead : 0);
     }
 
