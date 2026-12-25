@@ -39,7 +39,7 @@ internal sealed class Nt38350Driver : Driver
             return ProbeResult.Declined("pointer support is compiled out");
         }
 
-        KitHost host = new(binding);
+        KitHost host = new(binding, DriverTrace.Touch);
         Nt38350 chip = new(binding.Node.Access<I2cAccess>(), host, host);
         string? failure = chip.Start();
         if (failure is not null)

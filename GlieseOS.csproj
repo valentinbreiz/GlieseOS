@@ -51,22 +51,34 @@
     <Error Text="Aura.UI was not found at $(AuraUIProject). Clone the Aura.UI repository next to GlieseOS, or pass -p:AuraUIProject=&lt;path to Aura.UI.csproj&gt;." />
   </Target>
 
-  <!-- Two builds made to try the touchscreen's drivers, never for the watch's daily kernel.
-       -p:TouchDiagnostics=true writes what the drivers found over the face.
+  <!-- Builds made to try the watch's drivers, never for the watch's daily kernel.
+       -p:TouchDiagnostics=true writes what the touchscreen's drivers found over the face, and
+       -p:WifiDiagnostics=true what the WiFi chip's did: one or the other.
        -p:TouchBench=true adds a model of the watch's I2C bus and touch controller
-       (src/Drivers/Bench), which the kernel runs its drivers against on a virtual machine
-       whose device tree says it is the bench.
-       tests/ holds the same drivers run on Linux, in a project of its own. -->
+       (src/Drivers/Bench), and -p:WifiBench=true one of its SD controller and WiFi chip,
+       which the kernel runs its drivers against on a virtual machine whose device tree says
+       it is that bench.
+       tests/ holds the same drivers run on Linux, in projects of their own. -->
   <PropertyGroup Condition="'$(TouchDiagnostics)' == 'true'">
     <DefineConstants>$(DefineConstants);TOUCH_DIAGNOSTICS</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(WifiDiagnostics)' == 'true'">
+    <DefineConstants>$(DefineConstants);WIFI_DIAGNOSTICS</DefineConstants>
   </PropertyGroup>
   <PropertyGroup Condition="'$(TouchBench)' == 'true'">
     <DefineConstants>$(DefineConstants);TOUCH_BENCH</DefineConstants>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(WifiBench)' == 'true'">
+    <DefineConstants>$(DefineConstants);WIFI_BENCH</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <Compile Remove="tests\**" />
     <Compile Remove="src\TouchDiagnostics.cs" Condition="'$(TouchDiagnostics)' != 'true'" />
-    <Compile Remove="src\Drivers\Bench\**" Condition="'$(TouchBench)' != 'true'" />
+    <Compile Remove="src\WifiDiagnostics.cs" Condition="'$(WifiDiagnostics)' != 'true'" />
+    <Compile Remove="src\FaceDiagnostics.cs" Condition="'$(TouchDiagnostics)' != 'true' and '$(WifiDiagnostics)' != 'true'" />
+    <Compile Remove="src\Drivers\Bench\**" Condition="'$(TouchBench)' != 'true' and '$(WifiBench)' != 'true'" />
+    <Compile Remove="src\Drivers\Bench\TouchBenchDriver.cs;src\Drivers\Bench\ScriptedTouch.cs" Condition="'$(TouchBench)' != 'true'" />
+    <Compile Remove="src\Drivers\Bench\WifiBenchDriver.cs" Condition="'$(WifiBench)' != 'true'" />
   </ItemGroup>
 
   <!-- Every file under Resources/ (the font and its license, the skin, the layouts of the

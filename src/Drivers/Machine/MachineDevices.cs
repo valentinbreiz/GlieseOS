@@ -32,6 +32,12 @@ internal static class MachineDevices
             Root = SyntheticBus.Publish(Bench.TouchBenchDriver.Key, []);
         }
 #endif
+#if WIFI_BENCH
+        else if (DeviceTreeRoot.IsCompatible(Bench.WifiBenchDriver.Compatible))
+        {
+            Root = SyntheticBus.Publish(Bench.WifiBenchDriver.Key, []);
+        }
+#endif
     }
 
     /// <summary>Says how each device beneath the machine's node fared, one line a node.</summary>
