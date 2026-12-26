@@ -9,19 +9,28 @@ namespace GlieseOS;
 /// for UTC, and on the watch it is no time at all: its firmware gives the 31st of December
 /// 2018 plus what the processor's counter counted, which goes on across a restart. So the
 /// watch asks its network for the time (<see cref="NetworkTime"/>), and moves the kernel's
-/// clock to it. What is set by hand stays over that. All of it is kept in memory and nothing
-/// is written to the machine: the watch asks again once it restarts.
+/// clock to it, until its user says not to or sets the time by hand. All of it is kept in
+/// memory and nothing is written to the machine: the watch asks again once it restarts.
 /// </summary>
 internal static class WatchClock
 {
+    /// <summary>Taken to change the clock: a screen sets it, and so does the network's thread.</summary>
+    private static readonly object s_change = new();
+
     /// <summary>What is added to the machine's clock for the time to be UTC, in ticks.</summary>
     private static long s_correction;
 
-    /// <summary>Whether the time or the date was set by hand since the watch started.</summary>
+    /// <summary>Whether the watch asks its network for the time. It does until the time or the date is set by hand.</summary>
+    public static bool IsAutomatic { get; private set; } = true;
+
+    /// <summary>Whether the time shown was set by hand.</summary>
     public static bool IsSetByHand { get; private set; }
 
     /// <summary>Whether the kernel's clock is the network's since the watch started.</summary>
     public static bool IsFromNetwork { get; private set; }
+
+    /// <summary>The time server that gave it, empty before one did.</summary>
+    public static string Server { get; private set; } = string.Empty;
 
     /// <summary>The time in UTC.</summary>
     public static DateTime Utc => DateTime.UtcNow.AddTicks(s_correction);
@@ -42,16 +51,51 @@ internal static class WatchClock
         Set(date.Date.Add(Now.TimeOfDay));
     }
 
-    /// <summary>Moves the kernel's clock to the time a server gave. A time set by hand is still the one shown.</summary>
-    public static void TakeNetworkTime(DateTime utc)
+    /// <summary>
+    /// Has the watch ask its network for the time, or not any more. A time set by hand is
+    /// shown until a server gives another. Turned off, the clock goes on from where it is.
+    /// </summary>
+    public static void SetAutomatic(bool automatic)
     {
-        long moved = MachineClock.Set(utc);
-        if (IsSetByHand)
+        lock (s_change)
         {
-            s_correction -= moved;
+            IsAutomatic = automatic;
+            if (automatic && IsFromNetwork)
+            {
+                // The kernel's clock is a server's already.
+                s_correction = 0;
+                IsSetByHand = false;
+            }
         }
 
-        IsFromNetwork = true;
+        if (automatic)
+        {
+            WatchNetwork.WantTime();
+        }
+
+        WriteToLog();
+    }
+
+    /// <summary>Moves the kernel's clock to the time a server gave.</summary>
+    public static void TakeNetworkTime(DateTime utc, string server)
+    {
+        lock (s_change)
+        {
+            long moved = MachineClock.Set(utc);
+            IsFromNetwork = true;
+            Server = server;
+            if (IsAutomatic)
+            {
+                s_correction = 0;
+                IsSetByHand = false;
+            }
+            else
+            {
+                // Turned off while the server was asked: what the watch shows stays.
+                s_correction -= moved;
+            }
+        }
+
         WriteToLog();
     }
 
@@ -64,8 +108,22 @@ internal static class WatchClock
 
     private static void Set(DateTime local)
     {
-        s_correction = local.AddMinutes(-WatchSettings.TimeOffset).Ticks - DateTime.UtcNow.Ticks;
-        IsSetByHand = true;
+        DateTime utc = local.AddMinutes(-WatchSettings.TimeOffset);
+        lock (s_change)
+        {
+            IsAutomatic = false;
+            IsSetByHand = true;
+
+            // The Store checks a certificate's dates against the kernel's clock. Unless a server
+            // gave that clock its time, what is set by hand is closer to it.
+            if (!IsFromNetwork)
+            {
+                MachineClock.Set(utc);
+            }
+
+            s_correction = utc.Ticks - DateTime.UtcNow.Ticks;
+        }
+
         WriteToLog();
     }
 }

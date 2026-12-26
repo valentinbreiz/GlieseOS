@@ -129,7 +129,7 @@ internal static class DiagnosticsReport
     private static void WriteClock(StringBuilder report)
     {
         Line(report, $"machine: {Moment(DateTime.UtcNow)}");
-        Line(report, $"watch: {Moment(WatchClock.Now)}, {ClockText.Offset(WatchSettings.TimeOffset)}, {(WatchClock.IsSetByHand ? "set by hand" : WatchClock.IsFromNetwork ? "the network's" : "the machine's")}");
+        Line(report, $"watch: {Moment(WatchClock.Now)}, {ClockText.Offset(WatchSettings.TimeOffset)}, {(WatchClock.IsSetByHand ? "set by hand" : WatchClock.IsFromNetwork ? $"from {WatchClock.Server}" : "the machine's")}{(WatchClock.IsAutomatic ? string.Empty : ", no server asked")}");
         string next = Timekeeper.Alarms.Next(WatchClock.Now, out DateTime at) is null ? "none on" : $"next {Moment(at)}";
         Line(report, $"alarms: {Timekeeper.Alarms.Alarms.Count}, {next}");
         Line(report, $"timer: {Timekeeper.Timer.State}, {DurationText.Left(Timekeeper.Timer.Left(Timekeeper.Milliseconds))} left");

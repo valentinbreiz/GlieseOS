@@ -9,9 +9,10 @@ namespace GlieseOS.Apps;
 /// Stands in for Settings' module (PegasiOS, apps/Settings/Program.cs): it fills the pages of
 /// Settings.xml and answers their events, as that code does. The settings are the watch's
 /// (<see cref="WatchSettings"/>), where the module asks the system, and the watch takes each
-/// at once. The time and the date are set by hand here (<see cref="WatchClock"/>), which the
-/// phone's Settings does not do. The page of the network says how the watch is on it at that
-/// moment (<see cref="WatchNetwork"/>), and follows it while it is shown.
+/// at once. The time and the date are the network's or set by hand here
+/// (<see cref="WatchClock"/>), which the phone's Settings does not do. The page of the network
+/// says how the watch is on it at that moment (<see cref="WatchNetwork"/>), and follows it while
+/// it is shown.
 /// </summary>
 internal sealed class SettingsSample : IWatchApp
 {
@@ -69,6 +70,7 @@ internal sealed class SettingsSample : IWatchApp
         app.On("accent", OnAccent);
         app.On("accent-tiles", () => WatchSettings.AccentTiles = Element("accent-tiles").Checked);
         app.On("wallpaper", () => WatchSettings.Wallpaper = Element("wallpaper").Checked);
+        app.On("network-time", OnNetworkTime);
         app.On("zones", OnZones);
         app.On("zone", OnZone);
         app.On("clock24", OnClock24);
@@ -138,6 +140,13 @@ internal sealed class SettingsSample : IWatchApp
         WatchSettings.SetAccent(index);
         Element("accents").SelectedIndex = WatchSettings.Accent;
         ShowAccentName(WatchSettings.Accent);
+    }
+
+    /// <summary>The switch of the network's time was turned.</summary>
+    private void OnNetworkTime()
+    {
+        WatchClock.SetAutomatic(Element("network-time").Checked);
+        FillTime();
     }
 
     private void OnClock24()
@@ -392,6 +401,23 @@ internal sealed class SettingsSample : IWatchApp
         Element("today").SetText($"{s_days[(int)now.DayOfWeek]} {now.Day} {s_months[now.Month - 1]} {now.Year}");
         Element("zone").SetText(ClockText.Offset(WatchSettings.TimeOffset));
         Element("clock24").Checked = WatchSettings.Clock24;
+        Element("network-time").Checked = WatchClock.IsAutomatic;
+        Element("time-note").SetText(TimeInFull());
+    }
+
+    /// <summary>Where the time comes from, for the page that sets it.</summary>
+    private static string TimeInFull()
+    {
+        if (WatchClock.IsAutomatic)
+        {
+            return WatchClock.IsFromNetwork
+                ? $"The time is from {WatchClock.Server}. A tap on a row sets it by hand."
+                : "No time server has answered yet: the watch asks again. A tap on a row sets the time by hand.";
+        }
+
+        return WatchClock.IsSetByHand
+            ? "The time is set by hand, until the watch restarts."
+            : "The watch does not ask for the time any more. A tap on a row sets it by hand.";
     }
 
     /// <summary>The zones, each with the time it is there now, and the watch's own chosen and shown.</summary>
