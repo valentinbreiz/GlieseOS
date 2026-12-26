@@ -33,6 +33,13 @@ internal sealed class Pm5100
     private const ushort ChargerTemperature = 0x280C;
     private const ushort ChargerInput = 0x2910;
 
+    /// <summary>
+    /// Where the watch's own system notes which battery it found, as its resistor in kilohms, in
+    /// a memory of the chip that lasts as long as the battery does. Measuring the resistor would
+    /// take a write.
+    /// </summary>
+    private const ushort BatteryNote = 0x7745;
+
     private readonly SpmiAccess _chip;
     private readonly IDriverLog _log;
 
@@ -47,6 +54,18 @@ internal sealed class Pm5100
     public byte Model { get; private set; }
     public byte MajorRevision { get; private set; }
     public byte MinorRevision { get; private set; }
+
+    /// <summary>The battery's resistor in kilohms, by the watch's own system; 0 when it noted none.</summary>
+    public int BatteryKilohms { get; private set; }
+
+    /// <summary>The power chip of the machine the kernel runs on, null on one without.</summary>
+    public static Pm5100? Current { get; private set; }
+
+    /// <summary>Makes a chip the machine's, or takes it away with null.</summary>
+    public static void Use(Pm5100? chip)
+    {
+        Current = chip;
+    }
 
     /// <summary>Asks the chip what it is, and reads the battery once for the log.</summary>
     /// <returns>Null when it is a power chip; else why it is not taken for one.</returns>
@@ -79,6 +98,11 @@ internal sealed class Pm5100
             _log.Stage($"pm: lost {reading.Lost}");
         }
 
+        string lost = string.Empty;
+        Span<byte> note = stackalloc byte[2];
+        Take(BatteryNote, note, ref lost);
+        BatteryKilohms = Word(note, 0);
+        _log.Stage($"pm: battery of {BatteryKilohms} kOhm{(lost.Length == 0 ? string.Empty : $", lost {lost}")}");
         return null;
     }
 

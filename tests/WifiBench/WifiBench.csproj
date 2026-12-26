@@ -21,6 +21,7 @@
     <Compile Include="..\TouchBench\ListLog.cs" Link="Shared\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\AddressSettings.cs" Link="Settings\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\ClockText.cs" Link="Settings\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\WatchBatteryStatus.cs" Link="Settings\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Ui\Blocks\FieldKeys.cs" Link="Settings\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Ui\Blocks\KeyedText.cs" Link="Settings\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Runtime\Storage\*.cs" Link="Storage\%(Filename)%(Extension)" />
@@ -69,6 +70,8 @@
     <Compile Include="..\..\src\Drivers\Qualcomm\SpmiArbiter.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Power\ChargerState.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Power\BatteryReading.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Power\BatteryProfile.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Power\BatteryEstimate.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Power\Pm5100.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\BenchLedger.cs" Link="Models\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\PowerChipModel.cs" Link="Models\%(Filename)%(Extension)" />

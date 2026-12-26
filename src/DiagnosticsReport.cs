@@ -198,16 +198,7 @@ internal static class DiagnosticsReport
         if (StateOf<Pm5100>() is Pm5100 chip)
         {
             Line(report, $"chip: kind {chip.Kind:X}, model {chip.Model:X}, revision {chip.MajorRevision}.{chip.MinorRevision}");
-            BatteryReading battery = chip.Read();
-            Line(report, $"voltage: {battery.Millivolts} mV ({battery.Voltage:X4})");
-            Line(report, $"current: {Milliamperes(battery.Microamperes)} ({(ushort)battery.Current:X4})");
-            Line(report, $"at power on: {battery.MillivoltsAtPowerOn} mV ({battery.VoltageAtPowerOn:X4}), {Milliamperes(battery.MicroamperesAtPowerOn)} ({(ushort)battery.CurrentAtPowerOn:X4})");
-            Line(report, $"gauge: {(battery.GaugeIsOn ? "on" : "off")}, measures {YesNo(battery.GaugeMeasures)}, battery {YesNo(battery.HasBattery)} ({battery.Status1:X2} {battery.Status2:X2} {battery.Status3:X2}, switch {battery.Switch:X2})");
-            Line(report, $"charger: {battery.ChargerState} ({battery.Charger:X2}), plugged in {YesNo(battery.IsPluggedIn)} ({battery.Input:X2}), power path {battery.PowerPath:X2}, temperature {battery.Temperature:X2}");
-            if (battery.Lost.Length != 0)
-            {
-                Line(report, $"not read: {battery.Lost}");
-            }
+            WriteReading(report, chip);
         }
         else
         {
@@ -216,6 +207,36 @@ internal static class DiagnosticsReport
 
         Line(report, $"bus: version {bus.VersionNumber:X}, {bus.Channels} channels, {bus.Peripherals} peripherals");
         Line(report, $"reads: {bus.Reads}, {bus.Failures} lost{(bus.Failures == 0 ? string.Empty : $", last {bus.LastFailure} at {bus.LastFailedAddress:X4}")}");
+    }
+
+    /// <summary>What the kernel's loop read of the battery last: the chip's bus takes one caller at a time, so nothing is read here.</summary>
+    private static void WriteReading(StringBuilder report, Pm5100 chip)
+    {
+        if (WatchBattery.Status is not WatchBatteryStatus status || WatchBattery.Estimate is not BatteryEstimate estimate)
+        {
+            Line(report, "battery not known");
+            return;
+        }
+
+        BatteryReading battery = status.Reading;
+        Line(report, $"charge: {status.Percent}% shown, {Tenths(estimate.Percent)} counted, {Tenths(estimate.PercentByVoltage)} by the voltage, {Tenths(estimate.RestMillivolts)} mV at rest");
+        Line(report, $"battery: of {chip.BatteryKilohms} kOhm, taken for the one of {WatchBattery.Profile?.Identifier}");
+        Line(report, $"voltage: {battery.Millivolts} mV ({battery.Voltage:X4})");
+        Line(report, $"current: {Milliamperes(battery.Microamperes)} ({(ushort)battery.Current:X4})");
+        Line(report, $"at power on: {battery.MillivoltsAtPowerOn} mV ({battery.VoltageAtPowerOn:X4}), {Milliamperes(battery.MicroamperesAtPowerOn)} ({(ushort)battery.CurrentAtPowerOn:X4})");
+        Line(report, $"gauge: {(battery.GaugeIsOn ? "on" : "off")}, measures {YesNo(battery.GaugeMeasures)}, battery {YesNo(battery.HasBattery)} ({battery.Status1:X2} {battery.Status2:X2} {battery.Status3:X2}, switch {battery.Switch:X2})");
+        Line(report, $"charger: {battery.ChargerState} ({battery.Charger:X2}), plugged in {YesNo(battery.IsPluggedIn)} ({battery.Input:X2}), power path {battery.PowerPath:X2}, temperature {battery.Temperature:X2}");
+        if (battery.Lost.Length != 0)
+        {
+            Line(report, $"not read: {battery.Lost}");
+        }
+    }
+
+    /// <summary>A number above zero to a tenth.</summary>
+    private static string Tenths(double value)
+    {
+        int tenths = (int)Math.Round(value * 10);
+        return $"{tenths / 10}.{tenths % 10}";
     }
 
     /// <summary>A current to a tenth of a milliampere, with the way it goes.</summary>

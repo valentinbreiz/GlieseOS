@@ -71,6 +71,9 @@ internal sealed class AppHost : IAppView
     /// <summary>What the app's code wants called when the watch's place on its network changes, null for nothing.</summary>
     public Action? NetworkChanged { get; set; }
 
+    /// <summary>What the app's code wants called at each reading of the watch's battery, null for nothing.</summary>
+    public Action? BatteryChanged { get; set; }
+
     /// <summary>How far what is shown is scrolled: the dialog, the page, or the screen.</summary>
     public int Scroll
     {

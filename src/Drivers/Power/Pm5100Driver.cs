@@ -40,6 +40,16 @@ internal sealed class Pm5100Driver : Driver
         }
 
         binding.DriverState = chip;
+        Pm5100.Use(chip);
         return ProbeResult.Bound;
+    }
+
+    /// <summary>Takes the chip away from the kernel. It is left as it is.</summary>
+    public override void OnDetach(DeviceBinding binding, DetachReason reason)
+    {
+        if (ReferenceEquals(Pm5100.Current, binding.DriverState))
+        {
+            Pm5100.Use(null);
+        }
     }
 }
