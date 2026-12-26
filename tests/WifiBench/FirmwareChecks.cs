@@ -55,7 +55,7 @@ internal static class FirmwareChecks
     private const uint PowerBlockRead = 0x154C3804;
     private const uint BusControlRead = 0x15400004;
     private const uint SettingsWrite = 0x9DFF5001;
-    private const uint SignalsRead = 0x15404004;
+    internal const uint SignalsRead = 0x15404004;
     private const uint FirmwarePiece = 0x9DB00020;
     private const uint FrameRead = 0x21000100;
     private const uint FrameRestRead = 0x21000020;
@@ -518,13 +518,14 @@ internal static class FirmwareChecks
         Check.Case("An event before the first answer");
         rig = Loaded(r => r.Chip.Firmware.EventBefore = 300, out failure);
         Check.Null(failure, "the firmware starts and answers");
-        Check.That(rig.Wifi.Frames!.Dropped == 1 && rig.Wifi.Frames.Read == 11, "the event is read out of the queue, and dropped");
+        Check.That(rig.Wifi.Frames!.Packets == 1 && rig.Wifi.Frames.Dropped == 0 && rig.Wifi.Frames.Read == 11, "the event is read out of the queue, and kept for whoever takes it");
+        Check.That(rig.Wifi.Frames.TakePacket() is { Length: 300 } && rig.Wifi.Frames.TakePacket() is null, "whole, and once");
         rig.CheckClean();
 
         Check.Case("A short event before the first answer");
         rig = Loaded(r => r.Chip.Firmware.EventBefore = 40, out failure);
         Check.Null(failure, "the firmware starts and answers");
-        Check.Equal(1, rig.Wifi.Frames!.Dropped, "dropped as well");
+        Check.That(rig.Wifi.Frames!.Packets == 1 && rig.Wifi.Frames.TakePacket() is { Length: 40 }, "kept as well");
         rig.CheckClean();
 
         Check.Case("A firmware that takes one frame at a time");

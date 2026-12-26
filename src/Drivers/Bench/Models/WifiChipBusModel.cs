@@ -418,6 +418,7 @@ internal sealed class WifiChipBusModel
                     case BusControl:
                         return BusControlValue;
                     case Signals:
+                        Firmware.SignalsRead();
                         return _signals;
                     case SignalMask:
                         return SignalMaskValue;

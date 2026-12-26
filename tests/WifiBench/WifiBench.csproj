@@ -40,10 +40,15 @@
     <Compile Include="..\..\src\Drivers\Wifi\BcmControl.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Wifi\BcmCore.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Wifi\BcmEnumeration.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Wifi\BcmEvent.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Wifi\BcmFrames.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Wifi\BcmScan.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Wifi\BcmSettings.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Wifi\BcmStation.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Wifi\WifiFirmware.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Wifi\WifiNetwork.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\BenchLedger.cs" Link="Models\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Bench\Models\ModelNetwork.cs" Link="Models\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\PinControllerModel.cs" Link="Models\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\SdccClockModel.cs" Link="Models\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\SdControllerModel.cs" Link="Models\%(Filename)%(Extension)" />

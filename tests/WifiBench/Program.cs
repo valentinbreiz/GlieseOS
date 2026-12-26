@@ -80,6 +80,7 @@ internal static class Program
         Commands();
         Pins();
         FirmwareChecks.Run();
+        ScanChecks.Run();
 
         Console.WriteLine();
         Console.WriteLine($"{Check.Passed} passed, {Check.Failed} failed");

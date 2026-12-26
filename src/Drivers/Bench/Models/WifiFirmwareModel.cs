@@ -7,8 +7,10 @@ namespace GlieseOS.Drivers.Bench;
 /// <summary>
 /// A model of the firmware the WiFi chip runs, as far as its host sees it: whether it starts
 /// from what the host left in the chip's memory, the fast clock and the second function it
-/// then brings, the words and the console it leaves in memory, and the frames it takes and
-/// gives through function 2, which carry the host's questions and its answers.
+/// then brings, the words and the console it leaves in memory, the frames it takes and
+/// gives through function 2, which carry the host's questions and its answers, and the
+/// events it sends of itself: the networks a scan finds among those its radio is told it
+/// hears (<see cref="ModelNetwork"/>).
 /// <para>
 /// It is not the firmware: it runs no code of it. It starts when the memory holds what a
 /// firmware needs to (the word at address 0 that the memory starts with, and settings under
@@ -25,11 +27,32 @@ internal sealed class WifiFirmwareModel
 
     private const int HeaderLength = 12;
     private const int ControlHeaderLength = 16;
+    private const uint BringUp = 2;
     private const uint GetVariable = 262;
     private const uint SetVariable = 263;
     private const uint FailedFlag = 0x01;
     private const int NotSupported = -23;
     private const int BadArgument = -2;
+    private const int NotUp = -4;
+    private const int Busy = -16;
+
+    /// <summary>The events: how many there are, the one of a scan, and how one says a scan goes on, is over or was given up.</summary>
+    private const int EventCount = 209;
+    private const int MaskLength = (EventCount + 7) / 8;
+    private const uint ScanResult = 69;
+    private const uint InterfaceEvent = 54;
+    private const uint Success = 0;
+    private const uint Aborted = 4;
+    private const uint Partial = 8;
+
+    /// <summary>The frames an event or a network's packet comes in, and one of a kind no driver reads.</summary>
+    private const int EventKind = 1;
+    private const int DataKind = 2;
+    private const int GroupKind = 3;
+
+    /// <summary>The length of a network in a scan's result before its elements, and of what the newest layout adds to it.</summary>
+    private const int NetworkLength = 132;
+    private const int NewestExtra = 36;
 
     private const uint FramesWait = 1u << 6;
     private const uint WordLeft = 1u << 7;
@@ -56,6 +79,8 @@ internal sealed class WifiFirmwareModel
     private readonly WifiChipBusModel _bus;
     private readonly List<byte[]> _toHost = [];
     private readonly List<string> _console = [];
+    private readonly List<byte[]> _scan = [];
+    private readonly byte[] _mask = new byte[MaskLength];
 
     private byte[]? _writing;
     private byte[]? _reading;
@@ -69,6 +94,7 @@ internal sealed class WifiFirmwareModel
     private byte _granted = TakenAtStart;
     private bool _tableBegun;
     private int _readyReads;
+    private int _scanReads;
 
     public WifiFirmwareModel(BenchLedger ledger, WifiChipBusModel bus)
     {
@@ -129,6 +155,54 @@ internal sealed class WifiFirmwareModel
     /// <summary>A firmware that does not answer when asked what it is.</summary>
     public bool KnowsNoVersion { get; set; }
 
+    /// <summary>Whether its radio was brought up.</summary>
+    public bool IsUp { get; private set; }
+
+    /// <summary>The networks its radio hears, in the order a scan reports them.</summary>
+    public List<ModelNetwork> Air { get; } = ModelNetwork.Around();
+
+    /// <summary>The layout of a scan's order it takes: 3 or 2, or 0 for the first one, which it then says nothing about.</summary>
+    public int ScanVersion { get; set; } = 3;
+
+    /// <summary>What it says it can do.</summary>
+    public string Capabilities { get; set; } = "ap sta wme 802.11d 802.11h dualband ampdu p2p mchan sae mfp okc scanmac";
+
+    /// <summary>How many times the host asks what is signalled before the next result of a scan is there.</summary>
+    public int ReadsBetweenResults { get; set; } = 3;
+
+    /// <summary>A firmware that refuses a scan, one whose scan never ends, and one that gives its scan up after this many results (-1 for never).</summary>
+    public bool RefusesScan { get; set; }
+
+    public bool NeverEndsScan { get; set; }
+
+    public int AbortsScanAfter { get; set; } = -1;
+
+    /// <summary>The version of a network in its results: 109, or 114, which is longer.</summary>
+    public int NetworkVersion { get; set; } = 109;
+
+    /// <summary>How many words of four bytes it puts before the packet of an event.</summary>
+    public int WordsBeforePacket { get; set; }
+
+    /// <summary>A firmware that sends its events in frames of the data kind.</summary>
+    public bool EventsAsData { get; set; }
+
+    /// <summary>How many of the next events go out with a length that does not check, and how many results with another scan's number.</summary>
+    public int EventsToSpoil { get; set; }
+
+    public int ResultsOfAnotherScan { get; set; }
+
+    /// <summary>What it sends between two results of a scan besides them: an event of another kind, a packet of the network's, a frame of a kind no driver reads.</summary>
+    public bool SendsOtherThings { get; set; }
+
+    /// <summary>The scans it was asked for and the number the last one came with, the events it gave, and the mask of events the host left it.</summary>
+    public int ScansAsked { get; private set; }
+
+    public ushort LastScanNumber { get; private set; }
+
+    public int EventsGiven { get; private set; }
+
+    public byte[] EventMask => _mask;
+
     /// <summary>The frames taken from the host and given to it, the ones asked for again, and the questions asked by name.</summary>
     public int FramesTaken { get; private set; }
 
@@ -165,6 +239,37 @@ internal sealed class WifiFirmwareModel
         _readyReads = 0;
         Regulatory.Clear();
         RegulatoryComplete = false;
+        IsUp = false;
+        _scan.Clear();
+        _scanReads = 0;
+        Array.Clear(_mask);
+    }
+
+    /// <summary>The host asked what is signalled: time passes, and a scan that runs reports its next network when it is due.</summary>
+    public void SignalsRead()
+    {
+        if (!Runs || _scan.Count == 0 || _toHost.Count > 0 || _reading is not null)
+        {
+            return;
+        }
+
+        if (++_scanReads < ReadsBetweenResults)
+        {
+            return;
+        }
+
+        _scanReads = 0;
+        byte[] next = _scan[0];
+        _scan.RemoveAt(0);
+        if (SendsOtherThings)
+        {
+            // None of these is a result: an event of another kind when the host asked for it, a packet of the network's, a frame of a kind no driver reads.
+            GiveEvent(InterfaceEvent, Success, new byte[8]);
+            Give(DataKind, Packet(0x0806, new byte[28]));
+            Give(GroupKind, new byte[16]);
+        }
+
+        GiveEvent(ScanResult, next.Length == 0 ? Aborted : next[0] == 0 ? Success : Partial, next.Length == 0 ? [] : next.AsSpan(1).ToArray());
     }
 
     /// <summary>The processor was let go: the firmware starts if the memory holds what it needs.</summary>
@@ -192,6 +297,10 @@ internal sealed class WifiFirmwareModel
 
         WriteShared(memory);
         Runs = !Faults;
+
+        // A firmware that starts has a few events on of itself: the one about its interface is among them.
+        Array.Clear(_mask);
+        _mask[InterfaceEvent / 8] |= (byte)(1 << (int)(InterfaceEvent % 8));
 
         // A chip that woke says so, whether its host asked to be told or not.
         _bus.Signal(ChipWoke);
@@ -408,7 +517,7 @@ internal sealed class WifiFirmwareModel
         uint flags = Load(message, 8);
         ReadOnlySpan<byte> body = message.Slice(ControlHeaderLength);
         bool writes = (flags & 0x02) != 0;
-        if ((command == SetVariable) != writes)
+        if ((command == SetVariable || command == BringUp) != writes)
         {
             _ledger.Violation($"wifi firmware: command {command} with flags 0x{flags:X}");
         }
@@ -419,13 +528,24 @@ internal sealed class WifiFirmwareModel
             _ledger.Violation($"wifi firmware: a control message that names {asked} bytes and carries {body.Length}");
         }
 
-        int end = body.IndexOf((byte)0);
-        string name = end < 0 ? string.Empty : Text(body.Slice(0, end));
+        bool named = command == GetVariable || command == SetVariable;
+        int end = named ? body.IndexOf((byte)0) : -1;
+        string name = named ? (end < 0 ? string.Empty : Text(body.Slice(0, end))) : $"#{command}";
         Questions.Add(name);
 
         byte[] answer = new byte[writes ? 0 : Math.Max(0, asked)];
         int status = 0;
-        if (command != GetVariable && command != SetVariable)
+        if (command == BringUp)
+        {
+            // The radio comes up on four bytes of zero, as the watch's own kernel sends them.
+            if (asked != 4 || body.Length < 4 || Load(body, 0) != 0)
+            {
+                _ledger.Violation($"wifi firmware: the radio brought up with {asked} bytes");
+            }
+
+            IsUp = true;
+        }
+        else if (!named)
         {
             status = NotSupported;
         }
@@ -435,7 +555,7 @@ internal sealed class WifiFirmwareModel
         }
         else
         {
-            status = Get(name, answer);
+            status = Get(name, body.Slice(Math.Min(end + 1, body.Length)), answer);
         }
 
         if (AnswersNothing)
@@ -469,11 +589,39 @@ internal sealed class WifiFirmwareModel
         _lastReply = reply;
     }
 
-    private int Get(string name, byte[] answer)
+    private int Get(string name, ReadOnlySpan<byte> parameters, byte[] answer)
     {
         byte[] value;
         switch (name)
         {
+            case "event_msgs_ext":
+                // Asked with the version and the length of the mask the host reads.
+                if (parameters.Length < 4 || parameters[0] != 1 || parameters[1] != 0 || parameters[2] != MaskLength)
+                {
+                    _ledger.Violation("wifi firmware: the events' mask asked for without its version and its length");
+                    return BadArgument;
+                }
+
+                value = new byte[4 + MaskLength];
+                value[0] = 1;
+                value[2] = MaskLength;
+                _mask.CopyTo(value, 4);
+                break;
+            case "scan_ver":
+                if (ScanVersion == 0)
+                {
+                    return NotSupported;
+                }
+
+                value = [1, 0, 6, 0, (byte)ScanVersion, 0];
+                break;
+            case "cap":
+                value = Ascii(Capabilities + " \n");
+                break;
+            case "country":
+                // The world's own rules, in a revision whose two low bytes differ.
+                value = [(byte)'X', (byte)'Z', 0, 0, 0x02, 0x01, 0, 0, (byte)'X', (byte)'Z', 0, 0];
+                break;
             case "cur_etheraddr":
                 value = Address;
                 break;
@@ -503,6 +651,16 @@ internal sealed class WifiFirmwareModel
 
     private int Set(string name, ReadOnlySpan<byte> value)
     {
+        if (name == "event_msgs_ext")
+        {
+            return SetMask(value);
+        }
+
+        if (name == "escan")
+        {
+            return StartScan(value);
+        }
+
         if (name != "clmload")
         {
             return NotSupported;
@@ -534,6 +692,241 @@ internal sealed class WifiFirmwareModel
         Regulatory.AddRange(value.Slice(12, length).ToArray());
         RegulatoryComplete = (flags & LastPiece) != 0;
         return 0;
+    }
+
+    /// <summary>The host writes the mask of the events it wants: a version, what to do, the mask's length, a byte, then the mask.</summary>
+    private int SetMask(ReadOnlySpan<byte> value)
+    {
+        if (value.Length != 4 + MaskLength || value[0] != 1 || value[1] != 3 || value[2] != MaskLength)
+        {
+            _ledger.Violation($"wifi firmware: a mask of events of {value.Length} bytes that starts {(value.Length > 2 ? $"{value[0]:X} {value[1]:X} {value[2]:X}" : "short")}");
+            return BadArgument;
+        }
+
+        // The events it sends of itself stay: a host that clears them misses them.
+        if ((value[4 + (int)(InterfaceEvent / 8)] & (1 << (int)(InterfaceEvent % 8))) == 0)
+        {
+            _ledger.Violation("wifi firmware: the mask written drops an event the firmware had on");
+        }
+
+        value.Slice(4).CopyTo(_mask);
+        return 0;
+    }
+
+    /// <summary>
+    /// The host orders a scan. The order is checked against the layout this firmware takes
+    /// and against what the watch's own kernel asks: every channel, any network, the
+    /// firmware's own times.
+    /// </summary>
+    private int StartScan(ReadOnlySpan<byte> order)
+    {
+        ScansAsked++;
+        bool newer = ScanVersion != 0;
+        int length = 8 + (newer ? 72 : 64);
+        if (order.Length != length)
+        {
+            _ledger.Violation($"wifi firmware: a scan ordered in {order.Length} bytes, when the layout it takes has {length}");
+            return BadArgument;
+        }
+
+        ReadOnlySpan<byte> what = order.Slice(8);
+        uint version = Load(order, 0);
+        int action = order[4] | (order[5] << 8);
+        ushort number = (ushort)(order[6] | (order[7] << 8));
+        int addressAt = newer ? 40 : 36;
+        int kindAt = newer ? 46 : 42;
+        int timesAt = newer ? 52 : 44;
+        bool asKernel = version == (newer ? (uint)ScanVersion : 1u) && action == 1 && what[kindAt] == 2;
+        for (int i = 0; i < 6; i++)
+        {
+            asKernel &= what[addressAt + i] == 0xFF;
+        }
+
+        for (int i = 0; i < 16; i++)
+        {
+            asKernel &= what[timesAt + i] == 0xFF;
+        }
+
+        // No name, no channel, an active scan.
+        for (int i = newer ? 4 : 0; i < addressAt; i++)
+        {
+            asKernel &= what[i] == 0;
+        }
+
+        asKernel &= Load(what, timesAt + 16) == 0;
+        if (newer)
+        {
+            asKernel &= (what[0] | (what[1] << 8)) == ScanVersion && (what[2] | (what[3] << 8)) == 72 && what[47] == 0x02 && Load(what, 48) == 0;
+        }
+        else
+        {
+            asKernel &= what[43] == 0;
+        }
+
+        if (!asKernel)
+        {
+            _ledger.Violation($"wifi firmware: a scan ordered that is not the one the watch's own kernel orders (version {version}, action {action})");
+            return BadArgument;
+        }
+
+        if (!IsUp)
+        {
+            return NotUp;
+        }
+
+        LastScanNumber = number;
+        if (RefusesScan || _scan.Count > 0)
+        {
+            return Busy;
+        }
+
+        // Each network in an event of its own, then one that says the scan is over; each
+        // kept with a first byte that says which of the two it is.
+        for (int i = 0; i < Air.Count && (AbortsScanAfter < 0 || i < AbortsScanAfter); i++)
+        {
+            ushort from = number;
+            if (ResultsOfAnotherScan > 0)
+            {
+                ResultsOfAnotherScan--;
+                from++;
+            }
+
+            _scan.Add(Prefixed(1, Result(Air[i], from)));
+        }
+
+        if (AbortsScanAfter >= 0)
+        {
+            _scan.Add([]);
+        }
+        else if (!NeverEndsScan)
+        {
+            _scan.Add(Prefixed(0, Result(null, number)));
+        }
+
+        _scanReads = 0;
+        return 0;
+    }
+
+    private static byte[] Prefixed(byte first, byte[] bytes)
+    {
+        byte[] whole = new byte[bytes.Length + 1];
+        whole[0] = first;
+        bytes.CopyTo(whole, 1);
+        return whole;
+    }
+
+    /// <summary>What a scan's event carries: twelve bytes about the result, then the network when there is one.</summary>
+    private byte[] Result(ModelNetwork? network, ushort number)
+    {
+        int extra = NetworkVersion == 109 ? 0 : NewestExtra;
+        int networkLength = network is null ? 0 : NetworkLength + extra + network.Elements.Length;
+        byte[] result = new byte[12 + networkLength];
+        Store(result, 0, (uint)result.Length);
+        Store(result, 4, (uint)NetworkVersion);
+        result[8] = (byte)number;
+        result[9] = (byte)(number >> 8);
+        result[10] = (byte)(network is null ? 0 : 1);
+        if (network is null)
+        {
+            return result;
+        }
+
+        const int at = 12;
+        Store(result, at, (uint)NetworkVersion);
+        Store(result, at + 4, (uint)networkLength);
+        network.Address.CopyTo(result, at + 8);
+        result[at + 14] = 100;
+        result[at + 16] = (byte)network.Capability;
+        result[at + 17] = (byte)(network.Capability >> 8);
+        result[at + 18] = (byte)network.Name.Length;
+        network.Name.CopyTo(result, at + 19);
+        result[at + 72] = (byte)network.ChannelWord;
+        result[at + 73] = (byte)(network.ChannelWord >> 8);
+        result[at + 78] = (byte)network.Signal;
+        result[at + 79] = (byte)(network.Signal >> 8);
+        result[at + 80] = unchecked((byte)-92);
+        result[at + 88] = network.PrimaryChannel;
+        int elementsAt = NetworkLength + extra;
+        result[at + 116] = (byte)elementsAt;
+        result[at + 117] = (byte)(elementsAt >> 8);
+        Store(result, at + 120, (uint)network.Elements.Length);
+
+        // What the newest layout adds is not zero, so that a driver that took the elements
+        // to follow the first 132 bytes would read something that is no element.
+        for (int i = 0; i < extra; i++)
+        {
+            result[at + NetworkLength + i] = 0xEE;
+        }
+
+        network.Elements.CopyTo(result, at + elementsAt);
+        return result;
+    }
+
+    /// <summary>Sends an event the host asked for: in a packet of Broadcom's type, the high byte first.</summary>
+    private void GiveEvent(uint number, uint status, byte[] data)
+    {
+        if ((_mask[number / 8] & (1 << (int)(number % 8))) == 0)
+        {
+            return;
+        }
+
+        // Ten bytes that say it is an event, the event's 48 bytes, what it carries, two bytes.
+        byte[] body = new byte[10 + 48 + data.Length + 2];
+        body[0] = 0x80;
+        body[1] = 0x01;
+        int counted = body.Length - 4;
+        if (EventsToSpoil > 0)
+        {
+            EventsToSpoil--;
+            counted += 4;
+        }
+
+        body[2] = (byte)(counted >> 8);
+        body[3] = (byte)counted;
+        body[6] = 0x10;
+        body[7] = 0x18;
+        body[9] = 1;
+        const int at = 10;
+        body[at + 1] = 2;
+        StoreHigh(body, at + 4, number);
+        StoreHigh(body, at + 8, status);
+        StoreHigh(body, at + 20, (uint)data.Length);
+        Address.CopyTo(body, at + 24);
+        body[at + 30] = (byte)'w';
+        body[at + 31] = (byte)'l';
+        body[at + 32] = (byte)'0';
+        data.CopyTo(body, at + 48);
+        EventsGiven++;
+        Give(EventsAsData ? DataKind : EventKind, Packet(0x886C, body));
+    }
+
+    /// <summary>A packet from the firmware as a frame carries it: four bytes and as many words as told, two addresses, a type, then the rest.</summary>
+    private byte[] Packet(ushort type, byte[] body)
+    {
+        int start = 4 + (WordsBeforePacket * 4);
+        byte[] content = new byte[start + 14 + body.Length];
+        content[0] = 0x20;
+        content[3] = (byte)WordsBeforePacket;
+        for (int i = 4; i < start; i++)
+        {
+            content[i] = 0xDD;
+        }
+
+        Address.CopyTo(content, start);
+        Address.CopyTo(content, start + 6);
+        content[start + 6] |= 0x02;
+        content[start + 12] = (byte)(type >> 8);
+        content[start + 13] = (byte)type;
+        body.CopyTo(content, start + 14);
+        return content;
+    }
+
+    private static void StoreHigh(byte[] bytes, int at, uint value)
+    {
+        bytes[at] = (byte)(value >> 24);
+        bytes[at + 1] = (byte)(value >> 16);
+        bytes[at + 2] = (byte)(value >> 8);
+        bytes[at + 3] = (byte)value;
     }
 
     /// <summary>Puts a frame in the queue to the host and signals it.</summary>
