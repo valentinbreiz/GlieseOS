@@ -3,7 +3,13 @@ using System.Collections.Generic;
 using Cosmos.Kernel.HAL.DriverKit;
 using Cosmos.Kernel.HAL.DriverKit.Buses.Platform;
 using Cosmos.Kernel.HAL.DriverKit.Buses.Synthetic;
+#if INTERRUPT_PROBE
+using Cosmos.Kernel.HAL.DriverKit.Resources;
+#endif
 using Cosmos.Kernel.System.Diagnostics;
+#if INTERRUPT_PROBE
+using GlieseOS.Drivers.Interrupts;
+#endif
 using GlieseOS.Drivers.Machine;
 using GlieseOS.Drivers.Qualcomm;
 
@@ -39,6 +45,18 @@ internal sealed class WifiBenchDriver : Driver
 
     /// <summary>The key of the bench's node on the synthetic bus.</summary>
     public const string Key = "wifi-bench";
+
+#if INTERRUPT_PROBE
+    /// <summary>
+    /// The interrupt controller of QEMU's virt machine when it is given a GICv3: its
+    /// distributor, then its processors' frames. This one is no model: the reading of the
+    /// watch's controller runs here against the machine's own.
+    /// </summary>
+    private const ulong VirtDistributorBase = 0x08000000;
+    private const ulong VirtDistributorLength = 0x10000;
+    private const ulong VirtFramesBase = 0x080A0000;
+    private const ulong VirtFramesLength = 0x80000;
+#endif
 
     private static BenchLedger? s_ledger;
 
@@ -124,6 +142,20 @@ internal sealed class WifiBenchDriver : Driver
 
         // No memory window: the bus's driver takes its registers from the board's bench.
         binding.PublishChild(new PlatformIdentity($"sdhci@{PixelWatch3Driver.WifiBusBase:x}", [SdhciMsmDriver.Compatible]), [], [], board);
+
+#if INTERRUPT_PROBE
+        // The virt machine has frames at that address only with a GICv3: with a GICv2 there
+        // is nothing there to read, and nothing is published.
+        if (Cosmos.Kernel.Core.ARM64.Cpu.GIC.IsVersion3)
+        {
+            DeviceResource[] controllerResources =
+            [
+                DeviceResource.MemoryWindow(VirtDistributorBase, VirtDistributorLength),
+                DeviceResource.MemoryWindow(VirtFramesBase, VirtFramesLength),
+            ];
+            binding.PublishChild(new PlatformIdentity($"interrupt-controller@{VirtDistributorBase:x}", [GicV3ProbeDriver.Compatible]), controllerResources, [], access: null);
+        }
+#endif
         return ProbeResult.Bound;
     }
 

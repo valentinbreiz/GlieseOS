@@ -23,6 +23,8 @@
     <Compile Include="..\..\src\Drivers\IDelay.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\IDriverLog.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\IRegisterProvider.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Interrupts\GicV3Frame.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Interrupts\GicV3Probe.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Qualcomm\PinPull.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Qualcomm\Sw5100Pins.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Qualcomm\Sw5100SdccClocks.cs" Link="Drivers\%(Filename)%(Extension)" />

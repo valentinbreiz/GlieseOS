@@ -58,6 +58,9 @@
        (src/Drivers/Bench), and -p:WifiBench=true one of its SD controller and WiFi chip,
        which the kernel runs its drivers against on a virtual machine whose device tree says
        it is that bench.
+       -p:InterruptProbe=true reads the machine's interrupt controller once the drivers have
+       started, writing nothing to it (src/Drivers/Interrupts), and a build with the WiFi figures
+       shows what it read: for a kernel that gets no interrupt.
        tests/ holds the same drivers run on Linux, in projects of their own. -->
   <PropertyGroup Condition="'$(TouchDiagnostics)' == 'true'">
     <DefineConstants>$(DefineConstants);TOUCH_DIAGNOSTICS</DefineConstants>
@@ -71,6 +74,9 @@
   <PropertyGroup Condition="'$(WifiBench)' == 'true'">
     <DefineConstants>$(DefineConstants);WIFI_BENCH</DefineConstants>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(InterruptProbe)' == 'true'">
+    <DefineConstants>$(DefineConstants);INTERRUPT_PROBE</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <Compile Remove="tests\**" />
     <Compile Remove="src\TouchDiagnostics.cs" Condition="'$(TouchDiagnostics)' != 'true'" />
@@ -79,6 +85,7 @@
     <Compile Remove="src\Drivers\Bench\**" Condition="'$(TouchBench)' != 'true' and '$(WifiBench)' != 'true'" />
     <Compile Remove="src\Drivers\Bench\TouchBenchDriver.cs;src\Drivers\Bench\ScriptedTouch.cs" Condition="'$(TouchBench)' != 'true'" />
     <Compile Remove="src\Drivers\Bench\WifiBenchDriver.cs" Condition="'$(WifiBench)' != 'true'" />
+    <Compile Remove="src\Drivers\Interrupts\**" Condition="'$(InterruptProbe)' != 'true'" />
   </ItemGroup>
 
   <!-- The WiFi chip has no firmware of its own: the kernel gives it one at each start

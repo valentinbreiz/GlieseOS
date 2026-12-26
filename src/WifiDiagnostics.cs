@@ -4,6 +4,9 @@ using Cosmos.Kernel.System.Diagnostics;
 using Cosmos.Kernel.System.Graphics;
 using Cosmos.Kernel.System.Timers;
 using GlieseOS.Drivers;
+#if INTERRUPT_PROBE
+using GlieseOS.Drivers.Interrupts;
+#endif
 using GlieseOS.Drivers.Qualcomm;
 using GlieseOS.Drivers.Sdio;
 using GlieseOS.Drivers.Wifi;
@@ -22,7 +25,8 @@ namespace GlieseOS;
 /// got, the events, the exchange of keys, what the network then broadcast), a page on the
 /// bus (what got the card's first question answered, and what the controller read before
 /// anything was written to it), a page on the frames (the groups the firmware sent and the
-/// frames in them, what was dropped and of which kind), the networks
+/// frames in them, what was dropped and of which kind), in a build that reads the interrupt
+/// controller (<c>-p:InterruptProbe=true</c>) five pages on what it held, the networks
 /// the scan found, the strongest first, three a page, then the last stages the drivers
 /// named as they started, the last ones first, three lines a page: a stage too long for
 /// the dial's shortest line goes on the next.
@@ -35,8 +39,16 @@ internal sealed class WifiDiagnostics : FaceDiagnostics
     /// <summary>The most lines one stage is written on.</summary>
     private const int MostLinesAStage = 4;
 
-    /// <summary>The pages of figures before the networks: the chip and its card, the firmware, its radio, the join, the bus, the frames.</summary>
-    private const int FigurePages = 6;
+    /// <summary>The pages on the interrupt controller, in a build that reads it: the distributor, the first processor's lines as read and as numbers, the other processors.</summary>
+#if INTERRUPT_PROBE
+    private const int ControllerPages = 5;
+#else
+    private const int ControllerPages = 0;
+#endif
+
+    /// <summary>The pages of figures before the networks: the chip and its card, the firmware, its radio, the join, the bus, the frames, then the interrupt controller's.</summary>
+    private const int DriverPages = 6;
+    private const int FigurePages = DriverPages + ControllerPages;
 
     /// <summary>The networks a page holds, and the most pages of them and of stages that are shown.</summary>
     private const int NetworksPerPage = 3;
@@ -157,6 +169,14 @@ internal sealed class WifiDiagnostics : FaceDiagnostics
             DrawFrames(screen, chip?.Frames, under);
             return;
         }
+
+#if INTERRUPT_PROBE
+        if (page >= DriverPages)
+        {
+            DrawController(screen, StateOf<GicV3Probe>(), page - DriverPages, under);
+            return;
+        }
+#endif
 
         DrawLine(screen, chip is null ? "chip not read" : $"chip {chip.ChipNumber:X} r{chip.Revision} p{chip.Package} {chip.ClockState:X}", under);
         under += LineHeight;
@@ -294,6 +314,90 @@ internal sealed class WifiDiagnostics : FaceDiagnostics
         under += LineHeight;
         DrawLine(screen, frames.Groups == 0 ? "no group" : $"last {frames.LastGroupFrames} in {frames.LastGroupLength}", under);
     }
+
+#if INTERRUPT_PROBE
+    /// <summary>
+    /// The pages on the interrupt controller as it was when the drivers started. The first:
+    /// what the distributor says it is, its control and type registers, and how many of the
+    /// lines the processors share are switched on and wait, with the first of each. The
+    /// second, the first processor's frame as read: who it is and whether it is awake, its
+    /// lines switched on and their groups, the ones that wait, the ones taken. The third,
+    /// the same lines as numbers, with the priorities of lines 16 to 19 and 28 to 31 and how
+    /// lines 16 to 31 are read: the timer the kernel armed holds one of them up, unless its
+    /// interrupt is taken. The fourth, the other processors: who each is, its lines that wait,
+    /// and how many are switched on. The fifth, where the third found those numbers, the frame
+    /// or the distributor, and what the distributor held for the same lines.
+    /// </summary>
+    private void DrawController(Canvas screen, GicV3Probe? probe, int page, int under)
+    {
+        if (probe is null || probe.Frames.Count == 0)
+        {
+            DrawLine(screen, "no gic read", under);
+            return;
+        }
+
+        if (page == 0)
+        {
+            DrawLine(screen, $"gic {probe.Identity:X} ctl {probe.ControlAtStart:X}", under);
+            under += LineHeight;
+            DrawLine(screen, $"typ {probe.TypeAtStart:X} lines {probe.Lines}", under);
+            under += LineHeight;
+            DrawLine(screen, $"spi on {probe.SharedEnabled} pe {probe.SharedPending}", under);
+            under += LineHeight;
+            DrawLine(screen, $"first {Line(probe.FirstSharedEnabled)} {Line(probe.FirstSharedPending)}", under);
+            return;
+        }
+
+        GicV3Frame own = probe.Frames[0];
+        if (page == 1)
+        {
+            DrawLine(screen, $"rd0 {own.Affinity:X} {own.Type:X} wk {own.Waker:X}", under);
+            under += LineHeight;
+            DrawLine(screen, $"en {own.Enabled:X} gr {own.Group:X}", under);
+            under += LineHeight;
+            DrawLine(screen, $"pe {own.Pending:X}", under);
+            under += LineHeight;
+            DrawLine(screen, $"ac {own.Active:X}", under);
+            return;
+        }
+
+        if (page == 2)
+        {
+            DrawLine(screen, $"waiting {GicV3Probe.LinesOf(probe.LinesPending)}", under);
+            under += LineHeight;
+            DrawLine(screen, $"on {GicV3Probe.LinesOf(probe.LinesEnabled)}", under);
+            under += LineHeight;
+            DrawLine(screen, $"pri {own.PrioritiesFrom16:X} {own.PrioritiesFrom28:X}", under);
+            under += LineHeight;
+            DrawLine(screen, $"cfg {own.Configuration:X}", under);
+            return;
+        }
+
+        if (page == 4)
+        {
+            DrawLine(screen, probe.RoutesByAffinity ? "lines by frame" : "lines by dist", under);
+            under += LineHeight;
+            DrawLine(screen, $"dist on {probe.DistributorEnabled:X}", under);
+            under += LineHeight;
+            DrawLine(screen, $"dist pe {probe.DistributorPending:X}", under);
+            return;
+        }
+
+        DrawLine(screen, $"frames {probe.Frames.Count}", under);
+        for (int i = 1; i < probe.Frames.Count; i++)
+        {
+            GicV3Frame other = probe.Frames[i];
+            under += LineHeight;
+            DrawLine(screen, $"rd{i} {other.Affinity:X} pe {other.Pending:X} on {GicV3Probe.Count(other.Enabled)}", under);
+        }
+    }
+
+    /// <summary>A line's number, or a dash for none.</summary>
+    private static string Line(int line)
+    {
+        return line < 0 ? "-" : line.ToString();
+    }
+#endif
 
     private static string YesNo(bool value)
     {

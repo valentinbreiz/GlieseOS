@@ -11,28 +11,40 @@ namespace GlieseOS.Drivers;
 /// </summary>
 internal static class DriverTrace
 {
-    /// <summary>What the stages are about: the touchscreen's drivers, and the WiFi chip's.</summary>
+    /// <summary>What the stages are about: the touchscreen's drivers, the WiFi chip's, and the reading of the interrupt controller.</summary>
     public const string Touch = "touch";
     public const string Wifi = "wifi";
+    public const string Interrupts = "interrupts";
 
     /// <summary>No start names more stages than this about one thing; past it that trace stops growing.</summary>
     private const int Capacity = 192;
 
     private static readonly List<string> s_touch = [];
     private static readonly List<string> s_wifi = [];
+    private static readonly List<string> s_interrupts = [];
 
     /// <summary>The stages named so far about <paramref name="topic"/>, the oldest first.</summary>
     public static IReadOnlyList<string> Of(string topic)
     {
-        return topic == Wifi ? s_wifi : s_touch;
+        return ListOf(topic);
     }
 
     public static void Add(string topic, string text)
     {
-        List<string> lines = topic == Wifi ? s_wifi : s_touch;
+        List<string> lines = ListOf(topic);
         if (lines.Count < Capacity)
         {
             lines.Add(text);
         }
+    }
+
+    private static List<string> ListOf(string topic)
+    {
+        return topic switch
+        {
+            Wifi => s_wifi,
+            Interrupts => s_interrupts,
+            _ => s_touch,
+        };
     }
 }

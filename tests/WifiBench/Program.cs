@@ -84,6 +84,7 @@ internal static class Program
         CryptoChecks.Run();
         JoinChecks.Run();
         GroupChecks.Run();
+        InterruptChecks.Run();
 
         Console.WriteLine();
         Console.WriteLine($"{Check.Passed} passed, {Check.Failed} failed");
