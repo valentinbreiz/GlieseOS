@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Drawing;
 using Aura.UI;
 using Cosmos.Kernel.System.Diagnostics;
 using Cosmos.Kernel.System.Graphics;
@@ -97,8 +98,12 @@ internal sealed class WatchShell
         _left = (screenWidth - panel) / 2;
         _top = (screenHeight - panel) / 2;
 
-        // Under the face and the apps, so that the pointer's mark leaves no trace around the panel.
-        if (panel < screenWidth || panel < screenHeight)
+        // Each frame has to cover the whole screen, or the pointer's mark leaves a trace. Around a
+        // panel smaller than the screen a backdrop does, and shows through outside the circle. The
+        // watch's panel is the screen: nothing is behind it, and what is outside is black.
+        bool framed = panel < screenWidth || panel < screenHeight;
+        Color outside = framed ? Color.Transparent : WatchColors.Background;
+        if (framed)
         {
             _ = new Backdrop(screenWidth, screenHeight, _left + (panel / 2), _top + (panel / 2), panel / 2);
         }
@@ -111,7 +116,7 @@ internal sealed class WatchShell
             X = _left,
             Y = _top
         };
-        _view = new WatchView(_left, _top, panel)
+        _view = new WatchView(_left, _top, panel, outside)
         {
             Visible = false
         };

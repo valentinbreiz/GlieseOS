@@ -19,7 +19,8 @@ namespace GlieseOS.Ui;
 /// <item>a tap is a press and a release at the same place, however long the finger stays,
 /// but on what answers a finger that stays: there it is a hold after half a second.</item>
 /// </list>
-/// What is outside the circle is left clear, for what is behind the panel to show.
+/// What is outside the circle is painted over in each frame. The pointer's mark is drawn on
+/// the screen itself and goes past the circle near the edge: what no frame covers would stay.
 /// </summary>
 internal sealed class WatchView : Component
 {
@@ -65,6 +66,9 @@ internal sealed class WatchView : Component
     private readonly Painter _painter;
     private readonly int _size;
 
+    /// <summary>What the panel is outside its circle.</summary>
+    private readonly Color _outside;
+
     /// <summary>For each row of the panel, how far the circle goes on each side of its middle.</summary>
     private readonly int[] _halfChords;
 
@@ -102,9 +106,11 @@ internal sealed class WatchView : Component
     /// <summary>The app shown, null before the first one.</summary>
     public AppHost? Host => _host;
 
-    public WatchView(int x, int y, int size) : base(x, y, size, size)
+    /// <param name="outside">What the panel is outside its circle: transparent only when something behind it covers the screen.</param>
+    public WatchView(int x, int y, int size, Color outside) : base(x, y, size, size)
     {
         _size = size;
+        _outside = outside;
         _painter = new Painter(GetBuffer(), size);
 
         int radius = size / 2;
@@ -230,14 +236,13 @@ internal sealed class WatchView : Component
             DrawScrollMark(canvas, scroll);
         }
 
-        // Outside the circle the panel shows nothing.
-        Color clear = Color.Transparent;
+        // Outside the circle the panel shows nothing of the column.
         int middle = _size / 2;
         for (int row = 0; row < _size; row++)
         {
             int half = _halfChords[row];
-            canvas.DrawFilledRectangle(clear, 0, row, middle - half, 1);
-            canvas.DrawFilledRectangle(clear, middle + half, row, _size - middle - half, 1);
+            canvas.DrawFilledRectangle(_outside, 0, row, middle - half, 1);
+            canvas.DrawFilledRectangle(_outside, middle + half, row, _size - middle - half, 1);
         }
     }
 
