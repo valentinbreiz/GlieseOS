@@ -6,10 +6,12 @@ using Aura.UI;
 using Cosmos.Kernel.System.Diagnostics;
 using Cosmos.Kernel.System.Graphics;
 using GlieseOS.Apps;
+using GlieseOS.Apps.Clock;
 using GlieseOS.Layout;
 using GlieseOS.Runtime.Apps;
 using GlieseOS.Runtime.Packages;
 using GlieseOS.Runtime.Processes;
+using GlieseOS.Timekeeping;
 using GlieseOS.Ui;
 using GlieseOS.Ui.Blocks;
 
@@ -20,13 +22,15 @@ namespace GlieseOS;
 /// <list type="bullet">
 /// <item>A tap on the face shows the apps.</item>
 /// <item>A tap on an app opens it. Its screen is a layout file of PegasiOS, drawn for the
-/// watch (<see cref="WatchLayout"/>). About and Settings are the watch's own; the Store, and
-/// what it installs, are PegasiOS's packages (<see cref="AppSystem"/>).</item>
+/// watch (<see cref="WatchLayout"/>). Clock, About and Settings are the watch's own; the Store,
+/// and what it installs, are PegasiOS's packages (<see cref="AppSystem"/>).</item>
 /// <item>A screen pulled aside from the panel's left edge is Back: it goes from a page of an
 /// app to the one above, from an app to the list, and from the list to the face. An app that
 /// is left ends: it starts afresh the next time it is opened.</item>
 /// <item>A package's app that stops, or that cannot be opened, leaves a screen that says why.
 /// An app of the watch's own whose code throws leaves the list.</item>
+/// <item>An alarm, or the timer, rings over whatever is shown, which comes back as it was once
+/// the ring was answered (<see cref="RingScreen"/>).</item>
 /// </list>
 /// The watch's panel is square. On a screen that is not, a virtual machine's, the shell shows
 /// the panel in its middle, at the size the kernel gives it.
@@ -40,7 +44,7 @@ internal sealed class WatchShell
     private const string NoticeLayout = "<Screen><Label id=\"notice\" wrap=\"true\" /></Screen>";
 
     /// <summary>The watch's own apps, in the order of their rows: each has its layout under Resources/Apps/. The packages come after.</summary>
-    private static readonly string[] s_apps = ["About", "Settings"];
+    private static readonly string[] s_apps = ["Clock", "About", "Settings"];
 
     private readonly Canvas _canvas;
     private readonly AppSystem _system;
@@ -62,6 +66,10 @@ internal sealed class WatchShell
     /// <summary>The app that is open, null for none, and its process when it is a package's.</summary>
     private AppHost? _app;
     private RunningProcess? _process;
+
+    /// <summary>What rings over the rest, null for nothing, and whether it is the face that comes back after it.</summary>
+    private RingScreen? _ring;
+    private bool _ringOverFace;
 
     /// <summary>When the last pass started, in Stopwatch ticks.</summary>
     private long _pass;
@@ -144,11 +152,23 @@ internal sealed class WatchShell
             Time = ClockText.Time(now.Hour, now.Minute, _clock24);
             _launcher?.SetTime(Time);
             _app?.SetTime(Time);
+            _ring?.Host.SetTime(Time);
+        }
+
+        Timekeeper.Update(now);
+        if (_ring is null && Timekeeper.Ringer.Current is Ring ring)
+        {
+            _ringOverFace = _face.Visible;
+            ShowRing(ring);
         }
 
         PointerManager pointer = Gui.Pointer;
         bool down = pointer.IsLeftButtonDown;
-        if (_face.Visible)
+        if (_ring is not null)
+        {
+            StepRing(_ring, now);
+        }
+        else if (_face.Visible)
         {
             _face.Tick(now);
             if (down && !_wasDown)
@@ -184,6 +204,45 @@ internal sealed class WatchShell
         return _face.Visible ? _face.RefreshDirty() : _view.IsDirty();
     }
 
+    /// <summary>Shows what rings over the face, the list or the app: none of them sees the finger meanwhile.</summary>
+    private void ShowRing(Ring ring)
+    {
+        _ring = new RingScreen(ring, _panel);
+        _ring.Host.SetTime(Time);
+        _pressedFace = false;
+        _face.Visible = false;
+        _view.Visible = true;
+        _view.Show(_ring.Host);
+        WriteScreen("Ringing");
+    }
+
+    /// <summary>A pass while something rings. Once it was answered, what waits behind it rings, or what it was over comes back.</summary>
+    private void StepRing(RingScreen ring, DateTime now)
+    {
+        ring.Pass();
+        _view.Step(Timekeeper.Milliseconds);
+        if (!ring.IsOver)
+        {
+            return;
+        }
+
+        _ring = null;
+        if (Timekeeper.Ringer.Current is Ring next)
+        {
+            ShowRing(next);
+        }
+        else if (_ringOverFace)
+        {
+            ShowFace(now);
+        }
+        else if ((_app ?? _launcher) is AppHost under)
+        {
+            _app?.MinuteChanged?.Invoke();
+            _view.Show(under);
+            WriteScreen(under.Name);
+        }
+    }
+
     /// <summary>A pass while the list of the apps or an app is shown: the app's own code runs from here.</summary>
     private void StepApps(DateTime now)
     {
@@ -202,6 +261,7 @@ internal sealed class WatchShell
         long start = Stopwatch.GetTimestamp();
         long milliseconds = start * 1000 / Stopwatch.Frequency;
         _view.Step(milliseconds);
+        _app?.Passed?.Invoke();
         _app?.Module?.Tick(milliseconds);
         _system.Processes.ChargeForeground(Stopwatch.GetTimestamp() - start);
 
@@ -375,6 +435,7 @@ internal sealed class WatchShell
     {
         return name switch
         {
+            "Clock" => new ClockApp(),
             "About" => new AboutSample(),
             "Settings" => new SettingsSample(),
             _ => throw new InvalidOperationException($"The watch has no code for {name}.")
