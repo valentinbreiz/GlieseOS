@@ -1,8 +1,10 @@
 # WiFi
 
-The Pixel Watch 3's WiFi chip has drivers in the kernel, written on the driver kit of [Cosmos](https://github.com/CosmosOS/Cosmos). They bring up the SD controller the chip is soldered on, find the chip as an SDIO card, load its firmware into it, ask the firmware what it is, have it look once for the networks around, and join the network a build was told, with WPA2's exchange of keys done in the kernel. **The watch has no address on that network yet**: nothing asks for one, and the kernel gets no interrupt on the watch.
+The Pixel Watch 3's WiFi chip has drivers in the kernel, written on the driver kit of [Cosmos](https://github.com/CosmosOS/Cosmos). They bring up the SD controller the chip is soldered on, find the chip as an SDIO card, load its firmware into it, ask the firmware what it is, have it look once for the networks around, and join the network a build was told, with WPA2's exchange of keys done in the kernel. The chip is then the kernel's network card, and the watch asks the network's DHCP server for an address.
 
-On a Pixel Watch 3 of 41 mm, the one watch they were tried on, they started the firmware, its scan found the access point beside the watch on two bands, and the watch joined it. Like the [touch drivers](touch.md), they were written from the watch's own kernel sources and are also run against a model of its hardware, on Linux and in a virtual machine. The model of the clocks, the pins and the controller starts from what that watch read, and the drivers must name there, figure for figure, the stages they named on the watch up to the chip's number. The model of the chip's inside is not set yet to what the watch read of it. The model of the firmware was written from the watch's kernel sources, then set to what the watch's firmware did where the two differed: how it answers about its mask of events, a frame with nothing in it, the events of a join, and frames sent in groups.
+**This needs a Cosmos that is not released yet.** With 3.0.105, the release `GlieseOS.csproj` names, a kernel of this tree builds and stops before it shows the watch face, on an interrupt controller like the watch's: see [What Cosmos needs](#what-cosmos-needs).
+
+On a Pixel Watch 3 of 41 mm, the one watch they were tried on, they started the firmware, its scan found the access point beside the watch on two bands, the watch joined it, and it got its address there. Like the [touch drivers](touch.md), they were written from the watch's own kernel sources and are also run against a model of its hardware, on Linux and in a virtual machine. The model of the clocks, the pins and the controller starts from what that watch read, and the drivers must name there, figure for figure, the stages they named on the watch up to the chip's number. The model of the chip's inside is not set yet to what the watch read of it. The model of the firmware was written from the watch's kernel sources, then set to what the watch's firmware did where the two differed: how it answers about its mask of events, a frame with nothing in it, the events of a join, and frames sent in groups.
 
 ## The hardware
 
@@ -28,14 +30,14 @@ They are under `src/Drivers`, beside the touch ones, and bind the same way, each
 ```
 synthetic:pixel-watch-3        PixelWatch3Driver   the machine: publishes its devices
   platform:sdhci@4784000       SdhciMsmDriver      the SD controller: clocks, pins, power, the card
-    sdio:4784000-02d0:4381     Bcm4381Driver       the chip behind the card: its firmware
+    sdio:4784000-02d0:4381     Bcm4381Driver       the chip behind the card: its firmware, the network, the kernel's card
 ```
 
 | Folder | What is in it |
 |---|---|
 | `Qualcomm/` | The SD controller's two clocks, the SW5100's pins, and the controller itself: a standard SD host controller with Qualcomm's registers beside it |
 | `Sdio/` | An SDIO card: found, given its address, selected, then read and written a register at a time or many bytes in a command, in blocks when the card takes them. Also what Cosmos's kit has no word for yet, a card's identity and a match on its maker |
-| `Wifi/` | The 4381: its clock, the window on its bus, the table of its blocks, the firmware written and started, the frames that carry a question to it and its answer back, alone or in groups, the events it sends of itself, a scan of the networks around, and a join |
+| `Wifi/` | The 4381: its clock, the window on its bus, the table of its blocks, the firmware written and started, the frames that carry a question to it and its answer back, alone or in groups, the events it sends of itself, a scan of the networks around, a join, and the network card Cosmos's stack is given |
 | `Wifi/Wpa/` | WPA2's exchange of keys, and the arithmetic it needs and the kernel has no library for: SHA-1 and its HMAC, the keys worked out of a passphrase, AES and the unwrapping of a key |
 | `Bench/` | Models of the clocks, the pins, the controller and the chip, only in a bench build |
 
@@ -57,8 +59,10 @@ What they do, in the order they do it, which is the point: a register of a contr
 14. **Join.** Only when the build was told a network. The access points the scan heard under its name that take WPA2 with a passphrase are tried, the strongest first, three at most. The security is set in the firmware in the order the watch's own system sets it, the join is ordered, and the event that says the link is up is waited for.
 15. **Keys.** The firmware names no supplicant of its own, so the exchange is the kernel's to do. The access point's first message comes through the firmware as a packet. The kernel works the keys out of the passphrase, the network's name, the two addresses and the number each side drew, answers, checks the access point's third message, unwraps the key of what the network broadcasts, and sends the last message. The two keys are given to the chip, which does the encrypting, and the firmware is told to let the network's packets through.
 16. **Listening.** For three seconds the driver counts the packets that come. It asks the network for nothing.
+17. **The card.** The chip is given to Cosmos's network stack as a card (`WifiInterface`). What the stack sends is copied and left for the driver kit's worker, which alone speaks to the chip from there on: it sends what waits, and asks the chip for frames every ten milliseconds. When the access point changes the key of what it broadcasts, the worker gives the chip the new one and answers.
+18. **The address.** `src/WatchNetwork.cs` asks for one with Cosmos's DHCP client, again until a server gives it, on a thread of its own: the client waits for its answers, and neither the watch face nor the worker may. It also takes the address [Settings](apps.md) sets by hand.
 
-Nothing waits for an interrupt: the controller is told to raise none, and its status is read until a command is over. The card is talked to on one data line, at 400 kHz until the chip is read and at 19.2 MHz after. During a scan the chip is asked for frames every two milliseconds, for twelve seconds at most. A join asks the same way: ten seconds for a link, eight for the keys.
+None of the controller's interrupts is used: it is told to raise none, and its status is read until a command is over. The card is talked to on one data line, at 400 kHz until the chip is read and at 19.2 MHz after. During a scan the chip is asked for frames every two milliseconds, for twelve seconds at most. A join asks the same way: ten seconds for a link, eight for the keys.
 
 Data goes through the controller's buffer one block at a time: the controller says the buffer is ready, that is acknowledged, and one block is moved. A first version of that loop moved further blocks without waiting to be told, and the watch lost the first command of several blocks it was ever given.
 
@@ -68,7 +72,7 @@ A lost command does not end the start. The card is asked for up to three times, 
 
 ## What the watch read
 
-A diagnostics build writes what the drivers found over the face. On the watch's last start it showed `5 devices bound` (the machine, the touch bus and its controller, the SD controller, the card) and six pages of figures:
+A diagnostics build writes what the drivers found over the face. The figures below are those of the start that first read groups, on Cosmos 3.0.105, before the watch had interrupts or an address. It showed `5 devices bound` (the machine, the touch bus and its controller, the SD controller, the card) and six pages of figures:
 
 ```
 chip 4381 r1 p2 68
@@ -134,7 +138,19 @@ last 4 in 1088
 
 The first question to the card was lost on that start and answered when it was asked again alone. The next two lines are what the controller read before anything was written to it: the delay line's settings and status, then Qualcomm's second settings and the second control register. The last says how the question went asked alone (`ok`) and after a pause (not asked). On the other page: 2 groups came with 7 frames in them, none that did not check; nothing was dropped; and the last group held 4 frames and gave its own length as 1088 bytes.
 
-The line that starts with `irq` is about the kernel, not the chip: its timer called back 0 times, the kit has no worker and the kernel one thread. It matters for what comes next. The kernel gets no timer interrupt on the watch, whose interrupt controller is a GICv3 with no ITS, and Cosmos 3.0.105's network stack waits for an address halted until an interrupt. The drivers above need none, but the watch cannot ask for an address that way until Cosmos gets its interrupts there.
+The line that starts with `irq` is about the kernel, not the chip: its timer called back 0 times, the kit has no worker and the kernel one thread. The drivers up to the join need no interrupt. The address does, and that start had none.
+
+A later start, on a Cosmos with the changes below, showed `irq 1420 worker` and `on 18`: the timer calls back, on line 18, and the kit has its worker. On the last start the watch was on its network with an address, and another machine there pinged it: three answers of three.
+
+## What Cosmos needs
+
+Cosmos 3.0.105 gets no interrupt on the watch, so no thread but the first runs there and nothing can wait for an address. These changes to Cosmos are what the watch ran. None is in a release yet:
+
+- **A GICv3 with no ITS** is set up through its registers. 3.0.105 trusts the firmware to have done it, and the watch's leaves everything off.
+- **The interrupt controller and the timer's line come from the device tree** when it names them. The ACPI tables of the watch's UEFI name another chip's controller, and another line. `Bootloader/trees/pixel-watch-3.dtb` names the watch's own.
+- **The TLB is emptied when the kernel starts.** Without it the watch stopped in an exception that fits a translation the UEFI left behind.
+- **The scheduler's own interrupt is number 7, not 8.** On the watch 8 to 15 belong to the secure side.
+- **The DHCP client** asks for its answer as a broadcast, and names the server it chose. Without the first the stack drops the offer, without the second a strict server does not answer. Both were found on the bench. Whether the owner's access point needs them is not known.
 
 ### The starts before that one
 
@@ -150,7 +166,7 @@ The join was first flashed without the two fixes that followed, and what those s
 - **Groups.** One start has read them, and it joined at once on the channel where three tries of four had got no link. One join does not prove the cause. It does show that the firmware sends groups and that nothing was dropped. How the reading takes a group laid out another way is run on the bench only.
 - **Packets before the keys.** On each try a few packets come before the keys that are no message of the exchange, and the first reads as no packet of a network where one is looked for. What they are is not known.
 - **The number a station draws.** The exchange of keys needs from each side a number it never draws twice. The watch has no source of random numbers driven yet, so the number is made of the times and the counts of what came before it. Nothing proves it is never drawn twice.
-- **After the start.** The chip is asked for frames while something is waited for, and no longer once the start is over. What the access point then sends is not read: an access point that changes the key of what it broadcasts will not be answered.
+- **A new key for what is broadcast.** The answer to an access point that changes it was run on the bench only.
 - **The buffer.** The loop that moves one block at a time is what changed between the start that lost the firmware's first piece and the start that loaded it: one start each way. A model whose buffer holds two blocks loses the same command with the first loop, which fits what the watch showed. Nothing read on the watch says its buffer is such.
 - **The mask of events.** The firmware's answer about its mask starts with `65` where a version of 1 was expected, and says 26 bytes where the watch's kernel sources give 27. The driver says so (`wl: events' mask reads 65 1A`) and goes on as the watch's own kernel does, which writes the version back itself; the firmware took the mask. `65` is also the first byte of what was sent, so a firmware that leaves that byte alone would read so. That is not proven.
 - **6 GHz.** Why the watch did not report the access point's third band was not looked at: the country the firmware keeps to, or a radio that has no 6 GHz.
@@ -158,14 +174,15 @@ The join was first flashed without the two fixes that followed, and what those s
 
 ## What is missing
 
-- **An address.** Nothing asks the network for one, and nothing of the kernel's own was sent to it yet.
-- **Interrupts**, for the reason above.
-- **Picking a network.** Settings has no page for it, which needs a keyboard the watch's screens do not have, and the watch has nowhere to keep a passphrase. The build carries the network's name and its passphrase.
-- **The watch's own address.**
+- **A Cosmos release** with the changes above.
+- **Coming back.** When the access point lets the watch go, the drivers do not join again: the watch is off its network until it restarts.
+- **The lease.** The address is asked for once and never renewed.
+- **Picking a network.** Settings shows the network and sets the address, but does not choose the network: that needs a keyboard the watch's screens do not have, and the watch has nowhere to keep a passphrase. The build carries the network's name and its passphrase.
+- **The watch's own hardware address.** It uses the one of the settings file, which two such watches on one network would share.
 
 ## Trying them
 
-**On Linux.** `tests/WifiBench` compiles the files that talk to hardware and runs them against the models, about 3400 checks: the bus coming up from nothing, from what a firmware may leave and from what the watch read, clocks that do not start, a controller that asks nothing, a bus with no chip, cards that answer oddly, commands a card refuses, then a firmware going in and answering, commands lost at each step of its way, buffers of one to three blocks, then a scan of made-up networks of each kind, events and results that do not check, and scans the firmware refuses, gives up or never ends, then a join of a made-up network whose access point checks the keys, joins that fail at each step, and frames that come in groups. The arithmetic of the keys is checked alone as well, against what its standards give and against .NET's own library. The firmware there is made up for the bench: no file of Broadcom's is needed.
+**On Linux.** `tests/WifiBench` compiles the files that talk to hardware and runs them against the models, about 3600 checks: the bus coming up from nothing, from what a firmware may leave and from what the watch read, clocks that do not start, a controller that asks nothing, a bus with no chip, cards that answer oddly, commands a card refuses, then a firmware going in and answering, commands lost at each step of its way, buffers of one to three blocks, then a scan of made-up networks of each kind, events and results that do not check, and scans the firmware refuses, gives up or never ends, then a join of a made-up network whose access point checks the keys, joins that fail at each step, frames that come in groups, the card's packets both ways, a new key for what is broadcast, and the addresses Settings takes by hand. The arithmetic of the keys is checked alone as well, against what its standards give and against .NET's own library. The firmware there is made up for the bench: no file of Broadcom's is needed.
 
 ```bash
 cd tests/WifiBench
@@ -178,7 +195,7 @@ dotnet run
 dotnet build -r linux-arm64 -p:WifiBench=true -p:WifiDiagnostics=true -p:CosmosEnableUART=true
 ```
 
-Started with `Bootloader/trees/wifi-bench.dtb` as its device tree, it runs the two drivers as on the watch, the scan included: the model's firmware reports made-up networks, of which the scan keeps fifteen. The serial log says how each node fared, each stage the drivers named and what the models refused. With `Bootloader/trees/wifi-bench-lost.dtb`, the controller says nothing of the first question until it is reset whole, the last thing the drivers try, and its buffer holds two blocks. Built with `-p:WifiFirmware=<folder>` as well, the kernel loads the real files into the model. Without it the drivers find the chip and leave it without firmware. Built with `-p:WifiNetwork=tests/WifiBench/bench-network.txt` too, it joins the bench's own network, whose access point is a model as well.
+Started with `Bootloader/trees/wifi-bench.dtb` as its device tree, it runs the two drivers as on the watch, the scan included: the model's firmware reports made-up networks, of which the scan keeps fifteen. The serial log says how each node fared, each stage the drivers named and what the models refused. With `Bootloader/trees/wifi-bench-lost.dtb`, the controller says nothing of the first question until it is reset whole, the last thing the drivers try, and its buffer holds two blocks. Built with `-p:WifiFirmware=<folder>` as well, the kernel loads the real files into the model. Without it the drivers find the chip and leave it without firmware. Built with `-p:WifiNetwork=tests/WifiBench/bench-network.txt` too, it joins the bench's own network, whose access point is a model as well, with a router behind it that gives an address and answers an echo. The part after the join needs the Cosmos above when the machine's interrupt controller is like the watch's (`-M virt,gic-version=3,its=off`).
 
 **On a watch.** `-p:WifiDiagnostics=true -p:WifiFirmware=<folder>` makes a kernel for the watch that loads the firmware and writes what the drivers found over the face: above the time, the SD controller or the card when it has no driver, and why, or why a join failed; under it the figures above, then the networks found, the strongest first, then the last stages of the start, the last ones first, three a page. It takes the place of the touch drivers' diagnostics, which `-p:TouchDiagnostics=true` shows.
 
