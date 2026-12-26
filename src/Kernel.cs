@@ -182,11 +182,13 @@ public class Kernel : Sys.Kernel
     /// <summary>Writes how many frames the minute that ended had, and how long one took to draw and show.</summary>
     private void WriteFrames()
     {
+        int microseconds = _frames == 0 ? 0 : (int)(_frameTicks * 1000000 / Stopwatch.Frequency / _frames);
         Log.WriteString("[GlieseOS] frames ");
         Log.WriteNumber(_frames);
         Log.WriteString(", ");
-        Log.WriteNumber(_frames == 0 ? 0 : (int)(_frameTicks * 1000000 / Stopwatch.Frequency / _frames));
+        Log.WriteNumber(microseconds);
         Log.WriteString(" us each\n");
+        FaceFigures.SetFrames(_frames, microseconds);
         _frames = 0;
         _frameTicks = 0;
     }

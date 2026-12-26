@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using Aura.UI.Touch;
 using Cosmos.Kernel.System.Graphics;
+using GlieseOS.Fractals;
 using GlieseOS.Ui;
 
 namespace GlieseOS;
@@ -9,8 +10,8 @@ namespace GlieseOS;
 /// <summary>
 /// The watch's face: the time in the middle of the dial, with AM or PM under it on a clock of
 /// 12 hours, and how full the battery is near the top. Behind them the dial is black, or
-/// shows a picture when the settings say so. The face covers the whole panel, and the dial is
-/// the largest circle the panel holds.
+/// shows the wallpaper the settings say (<see cref="FaceWallpaper"/>). The face covers the
+/// whole panel, and the dial is the largest circle the panel holds.
 /// </summary>
 internal sealed class WatchFace : Container
 {
@@ -36,9 +37,14 @@ internal sealed class WatchFace : Container
     private readonly BatteryMark _battery;
 
     /// <summary>The picture behind the time, null until it is first shown, and when it could not be read.</summary>
-    private Wallpaper? _wallpaper;
-    private bool _wallpaperRead;
-    private bool _wallpaperShown;
+    private Wallpaper? _picture;
+    private bool _pictureRead;
+
+    /// <summary>The fractals behind the time, null while they are not the wallpaper.</summary>
+    private FractalShow? _fractals;
+
+    /// <summary>The wallpaper the face shows.</summary>
+    private FaceWallpaper _wallpaper;
 
     /// <summary>The minute of the day the clock shows, -1 before the first one, and how it counts the hours.</summary>
     private int _minute = -1;
@@ -67,9 +73,14 @@ internal sealed class WatchFace : Container
         CenterClock();
     }
 
-    /// <summary>Writes the time again when its minute changed, or the way it is written.</summary>
+    /// <summary>Writes the time again when its minute changed, or the way it is written, and goes on with the fractals.</summary>
     public void Tick(DateTime now)
     {
+        if (_fractals is not null && _fractals.Step())
+        {
+            MarkDirty();
+        }
+
         int minute = (now.Hour * 60) + now.Minute;
         bool clock24 = WatchSettings.Clock24;
 
@@ -104,16 +115,17 @@ internal sealed class WatchFace : Container
         }
     }
 
-    /// <summary>Shows the picture behind the time, or takes it away, as the settings say. Call it when the face comes back.</summary>
+    /// <summary>Takes the wallpaper the settings say. Call it when the face comes back.</summary>
     public void TakeWallpaper()
     {
-        if (WatchSettings.Wallpaper && !_wallpaperRead)
+        _wallpaper = WatchSettings.Wallpaper;
+        if (_wallpaper == FaceWallpaper.Picture && !_pictureRead)
         {
-            _wallpaperRead = true;
-            _wallpaper = Wallpaper.Load();
+            _pictureRead = true;
+            _picture = Wallpaper.Load();
         }
 
-        _wallpaperShown = WatchSettings.Wallpaper;
+        _fractals = _wallpaper == FaceWallpaper.Animated ? _fractals ?? new FractalShow(Width) : null;
         MarkDirty();
     }
 
@@ -121,9 +133,13 @@ internal sealed class WatchFace : Container
     protected override void DrawBackground()
     {
         Clear(s_background);
-        if (_wallpaperShown)
+        if (_wallpaper == FaceWallpaper.Picture)
         {
-            _wallpaper?.Draw(GetBuffer());
+            _picture?.Draw(GetBuffer());
+        }
+        else if (_fractals is not null)
+        {
+            GetBuffer().DrawArray(_fractals.Pixels, 0, 0, Width, Width);
         }
 
         ClearAroundDial(Math.Min(Width, Height) / 2);

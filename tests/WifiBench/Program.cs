@@ -91,6 +91,7 @@ internal static class Program
         TimekeepingChecks.Run();
         StoreChecks.Run();
         BatteryChecks.Run();
+        FractalChecks.Run();
 
         Console.WriteLine();
         Console.WriteLine($"{Check.Passed} passed, {Check.Failed} failed");

@@ -10,9 +10,9 @@ namespace GlieseOS.Apps;
 /// Settings.xml and answers their events, as that code does. The settings are the watch's
 /// (<see cref="WatchSettings"/>), where the module asks the system, and the watch takes each
 /// at once. The time and the date are the network's or set by hand here
-/// (<see cref="WatchClock"/>), which the phone's Settings does not do. The page of the network
-/// says how the watch is on it at that moment (<see cref="WatchNetwork"/>), and follows it while
-/// it is shown.
+/// (<see cref="WatchClock"/>), and the face has a wallpaper (<see cref="FaceWallpaper"/>), which
+/// the phone's Settings does not have. The page of the network says how the watch is on it at that
+/// moment (<see cref="WatchNetwork"/>), and follows it while it is shown.
 /// </summary>
 internal sealed class SettingsSample : IWatchApp
 {
@@ -35,6 +35,10 @@ internal sealed class SettingsSample : IWatchApp
         0, 60, 120, 180, 210, 240, 270, 300, 330, 345, 360, 390, 420, 480, 525, 540, 570,
         600, 630, 660, 720, 765, 780, 840
     ];
+
+    /// <summary>The wallpapers in the order of their rows, which is <see cref="FaceWallpaper"/>'s: the name of each, and what it shows.</summary>
+    private static readonly string[] s_wallpapers = ["None", "Picture", "Animated"];
+    private static readonly string[] s_wallpaperNotes = ["A black dial", "The sky around 51 Pegasi", "Fractals, one after another"];
 
     private static readonly string[] s_days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -69,7 +73,8 @@ internal sealed class SettingsSample : IWatchApp
         app.On("back", OnBack);
         app.On("accent", OnAccent);
         app.On("accent-tiles", () => WatchSettings.AccentTiles = Element("accent-tiles").Checked);
-        app.On("wallpaper", () => WatchSettings.Wallpaper = Element("wallpaper").Checked);
+        app.On("wallpapers", OnWallpapers);
+        app.On("wallpaper", OnWallpaper);
         app.On("network-time", OnNetworkTime);
         app.On("zones", OnZones);
         app.On("zone", OnZone);
@@ -121,6 +126,10 @@ internal sealed class SettingsSample : IWatchApp
         {
             ShowTime();
         }
+        else if (_shown == "wallpapers")
+        {
+            ShowPersonalization();
+        }
         else
         {
             ShowSections();
@@ -140,6 +149,34 @@ internal sealed class SettingsSample : IWatchApp
         WatchSettings.SetAccent(index);
         Element("accents").SelectedIndex = WatchSettings.Accent;
         ShowAccentName(WatchSettings.Accent);
+    }
+
+    /// <summary>The wallpaper's row was tapped: the wallpapers, the face's own chosen.</summary>
+    private void OnWallpapers()
+    {
+        List<ListRow> rows = [];
+        for (int i = 0; i < s_wallpapers.Length; i++)
+        {
+            rows.Add(new ListRow(RowIcon.None, s_wallpapers[i], s_wallpaperNotes[i], string.Empty));
+        }
+
+        WatchElement list = Element("wallpapers-list");
+        list.SetRows(rows);
+        list.SelectedIndex = (int)WatchSettings.Wallpaper;
+        Show("wallpapers");
+    }
+
+    /// <summary>A wallpaper was tapped: the face takes it, and the page of what is personal comes back.</summary>
+    private void OnWallpaper()
+    {
+        int index = Element("wallpapers-list").SelectedIndex;
+        if (index < 0 || index >= s_wallpapers.Length)
+        {
+            return;
+        }
+
+        WatchSettings.SetWallpaper((FaceWallpaper)index);
+        ShowPersonalization();
     }
 
     /// <summary>The switch of the network's time was turned.</summary>
@@ -358,7 +395,7 @@ internal sealed class SettingsSample : IWatchApp
         string clock = WatchSettings.Clock24 ? "24-hour clock" : "12-hour clock";
         List<ListRow> rows =
         [
-            new ListRow(RowIcon.Personalization, "Personalization", $"{WatchSettings.AccentName(WatchSettings.Accent)}, {(WatchSettings.Wallpaper ? "with a picture" : "no picture")}", string.Empty),
+            new ListRow(RowIcon.Personalization, "Personalization", $"{WatchSettings.AccentName(WatchSettings.Accent)}, {WallpaperInShort(WatchSettings.Wallpaper)}", string.Empty),
             new ListRow(RowIcon.Time, "Date & time", $"{ClockText.Offset(WatchSettings.TimeOffset)}, {clock}", string.Empty),
             new ListRow(RowIcon.Network, "Network", NetworkInShort(WatchNetwork.Status), string.Empty)
         ];
@@ -373,7 +410,7 @@ internal sealed class SettingsSample : IWatchApp
         Element("accents").SelectedIndex = WatchSettings.Accent;
         ShowAccentName(WatchSettings.Accent);
         Element("accent-tiles").Checked = WatchSettings.AccentTiles;
-        Element("wallpaper").Checked = WatchSettings.Wallpaper;
+        Element("wallpaper").SetText(s_wallpapers[(int)WatchSettings.Wallpaper]);
         Show("personalization");
     }
 
@@ -418,6 +455,16 @@ internal sealed class SettingsSample : IWatchApp
         return WatchClock.IsSetByHand
             ? "The time is set by hand, until the watch restarts."
             : "The watch does not ask for the time any more. A tap on a row sets it by hand.";
+    }
+
+    private static string WallpaperInShort(FaceWallpaper wallpaper)
+    {
+        return wallpaper switch
+        {
+            FaceWallpaper.Picture => "with a picture",
+            FaceWallpaper.Animated => "with fractals",
+            _ => "no wallpaper",
+        };
     }
 
     /// <summary>The zones, each with the time it is there now, and the watch's own chosen and shown.</summary>
