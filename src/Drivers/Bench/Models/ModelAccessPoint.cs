@@ -26,6 +26,10 @@ internal sealed class ModelAccessPoint
     private const ushort Second = 0x010A;
     private const ushort Fourth = 0x030A;
 
+    /// <summary>The access point's message with a new key for what it broadcasts, and the station's answer.</summary>
+    private const ushort Group = 0x1382;
+    private const ushort GroupAnswer = 0x0302;
+
     /// <summary>Where a message's fields are.</summary>
     private const int MessageLength = 99;
     private const int InformationAt = 5;
@@ -94,6 +98,11 @@ internal sealed class ModelAccessPoint
 
     public int ThirdsSent { get; private set; }
 
+    /// <summary>The new broadcast keys it sent, and the answers to them that checked.</summary>
+    public int GroupsSent { get; private set; }
+
+    public int GroupAnswers { get; private set; }
+
     /// <summary>The number the station drew, as its last second message that checked had it; empty before.</summary>
     public byte[] StationNonce { get; private set; } = [];
 
@@ -146,6 +155,23 @@ internal sealed class ModelAccessPoint
         TookFourth = false;
     }
 
+    /// <summary>The key of what it broadcasts, wrapped and checked, with the next count: what it sends a station that is on, when that key changes.</summary>
+    /// <param name="plain">What the message carries in the place of the key; null for the key.</param>
+    /// <param name="information">What the message says it is.</param>
+    public byte[] GroupMessage(byte[]? plain = null, ushort information = Group)
+    {
+        byte[] keys = _keys!;
+        byte[] carried = plain ?? [0xDD, (byte)(6 + GroupKey.Length), 0x00, 0x0F, 0xAC, 0x01, (byte)GroupIndex, 0x00, .. GroupKey];
+        GroupsSent++;
+        byte[] message = Message(information, ++_count, new byte[32], GroupSequence, AesKeyWrap.Wrap(keys.AsSpan(16, 16), carried), keys);
+        if (SpoilsCheck)
+        {
+            message[CheckAt + 3] ^= 0x40;
+        }
+
+        return message;
+    }
+
     /// <summary>Takes a message from the station.</summary>
     /// <returns>What the access point answers; null when it answers nothing.</returns>
     public byte[]? Take(ReadOnlySpan<byte> message)
@@ -187,6 +213,12 @@ internal sealed class ModelAccessPoint
         if (information == Fourth)
         {
             TakeFourth(message, carried);
+            return null;
+        }
+
+        if (information == GroupAnswer && _keys is not null && TookFourth && carried == 0 && Checks(_keys, message))
+        {
+            GroupAnswers++;
             return null;
         }
 

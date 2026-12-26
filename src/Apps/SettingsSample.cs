@@ -7,9 +7,10 @@ namespace GlieseOS.Apps;
 /// <summary>
 /// Stands in for Settings' module (PegasiOS, apps/Settings/Program.cs): it fills the pages of
 /// Settings.xml and answers their events, as that code does. The settings are the watch's
-/// (<see cref="WatchSettings"/>), where the module asks the system. The accent changes the
-/// watch at once; the other settings are kept and change nothing else yet (another time zone
-/// does not move the watch's clock).
+/// (<see cref="WatchSettings"/>), where the module asks the system. The accent and the
+/// network address change the watch; the other settings are kept and change nothing else yet
+/// (another time zone does not move the watch's clock). The page of the network says how the
+/// watch is on it at that moment (<see cref="WatchNetwork"/>), and follows it while it is shown.
 /// </summary>
 internal sealed class SettingsSample : IWatchApp
 {
@@ -18,6 +19,12 @@ internal sealed class SettingsSample : IWatchApp
     private const int PersonalizationRow = 0;
     private const int TimeRow = 1;
     private const int NetworkRow = 2;
+
+    /// <summary>The places of the four addresses in <see cref="_addresses"/>.</summary>
+    private const int AddressPart = 0;
+    private const int MaskPart = 1;
+    private const int GatewayPart = 2;
+    private const int DnsPart = 3;
 
     /// <summary>The time zones, as their difference with UTC in minutes: the module's own table.</summary>
     private static readonly int[] s_zones =
@@ -37,6 +44,9 @@ internal sealed class SettingsSample : IWatchApp
 
     /// <summary>The name of the page shown, as the layout's id gives it: Back goes from it to the one above.</summary>
     private string _shown = "sections";
+
+    /// <summary>The address, the mask, the gateway and the DNS server the network's page shows, each empty for none.</summary>
+    private string[] _addresses = [string.Empty, string.Empty, string.Empty, string.Empty];
 
     private AppHost? _app;
 
@@ -62,15 +72,12 @@ internal sealed class SettingsSample : IWatchApp
         app.On("zone", OnZone);
         app.On("clock24", OnClock24);
         app.On("automatic", OnAutomatic);
-        app.On("edit-address", () => Edit(0, "address"));
-        app.On("edit-subnet-mask", () => Edit(1, "subnet-mask"));
-        app.On("edit-gateway", () => Edit(2, "gateway"));
-        app.On("edit-dns-server", () => Edit(3, "dns-server"));
-        app.On("set-address", () => SetPart(0, "address-field"));
-        app.On("set-subnet-mask", () => SetPart(1, "subnet-mask-field"));
-        app.On("set-gateway", () => SetPart(2, "gateway-field"));
-        app.On("set-dns-server", () => SetPart(3, "dns-server-field"));
+        AddPart(AddressPart, "address");
+        AddPart(MaskPart, "subnet-mask");
+        AddPart(GatewayPart, "gateway");
+        AddPart(DnsPart, "dns-server");
         app.MinuteChanged = OnClock;
+        app.NetworkChanged = OnNetwork;
 
         ShowSections();
     }
@@ -156,25 +163,113 @@ internal sealed class SettingsSample : IWatchApp
         ShowTime();
     }
 
+    /// <summary>
+    /// The switch of the automatic address was turned. Turned off, the watch takes the address
+    /// set by hand before, or keeps the one it has as one set by hand; when it has neither,
+    /// the switch goes back on and the user is told to set one.
+    /// </summary>
     private void OnAutomatic()
     {
-        WatchSettings.AutomaticAddress = Element("automatic").Checked;
-        FillNetwork();
+        if (Element("automatic").Checked)
+        {
+            WatchSettings.SetAutomaticAddress();
+            FillNetwork();
+            return;
+        }
+
+        AddressSettings kept = WatchSettings.Address;
+        string[] wanted = kept.Address.Length != 0 ? PartsOf(kept) : _addresses;
+        if (!Take(wanted))
+        {
+            Element("automatic").Checked = true;
+            Notice("The watch has no address to keep. Tap IP address to set one by hand.");
+        }
     }
 
-    /// <summary>A row of an address was tapped: its dialog, with the address the row shows.</summary>
-    private void Edit(int part, string name)
+    /// <summary>Has the row and the dialog of one of the four addresses answer, and gives the dialog's field its keys.</summary>
+    /// <param name="part">Which of the four.</param>
+    /// <param name="name">The name of the row, of its dialog and of its field, before their ends.</param>
+    private void AddPart(int part, string name)
     {
-        Element($"{name}-field").SetText(WatchSettings.Addresses[part]);
-        Element($"{name}-dialog").Show();
+        WatchElement field = Element($"{name}-field");
+        field.Digits = true;
+        _app?.On($"edit-{name}", () =>
+        {
+            field.SetText(_addresses[part]);
+            Element($"{name}-dialog").Show();
+        });
+        _app?.On($"set-{name}", () => SetPart(part, field.GetText()));
     }
 
-    /// <summary>A dialog of an address was accepted: the address is the one its field holds, set by hand.</summary>
-    private void SetPart(int part, string field)
+    /// <summary>
+    /// A dialog of an address was accepted: the watch takes the four addresses by hand, the
+    /// one typed and the three the page shows. An address typed while the watch has none gets
+    /// the usual mask, or it could never be set: each of the two would wait for the other.
+    /// </summary>
+    private void SetPart(int part, string typed)
     {
-        WatchSettings.Addresses[part] = Element(field).GetText().Trim();
-        WatchSettings.AutomaticAddress = false;
+        string[] wanted = [_addresses[AddressPart], _addresses[MaskPart], _addresses[GatewayPart], _addresses[DnsPart]];
+        wanted[part] = typed;
+        if (part == AddressPart && wanted[MaskPart].Length == 0)
+        {
+            wanted[MaskPart] = AddressSettings.UsualMask;
+        }
+
+        if (!Take(wanted))
+        {
+            Notice(Refusal(wanted, part));
+        }
+    }
+
+    /// <summary>Has the watch take four addresses by hand.</summary>
+    /// <returns>False when they are none it can take.</returns>
+    private bool Take(string[] wanted)
+    {
+        if (!WatchSettings.SetManualAddress(wanted[AddressPart], wanted[MaskPart], wanted[GatewayPart], wanted[DnsPart]))
+        {
+            return false;
+        }
+
         FillNetwork();
+        return true;
+    }
+
+    private void Notice(string text)
+    {
+        WatchElement notice = Element("notice");
+        notice.SetText(text);
+        notice.Show();
+    }
+
+    /// <summary>Why the watch did not take the four addresses, the one just typed being that one.</summary>
+    private static string Refusal(string[] wanted, int part)
+    {
+        if (wanted[AddressPart].Length == 0 || wanted[MaskPart].Length == 0)
+        {
+            return "The watch needs an IP address and a subnet mask to have an address set by hand.";
+        }
+
+        return part == MaskPart
+            ? $"'{wanted[part]}' is not a subnet mask: four numbers from 0 to 255 with a dot between two, ones then zeros, as {AddressSettings.UsualMask}."
+            : $"'{wanted[part]}' is not an address the watch takes: four numbers from 0 to 255, with a dot between two, that name one machine.";
+    }
+
+    private static string[] PartsOf(AddressSettings setting)
+    {
+        return [setting.Address, setting.SubnetMask, setting.Gateway, setting.DnsServer];
+    }
+
+    /// <summary>The watch's place on its network changed: what shows it, on the page shown.</summary>
+    private void OnNetwork()
+    {
+        if (_shown == "sections")
+        {
+            FillSections();
+        }
+        else if (_shown == "network")
+        {
+            FillNetwork();
+        }
     }
 
     /// <summary>The clock moved: the rows that show it, on the page shown.</summary>
@@ -192,19 +287,24 @@ internal sealed class SettingsSample : IWatchApp
 
     private void ShowSections()
     {
+        FillSections();
+        Element("kept").SetText(string.Empty);
+        Show("sections");
+    }
+
+    private void FillSections()
+    {
         string clock = WatchSettings.Clock24 ? "24-hour clock" : "12-hour clock";
         List<ListRow> rows =
         [
             new ListRow(RowIcon.Personalization, "Personalization", $"{WatchSettings.AccentName(WatchSettings.Accent)}, {(WatchSettings.Wallpaper ? "picture on Start" : "no picture on Start")}", string.Empty),
             new ListRow(RowIcon.Time, "Date & time", $"{Offset(WatchSettings.TimeOffset)}, {clock}", string.Empty),
-            new ListRow(RowIcon.Network, "Network", WatchSettings.AutomaticAddress ? "Automatic address" : $"Address set by hand: {WatchSettings.Addresses[0]}", string.Empty)
+            new ListRow(RowIcon.Network, "Network", NetworkInShort(WatchNetwork.Status), string.Empty)
         ];
 
         WatchElement sections = Element("sections-list");
         sections.SetRows(rows);
         sections.SelectedIndex = -1;
-        Element("kept").SetText(string.Empty);
-        Show("sections");
     }
 
     private void ShowPersonalization()
@@ -269,16 +369,75 @@ internal sealed class SettingsSample : IWatchApp
         }
     }
 
+    /// <summary>
+    /// The network's page: whether a server gives the address, the four addresses, and how the
+    /// watch is on its network. The four are the ones a server gave, or the ones set by hand;
+    /// the note says when the watch does not have them.
+    /// </summary>
     private void FillNetwork()
     {
-        Element("automatic").Checked = WatchSettings.AutomaticAddress;
-        Element("address").SetText(OrNone(WatchSettings.Addresses[0]));
-        Element("subnet-mask").SetText(OrNone(WatchSettings.Addresses[1]));
-        Element("gateway").SetText(OrNone(WatchSettings.Addresses[2]));
-        Element("dns-server").SetText(OrNone(WatchSettings.Addresses[3]));
-        Element("network-note").SetText(WatchSettings.AutomaticAddress
-            ? "wlan0: a DHCP server gives the address. A tap on a row sets it by hand."
-            : "wlan0: the address is set by hand. A tap on a row changes it.");
+        AddressSettings setting = WatchSettings.Address;
+        WatchNetworkStatus network = WatchNetwork.Status;
+
+        // An address set by hand is not one a server gave: until it is let go, there is none.
+        bool given = network.Setting.Automatic;
+        _addresses = !setting.Automatic ? PartsOf(setting)
+            : given ? [network.Address, network.SubnetMask, network.Gateway, network.DnsServer]
+            : [string.Empty, string.Empty, string.Empty, string.Empty];
+
+        Element("automatic").Checked = setting.Automatic;
+        Element("address").SetText(_addresses[AddressPart].Length != 0 ? _addresses[AddressPart]
+            : IsConnected(network) ? "none yet"
+            : "not connected");
+        Element("subnet-mask").SetText(OrNone(_addresses[MaskPart]));
+        Element("gateway").SetText(OrNone(_addresses[GatewayPart]));
+        Element("dns-server").SetText(OrNone(_addresses[DnsPart]));
+        Element("network-note").SetText(NetworkInFull(network, setting));
+    }
+
+    private static bool IsConnected(WatchNetworkStatus network)
+    {
+        return network.State is not (WatchNetworkState.NoCard or WatchNetworkState.Off);
+    }
+
+    /// <summary>How the watch is on its network, for the row that leads to the page.</summary>
+    private static string NetworkInShort(WatchNetworkStatus network)
+    {
+        return network.State switch
+        {
+            WatchNetworkState.On => network.Network,
+            WatchNetworkState.Asking or WatchNetworkState.NoAddress => "No IP address",
+            _ => "Not connected",
+        };
+    }
+
+    /// <summary>The same for the page itself: which network, why none, and where the address comes from.</summary>
+    private static string NetworkInFull(WatchNetworkStatus network, AddressSettings setting)
+    {
+        if (!IsConnected(network))
+        {
+            string where = network.Network.Length == 0 ? "Not connected" : $"Not connected to {network.Network}";
+            string why = network.Problem.Length != 0 ? network.Problem
+                : network.State == WatchNetworkState.NoCard ? "no network card was found"
+                : "its link is down";
+            string end = why.EndsWith('?') ? string.Empty : ".";
+            return setting.Automatic ? $"{where}: {why}{end}" : $"{where}: {why}{end} The address set by hand is not in use.";
+        }
+
+        string connected = $"Connected to {network.Network}.";
+        if (!setting.Automatic)
+        {
+            return network.State == WatchNetworkState.On && ReferenceEquals(network.Setting, setting)
+                ? $"{connected} The address is set by hand, until the watch restarts. A tap on a row changes it."
+                : $"{connected} The address set by hand is not in use yet.";
+        }
+
+        return network.State switch
+        {
+            WatchNetworkState.On when network.Setting.Automatic => $"{connected} A DHCP server gave the address. A tap on a row sets it by hand.",
+            WatchNetworkState.NoAddress => $"{connected} No DHCP server gave an address: the watch asks again. A tap on IP address sets one by hand.",
+            _ => $"{connected} The watch is asking a DHCP server for an address.",
+        };
     }
 
     private void Show(string name)

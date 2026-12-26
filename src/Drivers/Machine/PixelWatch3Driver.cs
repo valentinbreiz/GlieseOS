@@ -4,6 +4,9 @@ using Cosmos.Kernel.HAL.DriverKit.Buses.Platform;
 using Cosmos.Kernel.HAL.DriverKit.Buses.Synthetic;
 using Cosmos.Kernel.HAL.DriverKit.Resources;
 using GlieseOS.Drivers.I2c;
+#if INTERRUPT_PROBE
+using GlieseOS.Drivers.Interrupts;
+#endif
 using GlieseOS.Drivers.Qualcomm;
 using GlieseOS.Drivers.Touch;
 
@@ -63,6 +66,18 @@ internal sealed class PixelWatch3Driver : Driver
     public const uint WifiWakePin = 42;
     public const uint WifiHostWakePin = 8;
 
+#if INTERRUPT_PROBE
+    /// <summary>
+    /// The SoC's interrupt controller, a GICv3: its distributor, then the frames of its four
+    /// processors, two pages of 64 KiB each. The watch's own device tree, the tables of its
+    /// boot firmware and that firmware's own settings give the same two addresses.
+    /// </summary>
+    public const ulong InterruptControllerBase = 0x0F200000;
+    private const ulong InterruptControllerLength = 0x10000;
+    private const ulong InterruptFramesBase = 0x0F300000;
+    private const ulong InterruptFramesLength = 0x80000;
+#endif
+
     private readonly DeviceMatch[] _matches = [SyntheticMatch.Key(Key)];
 
     /// <summary>The pins of the four data lines of the WiFi chip's bus, line 0 first.</summary>
@@ -98,6 +113,17 @@ internal sealed class PixelWatch3Driver : Driver
         ];
         SdhciMsmBoard wifi = new(WifiBusClockPin, WifiBusCommandPin, WifiBusDataPins, WifiBusPinFunction, WifiPowerPin, WifiWakePin, WifiHostWakePin, bench: null);
         binding.PublishChild(new PlatformIdentity($"sdhci@{WifiBusBase:x}", [SdhciMsmDriver.Compatible]), wifiResources, [], wifi);
+
+#if INTERRUPT_PROBE
+        // Last: every driver that is known to start has started by the time the controller,
+        // which no kernel of this kind has read on the watch, is read.
+        DeviceResource[] controllerResources =
+        [
+            DeviceResource.MemoryWindow(InterruptControllerBase, InterruptControllerLength),
+            DeviceResource.MemoryWindow(InterruptFramesBase, InterruptFramesLength),
+        ];
+        binding.PublishChild(new PlatformIdentity($"interrupt-controller@{InterruptControllerBase:x}", [GicV3ProbeDriver.Compatible]), controllerResources, [], access: null);
+#endif
         return ProbeResult.Bound;
     }
 }

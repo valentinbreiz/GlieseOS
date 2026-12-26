@@ -16,8 +16,12 @@ namespace GlieseOS.Drivers.Wifi;
 /// <para>
 /// Nothing waits for an interrupt: the chip is asked for frames until what is waited for
 /// came or its time is up. The firmware's events come as packets among the network's own.
-/// Of the network's, only the messages of the exchange of keys are read; the others are
-/// counted, since nothing above this driver takes them yet.
+/// Of the network's, the messages of the exchange of keys are read here. The others are
+/// counted during a join, and handed over once it is done to whoever serves the station
+/// (<see cref="Serve"/>), which it must be from then on, a hundred times a second or so.
+/// </para>
+/// <para>
+/// All of it is for one thread at a time: nothing here takes a lock.
 /// </para>
 /// </summary>
 internal sealed class BcmStation
@@ -121,6 +125,8 @@ internal sealed class BcmStation
     private int _eventsNamed;
     private bool _otherSaid;
     private bool _leaving;
+    private byte[] _ownAddress = [];
+    private PacketTaker? _taker;
 
     /// <param name="clock">A count that goes on by itself, the faster the better; null where there is none. It only makes a join's number hard to draw twice.</param>
     public BcmStation(BcmFrames frames, BcmControl control, IDelay delay, IDriverLog log, Func<long>? clock = null)
@@ -171,6 +177,19 @@ internal sealed class BcmStation
     public WifiJoinStep JoinStep { get; private set; }
 
     public string? JoinFailure { get; private set; }
+
+    /// <summary>Whether the station is on a network with its keys in, and nothing ended it since.</summary>
+    public bool IsOn => JoinStep == WifiJoinStep.Joined && JoinFailure is null;
+
+    /// <summary>Whether a packet can be sent now: the station is on a network and the firmware has room.</summary>
+    public bool CanSend => IsOn && _frames.CanSendData;
+
+    /// <summary>The network's packets sent, the ones the bus did not take, and the ones handed over.</summary>
+    public int PacketsSent { get; private set; }
+
+    public int PacketsLost { get; private set; }
+
+    public int PacketsHanded { get; private set; }
 
     /// <summary>The access point the last join asked for, how many were tried, and how long the link took, not counting the time the bus took.</summary>
     public WifiNetwork? JoinTarget { get; private set; }
@@ -391,6 +410,10 @@ internal sealed class BcmStation
         Handshake = null;
         KeyMessagesSent = 0;
         PortIsOpen = false;
+        PacketsSent = 0;
+        PacketsLost = 0;
+        PacketsHanded = 0;
+        _ownAddress = ownAddress;
 
         // Only WPA2 with a passphrase is joined, on an access point that also takes it.
         List<WifiNetwork> heard = [];
@@ -454,6 +477,49 @@ internal sealed class BcmStation
         Array.Clear(master);
         JoinFailure = failure;
         return failure;
+    }
+
+    /// <summary>
+    /// One pass over the network the station is on: the packets that came are handed over,
+    /// the access point's messages about keys are answered, and an end of the join is seen.
+    /// </summary>
+    /// <param name="taker">Whom the network's packets are for.</param>
+    /// <returns>Null while the station is on the network, else what ended it, which <see cref="JoinFailure"/> keeps.</returns>
+    public string? Serve(PacketTaker taker)
+    {
+        WifiNetwork? network = JoinTarget;
+        WpaHandshake? handshake = Handshake;
+        if (!IsOn || network is null || handshake is null)
+        {
+            return JoinFailure ?? "on no network";
+        }
+
+        _taker = taker;
+        string? failure = Pump() ?? AnswerKeyMessages(handshake, network, _ownAddress);
+        _taker = null;
+        if (_ended is not null)
+        {
+            JoinStep = WifiJoinStep.Left;
+            failure = _ended;
+        }
+
+        JoinFailure = failure;
+        return failure;
+    }
+
+    /// <summary>Sends a packet on the network. <see cref="CanSend"/> said there is room for it.</summary>
+    /// <param name="packet">The packet, from the address it goes to up to its last byte.</param>
+    /// <returns>Whether the chip took it. One it did not take is lost, as a network may lose any.</returns>
+    public bool Send(ReadOnlySpan<byte> packet)
+    {
+        if (!CanSend || _frames.SendData(BcmPacket.ToSend(packet)) != SdioStatus.Done)
+        {
+            PacketsLost++;
+            return false;
+        }
+
+        PacketsSent++;
+        return true;
     }
 
     /// <summary>What is asked of the firmware once, before any join.</summary>
@@ -651,6 +717,18 @@ internal sealed class BcmStation
                 continue;
             }
 
+            // A new broadcast key is in before it is answered: the access point may broadcast with it from the answer on.
+            if (handshake.HasNewGroupKey)
+            {
+                string? refused = GiveGroupKey(handshake);
+                if (refused is not null)
+                {
+                    return refused;
+                }
+
+                handshake.KeysGiven();
+            }
+
             // The firmware says in its frames how many it takes: it is asked until it takes a packet.
             for (uint waited = 0; !_frames.CanSendData && waited < SendWaitMicroseconds; waited += JoinStepMicroseconds)
             {
@@ -698,10 +776,10 @@ internal sealed class BcmStation
             return $"the station's key, {failure}";
         }
 
-        failure = _control.Set(BcmJoin.KeyVariable, BcmJoin.Key(handshake.GroupIndex, handshake.GroupKey, default, handshake.GroupSequence));
+        failure = GiveGroupKey(handshake);
         if (failure is not null)
         {
-            return $"the broadcast key, {failure}";
+            return failure;
         }
 
         byte[] answer = new byte[ShortAnswerLength];
@@ -719,6 +797,13 @@ internal sealed class BcmStation
         PortIsOpen = closed is null;
         Say(closed);
         return null;
+    }
+
+    /// <summary>Gives the chip the key of what the access point broadcasts.</summary>
+    private string? GiveGroupKey(WpaHandshake handshake)
+    {
+        string? failure = _control.Set(BcmJoin.KeyVariable, BcmJoin.Key(handshake.GroupIndex, handshake.GroupKey, default, handshake.GroupSequence));
+        return failure is null ? null : $"the broadcast key, {failure}";
     }
 
     /// <summary>Listens to the network once the keys are in: an access point that did not get the last message sends its keys again or lets the station go, and what the network broadcasts shows the keys decrypt.</summary>
@@ -902,6 +987,12 @@ internal sealed class BcmStation
             case NewerInternet:
                 NewerInternetPackets++;
                 break;
+        }
+
+        if (_taker is not null)
+        {
+            PacketsHanded++;
+            _taker(packet);
         }
     }
 

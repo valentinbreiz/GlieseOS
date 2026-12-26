@@ -252,7 +252,8 @@ internal sealed class WifiNetwork
         return encryptedOpen ? WifiSecurity.EncryptedOpen : WifiSecurity.Unknown;
     }
 
-    private static string Printable(byte[] name)
+    /// <summary>A name's bytes as a panel can write them.</summary>
+    public static string Printable(byte[] name)
     {
         // A name of zeros is a hidden one too: some access points send its length and no letter.
         bool hidden = true;

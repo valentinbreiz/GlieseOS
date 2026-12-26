@@ -28,12 +28,21 @@ internal enum WpaStep
 /// This holds no radio: it is given each message as it came and returns the answer to send.
 /// The chip is given the keys by whoever sends that answer.
 /// </para>
+/// <para>
+/// An access point changes the key of what it broadcasts from time to time, and lets go a
+/// station that does not answer: one message with the new key, wrapped and checked under
+/// the keys of the join, and one answer (the "group key handshake").
+/// </para>
 /// </summary>
 internal sealed class WpaHandshake
 {
     /// <summary>What a message 2 and a message 4 say they are.</summary>
     private const ushort Second = EapolKey.Sha1AndAes | EapolKey.Pairwise | EapolKey.Checked;
     private const ushort Fourth = Second | EapolKey.Secure;
+
+    /// <summary>What the message with a new broadcast key says it is, and what its answer does.</summary>
+    private const ushort NewGroupKey = EapolKey.Checked | EapolKey.Secure | EapolKey.Encrypted;
+    private const ushort GroupAnswer = EapolKey.Sha1AndAes | EapolKey.Checked | EapolKey.Secure;
 
     /// <summary>A key in what message 3 carries: an element of a vendor's kind, the standard's three bytes, then which key.</summary>
     private const byte KeyElement = 0xDD;
@@ -88,8 +97,14 @@ internal sealed class WpaHandshake
     /// <summary>Why the last message passed over was; empty when none was.</summary>
     public string LastPassedOver { get; private set; } = string.Empty;
 
+    /// <summary>The messages taken that brought a broadcast key once the join was done.</summary>
+    public int GroupKeys { get; private set; }
+
     /// <summary>Whether keys came that the chip was not given yet.</summary>
     public bool HasNewKeys { get; private set; }
+
+    /// <summary>Whether a new broadcast key came, alone, that the chip was not given yet: it is to be given before the answer is sent.</summary>
+    public bool HasNewGroupKey { get; private set; }
 
     /// <summary>The key of what is sent to this station and by it; empty before the keys came.</summary>
     public byte[] PairwiseKey { get; private set; } = [];
@@ -105,6 +120,7 @@ internal sealed class WpaHandshake
     public void KeysGiven()
     {
         HasNewKeys = false;
+        HasNewGroupKey = false;
     }
 
     /// <summary>Takes a message from the access point.</summary>
@@ -129,7 +145,9 @@ internal sealed class WpaHandshake
             return PassOver($"version {message.Version}");
         }
 
-        if (!message.Has(EapolKey.Pairwise | EapolKey.Acknowledge) || message.Has(EapolKey.Request) || message.Has(EapolKey.Error))
+        // A message for every station, the new broadcast key, means nothing before the keys that wrap it.
+        bool forAll = !message.Has(EapolKey.Pairwise);
+        if (!message.Has(EapolKey.Acknowledge) || message.Has(EapolKey.Request) || message.Has(EapolKey.Error) || (forAll && Step != WpaStep.Done))
         {
             return PassOver($"information {message.Information:X}");
         }
@@ -138,6 +156,11 @@ internal sealed class WpaHandshake
         if (_replaySeen && message.Replay <= _replay)
         {
             return PassOver("an old count");
+        }
+
+        if (forAll)
+        {
+            return Group(message);
         }
 
         return message.Has(EapolKey.Checked) ? Third(message) : First(message);
@@ -240,7 +263,47 @@ internal sealed class WpaHandshake
         return answer;
     }
 
-    /// <summary>The key of what the access point broadcasts among what message 3 carries, its two bytes of flags first; empty when there is none.</summary>
+    /// <summary>A new key of what the access point broadcasts: checked, unwrapped, and answered. One that is not as it must be is passed over: the access point sends it again, then lets the station go.</summary>
+    private byte[]? Group(EapolKey message)
+    {
+        byte[] keys = _keys!;
+        if (!message.Has(NewGroupKey))
+        {
+            return PassOver($"information {message.Information:X}");
+        }
+
+        if (!message.IsSignedWith(keys.AsSpan(0, WpaKeys.CheckKeyLength)))
+        {
+            return PassOver("a check that fails");
+        }
+
+        _replay = message.Replay;
+        byte[]? carried = AesKeyWrap.Unwrap(keys.AsSpan(WpaKeys.CheckKeyLength, WpaKeys.WrapKeyLength), message.Data);
+        ReadOnlySpan<byte> group = carried is null ? default : GroupKeyIn(carried);
+        if (group.Length != GroupKeyHeader + WpaKeys.TemporalKeyLength)
+        {
+            return PassOver(carried is null ? "a broadcast key that does not unwrap" : "no broadcast key of sixteen bytes");
+        }
+
+        // The key the chip has, sent again, is answered and not given again: the chip's
+        // count of what it heard with it would go back.
+        GroupKeys++;
+        int index = group[0] & GroupIndexBits;
+        ReadOnlySpan<byte> key = group.Slice(GroupKeyHeader);
+        if (index != GroupIndex || !key.SequenceEqual(GroupKey))
+        {
+            GroupKey = key.ToArray();
+            GroupIndex = index;
+            GroupSequence = message.Sequence.AsSpan(0, SequenceLength).ToArray();
+            HasNewGroupKey = true;
+        }
+
+        byte[] answer = EapolKey.Write(GroupAnswer, message.Replay, default, default);
+        EapolKey.Sign(keys.AsSpan(0, WpaKeys.CheckKeyLength), answer);
+        return answer;
+    }
+
+    /// <summary>The key of what the access point broadcasts among what a message carries, its two bytes of flags first; empty when there is none.</summary>
     private static ReadOnlySpan<byte> GroupKeyIn(ReadOnlySpan<byte> carried)
     {
         int at = 0;

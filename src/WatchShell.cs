@@ -50,6 +50,9 @@ internal sealed class WatchShell
     /// <summary>The row of the app a tap asked for, opened once the list's own code has returned. -1 for none.</summary>
     private int _opening = -1;
 
+    /// <summary>The watch's place on its network, as the app was last told of it.</summary>
+    private WatchNetworkStatus? _network;
+
     private int _minute = -1;
     private bool _wasDown;
     private bool _pressedFace;
@@ -146,6 +149,13 @@ internal sealed class WatchShell
         if (MinuteChanged)
         {
             _app?.MinuteChanged?.Invoke();
+        }
+
+        WatchNetworkStatus network = WatchNetwork.Status;
+        if (!ReferenceEquals(network, _network))
+        {
+            _network = network;
+            _app?.NetworkChanged?.Invoke();
         }
 
         _view.Step(Stopwatch.GetTimestamp() * 1000 / Stopwatch.Frequency);
