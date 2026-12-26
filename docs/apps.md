@@ -1,6 +1,6 @@
 # Apps
 
-A tap on the watch face shows the watch's apps: Clock, About, Settings and the Store, then what the Store installed. All but [Clock](#clock), which is the watch's own, are the apps of [PegasiOS](https://github.com/valentinbreiz/PegasiOS), the phone system built on the same UI kit. The screen of each of those is the phone's own layout file, which the watch draws its own way. Two files were changed: Settings', for what [the watch sets](#the-settings) and the phone does not, and one label of the Store's.
+A tap on the watch face shows the watch's apps: Clock, About, Settings and the Store, then what the Store installed. All but [Clock](#clock), which is the watch's own, are the apps of [PegasiOS](https://github.com/valentinbreiz/PegasiOS), the phone system built on the same UI kit. The screen of each of those is the phone's own layout file, which the watch draws its own way. Three files were changed: Settings', for what [the watch sets](#the-settings) and the phone does not, About's, which has a card for [the battery](battery.md), and one label of the Store's.
 
 <p align="center">
   <img src="images/watch-apps.png" width="860" alt="The watch face, the list of the apps, About, Settings, the accent colors, Files, its commands and a dialog, each on the round panel">

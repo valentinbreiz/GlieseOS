@@ -80,6 +80,9 @@ internal sealed class WatchShell
     /// <summary>The watch's place on its network, as the app was last told of it.</summary>
     private WatchNetworkStatus? _network;
 
+    /// <summary>The watch's battery, as the app was last told of it.</summary>
+    private WatchBatteryStatus? _battery;
+
     /// <summary>The minute of the day last seen, and how the clock counted the hours then.</summary>
     private int _minute = -1;
     private bool _clock24;
@@ -162,6 +165,7 @@ internal sealed class WatchShell
             ShowRing(ring);
         }
 
+        WatchBattery.Step();
         PointerManager pointer = Gui.Pointer;
         bool down = pointer.IsLeftButtonDown;
         if (_ring is not null)
@@ -171,6 +175,7 @@ internal sealed class WatchShell
         else if (_face.Visible)
         {
             _face.Tick(now);
+            _face.TakeBattery(WatchBattery.Status);
             if (down && !_wasDown)
             {
                 _pressedFace = IsOnPanel(pointer.X, pointer.Y);
@@ -256,6 +261,13 @@ internal sealed class WatchShell
         {
             _network = network;
             _app?.NetworkChanged?.Invoke();
+        }
+
+        WatchBatteryStatus? battery = WatchBattery.Status;
+        if (!ReferenceEquals(battery, _battery))
+        {
+            _battery = battery;
+            _app?.BatteryChanged?.Invoke();
         }
 
         long start = Stopwatch.GetTimestamp();
@@ -448,6 +460,7 @@ internal sealed class WatchShell
         _view.Visible = false;
         _face.Visible = true;
         _face.Tick(now);
+        _face.TakeBattery(WatchBattery.Status);
         _face.TakeWallpaper();
         WriteScreen("Face");
     }

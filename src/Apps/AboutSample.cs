@@ -3,8 +3,9 @@ namespace GlieseOS.Apps;
 /// <summary>
 /// Stands in for About's module (PegasiOS, apps/About/Program.cs): it fills the rows of
 /// About.xml. The machine's values are samples: a Pixel Watch 3's as its data sheet gives
-/// them, which the kernel does not read from the machine. The network's are the watch's own
-/// (<see cref="WatchNetwork"/>), and follow it while the screen is open.
+/// them, which the kernel does not read from the machine. The battery's and the network's are
+/// the watch's own (<see cref="WatchBattery"/>, <see cref="WatchNetwork"/>), and follow it
+/// while the screen is open.
 /// </summary>
 internal sealed class AboutSample : IWatchApp
 {
@@ -23,8 +24,19 @@ internal sealed class AboutSample : IWatchApp
         app.Find("touch").SetText("touchscreen");
         app.Find("kernel").SetText("Cosmos 3.0.105");
 
+        app.BatteryChanged = FillBattery;
+        FillBattery();
         app.NetworkChanged = FillNetwork;
         FillNetwork();
+    }
+
+    private void FillBattery()
+    {
+        WatchBatteryStatus? battery = WatchBattery.Status;
+        Fill("battery", battery?.PercentText ?? string.Empty);
+        Fill("charge", battery?.ChargeText ?? string.Empty);
+        Fill("voltage", battery?.VoltageText ?? string.Empty);
+        Fill("current", battery?.CurrentText ?? string.Empty);
     }
 
     private void FillNetwork()

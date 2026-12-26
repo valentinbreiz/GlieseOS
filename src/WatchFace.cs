@@ -8,8 +8,9 @@ namespace GlieseOS;
 
 /// <summary>
 /// The watch's face: the time in the middle of the dial, with AM or PM under it on a clock of
-/// 12 hours. Behind them the dial is black, or shows a picture when the settings say so. The
-/// face covers the whole panel, and the dial is the largest circle the panel holds.
+/// 12 hours, and how full the battery is near the top. Behind them the dial is black, or
+/// shows a picture when the settings say so. The face covers the whole panel, and the dial is
+/// the largest circle the panel holds.
 /// </summary>
 internal sealed class WatchFace : Container
 {
@@ -31,6 +32,9 @@ internal sealed class WatchFace : Container
     /// <summary>AM or PM, under the time. Not shown on a clock of 24 hours.</summary>
     private readonly ScaledLabel _half;
 
+    /// <summary>How full the battery is. Not shown while it is not known. At the top, since the picture has a bright star at the bottom.</summary>
+    private readonly BatteryMark _battery;
+
     /// <summary>The picture behind the time, null until it is first shown, and when it could not be read.</summary>
     private Wallpaper? _wallpaper;
     private bool _wallpaperRead;
@@ -39,6 +43,8 @@ internal sealed class WatchFace : Container
     /// <summary>The minute of the day the clock shows, -1 before the first one, and how it counts the hours.</summary>
     private int _minute = -1;
     private bool _clock24;
+
+    private bool _batteryShown;
 
     /// <param name="outside">What the panel is outside the dial: transparent only when something behind it covers the screen.</param>
     public WatchFace(int width, int height, Color outside) : base(0, 0, width, height)
@@ -51,6 +57,13 @@ internal sealed class WatchFace : Container
             Visible = false
         };
         AddChild(_half);
+        _battery = new BatteryMark
+        {
+            Visible = false
+        };
+        _battery.X = (width - _battery.Width) / 2;
+        _battery.Y = (height / 5) - _battery.Height;
+        AddChild(_battery);
         CenterClock();
     }
 
@@ -75,6 +88,20 @@ internal sealed class WatchFace : Container
         // Another text can have another width.
         CenterClock();
         MarkDirty();
+    }
+
+    /// <summary>Shows how full the battery is, or nothing of it when it is not known.</summary>
+    public void TakeBattery(WatchBatteryStatus? battery)
+    {
+        // Told each time, as AM and PM are.
+        bool known = battery is not null;
+        bool changed = (battery is not null && _battery.Show(battery)) || known != _batteryShown;
+        _battery.Visible = known;
+        _batteryShown = known;
+        if (changed)
+        {
+            MarkDirty();
+        }
     }
 
     /// <summary>Shows the picture behind the time, or takes it away, as the settings say. Call it when the face comes back.</summary>

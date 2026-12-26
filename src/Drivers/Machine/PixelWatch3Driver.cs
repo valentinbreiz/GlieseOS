@@ -7,7 +7,9 @@ using GlieseOS.Drivers.I2c;
 #if INTERRUPT_PROBE
 using GlieseOS.Drivers.Interrupts;
 #endif
+using GlieseOS.Drivers.Power;
 using GlieseOS.Drivers.Qualcomm;
+using GlieseOS.Drivers.Spmi;
 using GlieseOS.Drivers.Touch;
 
 namespace GlieseOS.Drivers.Machine;
@@ -66,6 +68,22 @@ internal sealed class PixelWatch3Driver : Driver
     public const uint WifiWakePin = 42;
     public const uint WifiHostWakePin = 8;
 
+    /// <summary>
+    /// The arbiter of the SoC's SPMI bus, the bus of the power chip: its core, the channels
+    /// that observe as far as those of the processor go, and its configuration as far as the
+    /// table of who owns a channel. The channels that write, at 0x01E00000, are left out.
+    /// </summary>
+    public const ulong PowerBusBase = 0x01C40000;
+    private const ulong PowerBusLength = 0x1100;
+    private const ulong PowerBusChannelsBase = 0x03E00000;
+    private const ulong PowerBusChannelsLength = 0x10000;
+    private const ulong PowerBusConfigurationBase = 0x01C0A000;
+    private const ulong PowerBusConfigurationLength = 0x1000;
+
+    /// <summary>The number that arbiter knows the processor by, and the power chip's on the bus.</summary>
+    public const uint PowerBusEnvironment = 0;
+    public const byte PowerChip = 0;
+
 #if INTERRUPT_PROBE
     /// <summary>
     /// The SoC's interrupt controller, a GICv3: its distributor, then the frames of its four
@@ -113,6 +131,16 @@ internal sealed class PixelWatch3Driver : Driver
         ];
         SdhciMsmBoard wifi = new(WifiBusClockPin, WifiBusCommandPin, WifiBusDataPins, WifiBusPinFunction, WifiPowerPin, WifiWakePin, WifiHostWakePin, bench: null);
         binding.PublishChild(new PlatformIdentity($"sdhci@{WifiBusBase:x}", [SdhciMsmDriver.Compatible]), wifiResources, [], wifi);
+
+        // The resources in the order SpmiArbiterDriver reads them: the core, the channels, the configuration.
+        DeviceResource[] powerResources =
+        [
+            DeviceResource.MemoryWindow(PowerBusBase, PowerBusLength),
+            DeviceResource.MemoryWindow(PowerBusChannelsBase, PowerBusChannelsLength),
+            DeviceResource.MemoryWindow(PowerBusConfigurationBase, PowerBusConfigurationLength),
+        ];
+        SpmiArbiterBoard power = new(PowerBusEnvironment, [new SpmiDevice(PowerChip, [Pm5100Driver.Compatible])], bench: null);
+        binding.PublishChild(new PlatformIdentity($"spmi@{PowerBusBase:x}", [SpmiArbiterDriver.Compatible]), powerResources, [], power);
 
 #if INTERRUPT_PROBE
         // Last: every driver that is known to start has started by the time the controller,

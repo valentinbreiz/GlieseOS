@@ -1,0 +1,220 @@
+using System.Collections.Generic;
+using GlieseOS.Drivers.Qualcomm;
+using GlieseOS.Drivers.Spmi;
+
+namespace GlieseOS.Drivers.Bench;
+
+/// <summary>
+/// A model of the arbiter of the SW5100's SPMI bus, of its fifth version, with the power chip
+/// behind it. Its registers are the three blocks of the bus's node. It holds a driver to
+/// reading: the core and the configuration take no write, and the channels take one command
+/// only, the one that reads, in the processor's own part of them.
+/// <para>
+/// Each peripheral has three channels, each another processor's, and the second is the one of
+/// the processor the driver runs on: a driver that takes the first or the last is seen.
+/// </para>
+/// </summary>
+internal sealed class SpmiArbiterModel : IRegisterProvider
+{
+    // The core's registers, and the configuration's table.
+    private const uint VersionRegister = 0x0000;
+    private const uint FeaturesRegister = 0x0004;
+    private const uint ChannelTable = 0x0900;
+    private const uint OwnerTable = 0x0700;
+    private const uint TableChannels = 512;
+
+    /// <summary>What the features and the lines of the tables hold besides what a driver looks for in them.</summary>
+    private const uint OtherFeatures = 0x00010000;
+    private const uint OtherChannelBits = 0x01000055;
+    private const uint OtherOwnerBits = 0x00000300;
+
+    // A processor's part of the channels, a channel, and its registers.
+    private const uint EnvironmentBytes = 0x10000;
+    private const uint ChannelBytes = 0x80;
+    private const uint CommandRegister = 0x00;
+    private const uint StatusRegister = 0x08;
+    private const uint FirstDataRegister = 0x18;
+    private const uint SecondDataRegister = 0x1C;
+
+    // The status: done, and how it did not go well.
+    private const uint Done = 1u << 0;
+    private const uint Failed = 1u << 1;
+    private const uint Denied = 1u << 2;
+    private const uint Dropped = 1u << 3;
+
+    /// <summary>The command that reads at an address of sixteen bits, and what a register that was not read holds.</summary>
+    private const uint ReadLong = 1;
+    private const byte Stale = 0xEE;
+
+    /// <summary>The table's first lines are nothing's, and the bus has a second device the driver was not told of.</summary>
+    private const int EmptyLines = 5;
+    private const ushort OtherDevice = 0x14F;
+
+    private readonly BenchLedger _ledger;
+    private readonly PowerChipModel _chip;
+    private readonly uint _environment;
+
+    /// <summary>The peripheral each channel is for, 0 for a channel that is nothing's, and its owner.</summary>
+    private readonly List<ushort> _peripherals = [];
+    private readonly List<uint> _owners = [];
+
+    private uint _asked = uint.MaxValue;
+    private uint _answer;
+    private ulong _data;
+    private int _looks;
+
+    /// <param name="environment">The number the arbiter knows the processor by.</param>
+    public SpmiArbiterModel(BenchLedger ledger, PowerChipModel chip, uint environment)
+    {
+        _ledger = ledger;
+        _chip = chip;
+        _environment = environment;
+        for (int i = 0; i < EmptyLines; i++)
+        {
+            Add(0, 0);
+        }
+
+        foreach (uint owner in (uint[])[environment + 1, environment, environment + 2])
+        {
+            foreach (byte peripheral in PowerChipModel.Peripherals)
+            {
+                Add(peripheral, owner);
+            }
+
+            Add(OtherDevice, owner);
+        }
+    }
+
+    /// <summary>What the arbiter says it is, and how many channels it says it has.</summary>
+    public uint Version { get; set; } = 0x50010000;
+    public uint ChannelCount { get; set; }
+
+    /// <summary>The looks at its status a command takes, and an arbiter that never finishes one.</summary>
+    public int LooksACommand { get; set; } = 3;
+    public bool NeverDone { get; set; }
+
+    /// <summary>The commands the arbiter was given, and how many times any of its registers was read or written.</summary>
+    public List<uint> Commands { get; } = [];
+    public int Accesses { get; private set; }
+
+    /// <summary>Makes a channel another peripheral's, 0 for nothing's.</summary>
+    public void SetPeripheral(int channel, ushort peripheral)
+    {
+        _peripherals[channel] = peripheral;
+    }
+
+    /// <inheritdoc/>
+    public IRegisters Open(int resourceIndex)
+    {
+        return new Block(this, resourceIndex);
+    }
+
+    private void Add(ushort peripheral, uint owner)
+    {
+        _peripherals.Add(peripheral);
+        _owners.Add(owner);
+        ChannelCount++;
+    }
+
+    private uint Read(int block, uint offset)
+    {
+        Accesses++;
+        switch (block)
+        {
+            case SpmiArbiter.CoreResource when offset == VersionRegister:
+                return Version;
+            case SpmiArbiter.CoreResource when offset == FeaturesRegister:
+                return OtherFeatures | ChannelCount;
+            case SpmiArbiter.CoreResource when TryLine(offset, ChannelTable, out int channel):
+                return channel >= _peripherals.Count || _peripherals[channel] == 0 ? 0 : OtherChannelBits | ((uint)_peripherals[channel] << 8);
+            case SpmiArbiter.ConfigurationResource when TryLine(offset, OwnerTable, out int channel):
+                return OtherOwnerBits | (channel < _owners.Count ? _owners[channel] : 0);
+            case SpmiArbiter.ChannelsResource when offset == _asked + StatusRegister:
+                return NeverDone || _looks++ < LooksACommand ? 0 : _answer;
+            case SpmiArbiter.ChannelsResource when offset == _asked + FirstDataRegister:
+                return (uint)_data;
+            case SpmiArbiter.ChannelsResource when offset == _asked + SecondDataRegister:
+                return (uint)(_data >> 32);
+            default:
+                _ledger.Violation($"arbiter: read of 0x{offset:X} in block {block}, which the bench has no model of");
+                return 0;
+        }
+    }
+
+    private void Write(int block, uint offset, uint value)
+    {
+        Accesses++;
+        uint channel = offset % EnvironmentBytes / ChannelBytes;
+        if (block != SpmiArbiter.ChannelsResource || offset / EnvironmentBytes != _environment || offset % ChannelBytes != CommandRegister
+            || channel >= _peripherals.Count || _peripherals[(int)channel] == 0)
+        {
+            _ledger.Violation($"arbiter: write of 0x{value:X} to 0x{offset:X} in block {block}");
+            return;
+        }
+
+        Commands.Add(value);
+        uint bytes = (value & 0x7) + 1;
+        uint register = (value >> 4) & 0xFF;
+        if (value >> 27 != ReadLong || (value & 0x07FFF008) != 0 || register + bytes > ISpmiBus.PeripheralBytes)
+        {
+            _ledger.Violation($"arbiter: command 0x{value:X}, which does not read registers of one peripheral");
+            return;
+        }
+
+        if (_owners[(int)channel] != _environment)
+        {
+            _ledger.Violation($"arbiter: channel {channel} is another processor's, and this one has its own");
+        }
+
+        _asked = offset - CommandRegister;
+        _looks = 0;
+        uint peripheral = _peripherals[(int)channel];
+        ushort address = (ushort)((peripheral << 8) | register);
+        SpmiStatus status = peripheral >= ISpmiBus.PeripheralBytes ? SpmiStatus.Failed : _chip.Refusals.GetValueOrDefault(address, SpmiStatus.Done);
+        _answer = status switch
+        {
+            SpmiStatus.Denied => Done | Denied,
+            SpmiStatus.Failed => Done | Failed,
+            SpmiStatus.Dropped => Done | Dropped,
+            _ => Done,
+        };
+        _data = 0;
+        for (int i = 0; i < ISpmiBus.MostBytes; i++)
+        {
+            ulong read = status == SpmiStatus.Done && i < bytes ? _chip.Read((ushort)(address + i)) : Stale;
+            _data |= read << (8 * i);
+        }
+    }
+
+    /// <summary>The line of a table a register is, when it is one.</summary>
+    private static bool TryLine(uint offset, uint table, out int line)
+    {
+        line = (int)(offset - table) / 4;
+        return offset >= table && offset < table + (TableChannels * 4) && offset % 4 == 0;
+    }
+
+    /// <summary>One of the arbiter's blocks of registers.</summary>
+    private sealed class Block : IRegisters
+    {
+        private readonly SpmiArbiterModel _arbiter;
+        private readonly int _index;
+
+        public Block(SpmiArbiterModel arbiter, int index)
+        {
+            _arbiter = arbiter;
+            _index = index;
+        }
+
+        /// <inheritdoc/>
+        public uint Read32(uint offset)
+        {
+            return _arbiter.Read(_index, offset);
+        }
+
+        /// <inheritdoc/>
+        public void Write32(uint offset, uint value)
+        {
+            _arbiter.Write(_index, offset, value);
+        }
+    }
+}
