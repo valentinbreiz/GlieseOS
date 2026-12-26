@@ -7,14 +7,16 @@ using Cosmos.Kernel.System.Graphics.Fonts;
 namespace GlieseOS.Ui;
 
 /// <summary>
-/// The text of the watch's screens, in two sizes of the watch's font: the body, which is the
-/// size PegasiOS writes in (glyphs of 38 pixels in lines of 32), and a smaller one for what
-/// says less. Text is measured, cut to a width and put on several lines here.
+/// The text of the watch's screens, in three sizes of the watch's font: the body, which is the
+/// size PegasiOS writes in (glyphs of 38 pixels in lines of 32), a smaller one for what says
+/// less, and a large one for a time that is looked at (a timer, a stopwatch). Text is measured,
+/// cut to a width and put on several lines here.
 /// </summary>
 internal static class WatchText
 {
     public static readonly TextStyle Body = new(38, 32, 26);
     public static readonly TextStyle Small = new(30, 26, 21);
+    public static readonly TextStyle Large = new(112, 84, 70);
 
     /// <summary>The font's outlines, null when the kernel fell back to a bitmap font.</summary>
     private static TrueTypeFont? s_font;
@@ -34,6 +36,7 @@ internal static class WatchText
         s_font = trueType;
         Body.Ascent = trueType.GetAscent(Body.SizePx);
         Small.Ascent = trueType.GetAscent(Small.SizePx);
+        Large.Ascent = trueType.GetAscent(Large.SizePx);
         if (trueType.HasGlyph('\u2026'))
         {
             s_ellipsis = "\u2026";

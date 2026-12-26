@@ -6,7 +6,9 @@ namespace GlieseOS.Ui.Blocks;
 
 /// <summary>
 /// A Row of a Card. On the watch a row is a shape of its own: its label, smaller, over its
-/// value, where a phone writes them side by side; or its label beside its switch.
+/// value, where a phone writes them side by side; or its label beside its switch. A row of the
+/// watch's own apps can have a value and a switch: a tap on the switch turns it, and one on the
+/// rest of the row raises its event.
 /// </summary>
 internal sealed class CardRow : WatchElement
 {
@@ -20,6 +22,9 @@ internal sealed class CardRow : WatchElement
 
     /// <summary>The event a tap on the row raises, null for a row that only tells.</summary>
     public string? OnClick { get; }
+
+    /// <summary>Whether the row has a switch and an event of its own.</summary>
+    public bool HasBoth => Switch is not null && OnClick is not null;
 
     /// <summary>The label, cut to the row's width.</summary>
     public FittedText FittedLabel { get; }

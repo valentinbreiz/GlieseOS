@@ -3,8 +3,9 @@ using System.Drawing;
 namespace GlieseOS.Ui.Blocks;
 
 /// <summary>
-/// The keys that type an address, a time or a date: the ten digits, what separates two
-/// numbers, and one that takes the last character away. Three rows of four, so that they are
+/// The keys that type an address, a time, a date or a length of time: the ten digits, what
+/// separates two numbers (two zeros for a length of time, which needs no separator), and one
+/// that takes the last character away. Three rows of four, so that they are
 /// on the round panel together with the field above them and the dialog's buttons under them.
 /// </summary>
 internal static class Keypad
@@ -47,7 +48,7 @@ internal static class Keypad
 
             char character = CharacterOf(key, separator);
             bool erases = character == Erase;
-            string text = erases ? EraseText : character.ToString();
+            string text = erases ? EraseText : character == KeyedText.TwoZeros ? "00" : character.ToString();
             TextStyle style = erases ? WatchText.Small : WatchText.Body;
             Color color = erases ? WatchColors.DimText : WatchColors.Text;
             WatchText.Draw(painter.Canvas, text, style, color, x + ((KeyWidth - WatchText.Measure(text, style)) / 2), y + ((KeyHeight - style.LineHeight) / 2));

@@ -7,7 +7,8 @@ namespace GlieseOS.Ui.Blocks;
 
 /// <summary>
 /// A text of the screen, in the middle of the column: on two lines at most, or as many as it
-/// takes when the layout lets it wrap. A text that says less (color="dim") is written smaller.
+/// takes when the layout lets it wrap. A text that says less (color="dim") is written smaller,
+/// and a time that is looked at (size="large") larger, on one line.
 /// </summary>
 internal sealed class LabelBlock : Block
 {
@@ -25,10 +26,10 @@ internal sealed class LabelBlock : Block
 
     private string _text;
 
-    public LabelBlock(AppHost host, string text, bool dim, bool wraps) : base(host, "Label")
+    public LabelBlock(AppHost host, string text, bool dim, bool large, bool wraps) : base(host, "Label")
     {
         _text = text;
-        _style = dim ? WatchText.Small : WatchText.Body;
+        _style = large ? WatchText.Large : dim ? WatchText.Small : WatchText.Body;
         _color = dim ? WatchColors.DimText : WatchColors.Text;
         _wraps = wraps;
     }
@@ -61,7 +62,11 @@ internal sealed class LabelBlock : Block
     public override void Measure(int width)
     {
         _lines.Clear();
-        if (_text.Length > 0)
+        if (_text.Length > 0 && _style == WatchText.Large)
+        {
+            _lines.Add(new FittedText(_text, _style));
+        }
+        else if (_text.Length > 0)
         {
             // A text the layout keeps on one line has a second one on the watch: the panel is
             // half as wide as a phone's, and what ends a text is often what it is about (the
@@ -88,9 +93,9 @@ internal sealed class LabelBlock : Block
             }
 
             FittedText line = _lines[i];
-            int room = Math.Min(painter.WidthAt(y, _style.LineHeight), MaxTextWidth);
+            int room = _style == WatchText.Large ? painter.MaxWidth : Math.Min(painter.WidthAt(y, _style.LineHeight), MaxTextWidth);
             int width = line.WidthFor(room);
-            WatchText.Draw(painter.Canvas, line.For(room), _style, _color, painter.CenterX - (width / 2), y);
+            WatchText.Draw(painter.Canvas, line.For(room), _style, Host.Lit ? WatchColors.Text : _color, painter.CenterX - (width / 2), y);
         }
     }
 }

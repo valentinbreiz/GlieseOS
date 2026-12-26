@@ -17,14 +17,17 @@ namespace GlieseOS.Layout;
 /// <item>Screen: its title goes on top of the column, under the time. Its onBack is raised
 /// when the screen is pulled aside from its left edge.</item>
 /// <item>Page: the same, with its own title.</item>
-/// <item>Label: in the middle of the column, smaller when it is dim.</item>
+/// <item>Label: in the middle of the column, smaller when it is dim. size="large", which a phone
+/// does not have, is a time that is looked at.</item>
 /// <item>Card and Row: each row a shape of its own, its label over its value.</item>
 /// <item>Switch: beside its row's label.</item>
 /// <item>Swatches: discs, five a row.</item>
 /// <item>ListBox: its rows are rows of the column. rows and fill say how high a phone makes
 /// it, which the watch has no use for.</item>
-/// <item>Button: in the middle of the column. Stack: what it holds, one under the other,
-/// whichever way a phone puts it.</item>
+/// <item>Button: in the middle of the column. quiet="true", which a phone does not have, is one
+/// that is not in the accent.</item>
+/// <item>Stack: what it holds, one under the other. A horizontal one that holds Buttons alone
+/// has them side by side, when their words leave room for it.</item>
 /// <item>TextArea: its text, which can be read and not changed.</item>
 /// <item>CommandBar and Command: round buttons at the place the bar has in the file.</item>
 /// <item>Dialog and its TextField: the whole panel, until one of its buttons is tapped.</item>
@@ -91,7 +94,7 @@ internal static class WatchLayout
         switch (element.Name)
         {
             case "Label":
-                block = new LabelBlock(host, Attribute(element, "text") ?? string.Empty, Attribute(element, "color") == "dim", Flag(element, "wrap"));
+                block = new LabelBlock(host, Attribute(element, "text") ?? string.Empty, Attribute(element, "color") == "dim", Attribute(element, "size") == "large", Flag(element, "wrap"));
                 break;
             case "Card":
                 block = BuildCard(file, element, host);
@@ -106,10 +109,13 @@ internal static class WatchLayout
                 block = BuildCommands(file, element, host);
                 break;
             case "Button":
-                block = new ButtonBlock(host, Attribute(element, "text") ?? string.Empty, Attribute(element, "onClick"));
+                block = BuildButton(element, host);
                 break;
             case "TextArea":
                 block = new TextAreaBlock(host);
+                break;
+            case "Stack" when IsButtonRow(element):
+                block = BuildButtonRow(element, host);
                 break;
             case "Stack":
                 foreach (NanoXMLNode child in element.SubNodes)
@@ -126,6 +132,43 @@ internal static class WatchLayout
         block.Hidden = Flag(element, "hidden");
         host.Add(block);
         Register(element, block, host);
+    }
+
+    private static ButtonBlock BuildButton(NanoXMLNode element, AppHost host)
+    {
+        return new ButtonBlock(host, Attribute(element, "text") ?? string.Empty, Attribute(element, "onClick"), Flag(element, "quiet"));
+    }
+
+    private static bool IsButtonRow(NanoXMLNode element)
+    {
+        if (Attribute(element, "orientation") != "horizontal")
+        {
+            return false;
+        }
+
+        foreach (NanoXMLNode child in element.SubNodes)
+        {
+            if (child.Name != "Button")
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static ButtonRowBlock BuildButtonRow(NanoXMLNode element, AppHost host)
+    {
+        ButtonRowBlock row = new(host);
+        foreach (NanoXMLNode child in element.SubNodes)
+        {
+            ButtonBlock button = BuildButton(child, host);
+            button.Hidden = Flag(child, "hidden");
+            row.Add(button);
+            Register(child, button, host);
+        }
+
+        return row;
     }
 
     private static CardBlock BuildCard(string file, NanoXMLNode element, AppHost host)

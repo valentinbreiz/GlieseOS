@@ -59,6 +59,12 @@ internal sealed class AppHost : IAppView
 
     public int RowToShowIndex { get; private set; }
 
+    /// <summary>The screen is lit: its background is the accent, and its text white. For what rings.</summary>
+    public bool Lit { get; set; }
+
+    /// <summary>What the app's code wants called at each pass while its screen is shown, null for nothing.</summary>
+    public Action? Passed { get; set; }
+
     /// <summary>What the app's code wants called when the minute changes, null for nothing.</summary>
     public Action? MinuteChanged { get; set; }
 
