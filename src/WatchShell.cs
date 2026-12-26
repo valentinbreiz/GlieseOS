@@ -111,7 +111,7 @@ internal sealed class WatchShell
         WatchSkin.Load();
         WatchText.Use(Gui.Font);
 
-        _face = new WatchFace(panel, panel)
+        _face = new WatchFace(panel, panel, outside)
         {
             X = _left,
             Y = _top

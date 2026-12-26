@@ -75,10 +75,10 @@ An app that is left ends. It starts afresh the next time it is opened.
 
 Settings changes the watch's settings, which `src/WatchSettings.cs` keeps in memory until the watch restarts. Each is applied at once.
 
-The accent, as on the phone: the skin's pictures are painted in it (`src/Ui/AccentPainter.cs`, with the mask PegasiOS's skin comes with), and the shapes the watch draws take it, the ring of the face included.
+The accent, as on the phone: the skin's pictures are painted in it (`src/Ui/AccentPainter.cs`, with the mask PegasiOS's skin comes with), and the shapes the watch draws take it.
 
 <p align="center">
-  <img src="images/watch-accent.png" width="860" alt="Pink chosen in Settings, then the watch face, the list of the apps and Files in a selection, all in that accent">
+  <img src="images/watch-accent.png" width="645" alt="Pink chosen in Settings, then the list of the apps and Files in a selection, all in that accent">
 </p>
 
 The page of the network shows how the watch is on it at that moment: the network's name, or why the watch is on none, and the address, the mask, the gateway and the DNS server in use. It follows what happens while it is open. A DHCP server gives the address, asked again until one does. With the switch off, or once an address was typed, the watch takes the four set by hand, until it restarts; with the switch back on, it lets them go and asks a server again. What is no address is refused, and the watch keeps the one it has. `src/WatchNetwork.cs` does it, on a thread of its own: a screen says what it wants and never waits.
