@@ -24,6 +24,7 @@
     <Compile Include="..\..\src\Ui\Blocks\FieldKeys.cs" Link="Settings\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Ui\Blocks\KeyedText.cs" Link="Settings\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Runtime\Storage\*.cs" Link="Storage\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Timekeeping\*.cs" Exclude="..\..\src\Timekeeping\Timekeeper.cs" Link="Timekeeping\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\IRegisters.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\IDelay.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\IDriverLog.cs" Link="Drivers\%(Filename)%(Extension)" />

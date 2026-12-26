@@ -88,6 +88,7 @@ internal static class Program
         InterruptChecks.Run();
         AddressChecks.Run();
         ClockChecks.Run();
+        TimekeepingChecks.Run();
         StoreChecks.Run();
 
         Console.WriteLine();
