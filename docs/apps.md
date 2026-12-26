@@ -115,15 +115,32 @@ The page of the network shows how the watch is on it at that moment: the network
 
 Which WiFi network the watch joins is not a setting yet: [the build says it](wifi.md).
 
-The time and the date are set by a tap on their row of Date & time, on keys that put the colon and the slashes in by themselves: `1842` is 18:42, `942` is 9:42, `26122026` is 26/12/2026. A time that is set starts its minute. What is no time or no date is refused, and the clock stays as it is. The time zone and the 24-hour clock change every clock of the watch: the face, the top of each screen, the list of the zones.
+The time and the date are the network's while the switch of Date & time is on: the watch asks a time server (NTP) as soon as it has an address, and the page says which one answered. With the switch off it asks none, and the clock goes on from where it is. A tap on the row of the time or of the date sets it by hand and turns the switch off, on keys that put the colon and the slashes in by themselves: `1842` is 18:42, `942` is 9:42, `26122026` is 26/12/2026. A time that is set starts its minute. What is no time or no date is refused, and the clock stays as it is. The time zone and the 24-hour clock change every clock of the watch: the face, the top of each screen, the list of the zones.
 
-`src/WatchClock.cs` is that clock. The machine's own, which Cosmos reads once at the start, is no time at all on the watch: its firmware gives the 31st of December 2018 plus what the processor's counter counted, which goes on across a restart. So the kernel's clock is moved to the time a server of the network gives, in UTC, and the time zone is the one thing left to choose. What is set by hand stays over that. All of it is kept in memory, and nothing is written to the machine.
+`src/WatchClock.cs` is that clock. The machine's own, which Cosmos reads once at the start, is no time at all on the watch: its firmware gives the 31st of December 2018 plus what the processor's counter counted, which goes on across a restart. So the kernel's clock is moved to the time a server of the network gives, in UTC, and the time zone is the one thing left to choose. When no server gave it, a time set by hand moves the kernel's clock too, since the Store checks a certificate's dates against it. All of it is kept in memory, and nothing is written to the machine.
 
-The two switches of Personalization are the phone's, for what a watch has in place of Start. The apps of the list are in the accent, or in the three colors of the phone's tiles in turn. The face is black, or shows PegasiOS's wallpaper behind the time.
+Personalization has the phone's two choices, for what a watch has in place of Start. The apps of the list are in the accent, or in the three colors of the phone's tiles in turn. The face has a wallpaper: none, PegasiOS's picture, or an animated one.
 
 <p align="center">
   <img src="images/watch-settings.png" width="860" alt="In a virtual machine: a time typed on its keys, the page of the date and the time once both were set, the list of the apps in three colors, and the face with its picture on a clock of 12 hours">
 </p>
+
+## The animated wallpaper
+
+The animated wallpaper is [Beautiful Fractals](https://github.com/alex-titarenko/beautifulfractals), Alex Titarenko's screensaver: its 64 figures, one after another in an order taken at random. Each draws itself in some six seconds, stays for three, and the next one comes.
+
+<p align="center">
+  <img src="images/watch-wallpaper.png" width="860" alt="In a virtual machine: the page of the date and the time with its switch for the network's time, the page of the wallpapers, and the face over a Mandelbrot set that grows until it fills the panel">
+</p>
+
+`src/Fractals/` has the figures, with the screensaver's formulas and its list (`FractalCatalog.cs`). Four things differ from it:
+
+- A figure is drawn a little at a time, in the kernel's own loop. A pass works on it for 8 ms at most, then reads the finger. The heaviest regions of the Mandelbrot set take longer than their six seconds.
+- A figure appears all over the panel at once, where the screensaver goes from one edge to the other. The sets that are a color for each pixel grow from their finest parts (`PixelFront.cs`), a curve is drawn by 24 pens, and squares, triangles and grains come in any order.
+- A figure that has an outline is made to fill the circle of the panel.
+- The background is black, and no color is lighter than half of white, so that the time is read over any figure.
+
+The figures go on only while the face is shown. `tests/WifiBench` draws all of them on Linux and checks each: `FractalChecks.cs`.
 
 ## Trying it in a virtual machine
 
