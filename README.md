@@ -20,6 +20,10 @@ The watch's touch controller has drivers, written on Cosmos's driver kit: the I2
 
 The watch's WiFi chip has drivers: the SD controller it is soldered on, the chip as an SDIO card, and the chip's firmware, loaded and started each time the kernel starts. On a Pixel Watch 3 of 41 mm the firmware came up, gave its version and its address, its scan found the access point beside the watch, the watch joined it with WPA2, the exchange of keys done in the kernel, and it got its address there. Settings shows the network and can set the address by hand. The network's name and passphrase are told to the build. The address needs changes to Cosmos that are not released yet: with 3.0.105 this tree does not reach the watch face on the watch. The firmware is Broadcom's and is not in this repository. [docs/wifi.md](docs/wifi.md) says how the drivers are made, what the watch read and what is missing.
 
+## Battery
+
+The watch's power chip has drivers too, which only read: the battery's voltage and current, and what the charger does. The face shows how full the battery is, and About the details. [docs/battery.md](docs/battery.md) says how the percentage is worked out.
+
 ## Boot chain
 
 A concise sequence of what runs and who loads what when deploying and booting GlieseOS:
@@ -102,7 +106,7 @@ GlieseOS is under the [BSD 3-Clause License](LICENSE).
 
 The watch's font (`Resources/Fonts/OpenSans-Regular.ttf`) is Open Sans Regular 3.003, copyright 2020 The Open Sans Project Authors, under the [SIL Open Font License 1.1](Resources/Fonts/OFL.txt). It is the file of [googlefonts/opensans](https://github.com/googlefonts/opensans) as published there (`fonts/ttf/`, commit `bd7e376`), and the kernel embeds the license with it.
 
-The skin (`Resources/Themes/`) and the layouts of the apps (`Resources/Apps/`) are those of [PegasiOS](https://github.com/valentinbreiz/PegasiOS), copyright 2026 valentinbreiz, under the BSD 3-Clause license: the files of `src/PegasiOS/Resources/Themes/` and of `apps/<Name>/<Name>.xml` as that repository has them at commit `b82b3d2`, Settings' changed for the watch: the time and the date can be set there, and two switches have other labels. `src/Ui/AccentPainter.cs` is its `src/PegasiOS/Shell/AccentPainter.cs`, with an accent given as two colors.
+The skin (`Resources/Themes/`) and the layouts of the apps (`Resources/Apps/`) are those of [PegasiOS](https://github.com/valentinbreiz/PegasiOS), copyright 2026 valentinbreiz, under the BSD 3-Clause license: the files of `src/PegasiOS/Resources/Themes/` and of `apps/<Name>/<Name>.xml` as that repository has them at commit `b82b3d2`, two of them changed for the watch: in Settings the time and the date can be set and two switches have other labels, and About has a card for the battery. `src/Ui/AccentPainter.cs` is its `src/PegasiOS/Shell/AccentPainter.cs`, with an accent given as two colors.
 
 The code that runs the apps (`src/Runtime/`) and the Store (`Resources/Apps/Store/`) are PegasiOS's too, at the same commit. A module carries parts of the libraries it is built with: [Resources/Apps/NOTICES.txt](Resources/Apps/NOTICES.txt) has their notices.
 
