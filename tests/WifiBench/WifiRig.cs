@@ -32,7 +32,8 @@ internal sealed class WifiRig
     public static readonly string[] Settings = ["sromrev=11", "boardtype=0x0a32  ", "macaddr=00:90:4c:c5:15:39", "ccode=0", "xtalfreq=59970"];
 
     /// <param name="withChip">False for a bus with nothing soldered on it.</param>
-    public WifiRig(bool withChip = true)
+    /// <param name="clock">A count that goes on by itself, for what a join draws; none unless told.</param>
+    public WifiRig(bool withChip = true, Func<long>? clock = null)
     {
         Clocks = new SdccClockModel(Ledger);
         Pins = new PinControllerModel(Ledger, PinControllerModel.SocPinCount);
@@ -41,7 +42,7 @@ internal sealed class WifiRig
 
         SdhciMsmBoard board = new(ClockPin, CommandPin, DataPins, PinFunction, PowerPin, WakePin, HostWakePin, bench: null);
         Bus = new Sw5100SdioBus(Controller, Clocks, Pins, board, Delay, Log);
-        Wifi = new Bcm4381(Bus.Card, Delay, Log);
+        Wifi = new Bcm4381(Bus.Card, Delay, Log, clock);
     }
 
     public BenchLedger Ledger { get; } = new();

@@ -32,6 +32,8 @@
     <Compile Include="..\..\src\Drivers\Touch\TouchReport.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Touch\Nt38350.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\*.cs" Link="Models\%(Filename)%(Extension)" />
+    <!-- The WiFi models are compiled here too: the one of an access point needs the arithmetic of a WPA2 join. -->
+    <Compile Include="..\..\src\Drivers\Wifi\Wpa\*.cs" Link="Drivers\Wpa\%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

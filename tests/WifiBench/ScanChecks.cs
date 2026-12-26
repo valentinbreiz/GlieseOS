@@ -37,6 +37,7 @@ internal static class ScanChecks
     private static readonly string[] s_stages =
     [
         "wl: events",
+        "wl: events' mask reads 65 1A",
         "wl: up",
         "wl: scans v3, country XZ/258, 71 of caps",
         "scan: asking, layout 3",
@@ -67,13 +68,19 @@ internal static class ScanChecks
         Check.That(firmware.IsUp, "the model's radio was brought up");
         Check.That((firmware.EventMask[69 / 8] & (1 << (69 % 8))) != 0, "it was told to send a scan's results");
         Check.That((firmware.EventMask[54 / 8] & (1 << (54 % 8))) != 0, "and the event it had on of itself stays on");
-        int on = 0;
+        // The scan's results, what a join has to say of itself, and the one the firmware had on.
+        int[] wanted = [0, 1, 3, 5, 6, 7, 11, 12, 16, 23, 46, 54, 69];
+        string on = string.Empty;
         for (int i = 0; i < firmware.EventMask.Length * 8; i++)
         {
-            on += (firmware.EventMask[i / 8] >> (i % 8)) & 1;
+            if (((firmware.EventMask[i / 8] >> (i % 8)) & 1) != 0)
+            {
+                on = $"{on}{(on.Length == 0 ? string.Empty : " ")}{i}";
+            }
         }
 
-        Check.Equal(2, on, "no other event is asked for");
+        Check.Equal(string.Join(" ", wanted), on, "the events of a join are asked for too, and no other");
+        Check.That(rig.Wifi.Frames!.Empty == 1 && station.BadEvents == 0, "the frame with nothing after its header, which a Pixel Watch 3's firmware sends, is no packet and no event that does not check");
         Check.Equal(3, station.ScanVersion, "the layout of a scan's order is the one the firmware said");
         Check.Equal(firmware.Capabilities, station.Capabilities, "what the firmware can do is read, without its end of line");
         Check.That(station.Can("sae") && station.Can("ap") && station.Can("scanmac"), "a capability is found: in the middle, first, last");
@@ -163,6 +170,26 @@ internal static class ScanChecks
 
     private static void HowEventsCome()
     {
+        Check.Case("A firmware that answers about its mask of events as the kernel sources have it");
+        WifiRig byTheBook = Scanned(
+            r =>
+            {
+                r.Chip.Firmware.AnswersMaskByTheSources = true;
+                r.Chip.Firmware.EmptyFrames = 0;
+            },
+            out string? none);
+        Check.Null(none, "the scan ends");
+        Check.Equal(0, Program.Count(byTheBook, "wl: events' mask reads 65 1A"), "nothing is said of its mask");
+        Check.That(byTheBook.Wifi.Frames!.Empty == 0 && byTheBook.Wifi.Frames.Packets == 19, "and no frame is counted as carrying nothing");
+        CheckFound(byTheBook.Wifi.Station!, s_found, "the networks are the same");
+        byTheBook.CheckClean();
+
+        Check.Case("Three frames with nothing after their header");
+        WifiRig empty = Scanned(r => r.Chip.Firmware.EmptyFrames = 3, out none);
+        Check.Null(none, "the scan ends");
+        Check.That(empty.Wifi.Frames!.Empty == 3 && empty.Wifi.Frames.Packets == 19 && empty.Wifi.Station!.BadEvents == 0, "each is counted, and none as a packet or as an event that does not check");
+        empty.CheckClean();
+
         Check.Case("Events with words before their packet");
         WifiRig rig = Scanned(r => r.Chip.Firmware.WordsBeforePacket = 2, out string? failure);
         Check.Null(failure, "the scan ends");

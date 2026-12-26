@@ -42,12 +42,19 @@
     <Compile Include="..\..\src\Drivers\Wifi\BcmEnumeration.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Wifi\BcmEvent.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Wifi\BcmFrames.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Wifi\BcmJoin.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Wifi\BcmPacket.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Wifi\BcmScan.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Wifi\BcmSettings.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Wifi\BcmStation.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Wifi\WifiFirmware.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Wifi\WifiJoinStep.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Wifi\WifiKnownNetwork.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Wifi\WifiNetwork.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Wifi\WifiNetworkFile.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Wifi\Wpa\*.cs" Link="Drivers\Wpa\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\BenchLedger.cs" Link="Models\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Bench\Models\ModelAccessPoint.cs" Link="Models\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\ModelNetwork.cs" Link="Models\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\PinControllerModel.cs" Link="Models\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\SdccClockModel.cs" Link="Models\%(Filename)%(Extension)" />
@@ -57,6 +64,12 @@
     <Compile Include="..\..\src\Drivers\Bench\Models\WifiChipBusModel.cs" Link="Models\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\WifiFirmwareModel.cs" Link="Models\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\WifiWatchState.cs" Link="Models\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- The bench's own network, made up: what a bench build of the kernel is told to join. -->
+  <ItemGroup>
+    <None Include="bench-network.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="bench-network-wrong.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

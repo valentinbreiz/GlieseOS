@@ -81,6 +81,8 @@ internal static class Program
         Pins();
         FirmwareChecks.Run();
         ScanChecks.Run();
+        CryptoChecks.Run();
+        JoinChecks.Run();
 
         Console.WriteLine();
         Console.WriteLine($"{Check.Passed} passed, {Check.Failed} failed");

@@ -10,7 +10,10 @@ namespace GlieseOS.Drivers.Bench;
 /// then brings, the words and the console it leaves in memory, the frames it takes and
 /// gives through function 2, which carry the host's questions and its answers, and the
 /// events it sends of itself: the networks a scan finds among those its radio is told it
-/// hears (<see cref="ModelNetwork"/>).
+/// hears (<see cref="ModelNetwork"/>), and how a join goes. Once it is on an access point,
+/// it carries the messages of the exchange of keys to it and back
+/// (<see cref="ModelAccessPoint"/>), takes the keys, and then gives the host what the
+/// network broadcasts when those keys are the access point's.
 /// <para>
 /// It is not the firmware: it runs no code of it. It starts when the memory holds what a
 /// firmware needs to (the word at address 0 that the memory starts with, and settings under
@@ -35,10 +38,37 @@ internal sealed class WifiFirmwareModel
     private const int BadArgument = -2;
     private const int NotUp = -4;
     private const int Busy = -16;
+    private const int NotAssociated = -17;
+
+    /// <summary>The commands about no variable that a join uses.</summary>
+    private const uint SetInfrastructure = 20;
+    private const uint GetAccessPoint = 23;
+    private const uint Leave = 52;
+    private const uint SetPowerSave = 86;
+    private const uint OpenPort = 121;
+    private const uint GetSignal = 127;
+
+    /// <summary>The events of a join, and how one says it went.</summary>
+    private const uint JoinEnded = 0;
+    private const uint Authenticated = 3;
+    private const uint DeauthenticatedByThem = 6;
+    private const uint Associated = 7;
+    private const uint Link = 16;
+    private const uint Failed = 1;
+    private const uint TimedOut = 2;
+    private const uint NoNetwork = 3;
+
+    /// <summary>The type of the packets the exchange of keys travels in, and the reason an access point gives when that exchange got nowhere.</summary>
+    private const ushort KeyPacket = 0x888E;
+    private const uint ExchangeTimedOut = 15;
+
+    /// <summary>How many times an access point sends a message that is not answered before it lets the station go.</summary>
+    private const int MostSends = 3;
 
     /// <summary>The events: how many there are, the one of a scan, and how one says a scan goes on, is over or was given up.</summary>
     private const int EventCount = 209;
     private const int MaskLength = (EventCount + 7) / 8;
+    private const int WatchMaskLength = 26;
     private const uint ScanResult = 69;
     private const uint InterfaceEvent = 54;
     private const uint Success = 0;
@@ -80,6 +110,8 @@ internal sealed class WifiFirmwareModel
     private readonly List<byte[]> _toHost = [];
     private readonly List<string> _console = [];
     private readonly List<byte[]> _scan = [];
+    private readonly List<byte[]> _soon = [];
+    private readonly List<int> _soonKinds = [];
     private readonly byte[] _mask = new byte[MaskLength];
 
     private byte[]? _writing;
@@ -95,11 +127,23 @@ internal sealed class WifiFirmwareModel
     private bool _tableBegun;
     private int _readyReads;
     private int _scanReads;
+    private int _soonReads;
+    private byte[] _element = [];
+    private int _unansweredReads;
+    private int _sends;
+    private bool _awaitsAnswer;
+    private bool _pairwiseIn;
+    private bool _groupIn;
+    private bool _trafficSent;
+    private bool _lastMessageTaken;
+    private byte[]? _late;
+    private int _lateReads;
 
     public WifiFirmwareModel(BenchLedger ledger, WifiChipBusModel bus)
     {
         _ledger = ledger;
         _bus = bus;
+        AccessPoint = new ModelAccessPoint(ledger);
     }
 
     /// <summary>Whether the firmware runs.</summary>
@@ -155,6 +199,17 @@ internal sealed class WifiFirmwareModel
     /// <summary>A firmware that does not answer when asked what it is.</summary>
     public bool KnowsNoVersion { get; set; }
 
+    /// <summary>
+    /// How it answers about its mask of events. A Pixel Watch 3's firmware leaves the first
+    /// byte of the answer as the host sent it, where the watch's kernel sources have a
+    /// version, and names a mask of 26 bytes, where they have 27: the model does the same
+    /// unless told to answer by those sources.
+    /// </summary>
+    public bool AnswersMaskByTheSources { get; set; }
+
+    /// <summary>How many frames with nothing after their header it sends when its radio comes up: a Pixel Watch 3's sent one.</summary>
+    public int EmptyFrames { get; set; } = 1;
+
     /// <summary>Whether its radio was brought up.</summary>
     public bool IsUp { get; private set; }
 
@@ -203,6 +258,134 @@ internal sealed class WifiFirmwareModel
 
     public byte[] EventMask => _mask;
 
+    /// <summary>The access point's side of the exchange of keys, for the network the firmware is on.</summary>
+    public ModelAccessPoint AccessPoint { get; }
+
+    /// <summary>
+    /// The version of its own the firmware gives, which says the layout of a join's order
+    /// it takes: the newer one from 17, from 16.1 and for 14.2 and 14.4. A firmware that
+    /// does not know the question takes the first.
+    /// </summary>
+    public int OwnMajor { get; set; } = 16;
+
+    public int OwnMinor { get; set; } = 2;
+
+    public bool KnowsNoOwnVersion { get; set; }
+
+    /// <summary>What the host set of a join's security, and of how the firmware behaves around one.</summary>
+    public uint KeyManagement { get; private set; }
+
+    public uint Authentication { get; private set; } = 0xFF;
+
+    public uint Ciphers { get; private set; }
+
+    public uint Infrastructure { get; private set; } = 0xFF;
+
+    public uint PowerSave { get; private set; } = 2;
+
+    public uint RoamingOff { get; private set; }
+
+    public uint HoldsKeys { get; private set; }
+
+    /// <summary>Whether it protects frames of management, which a host may read and turn off; and a firmware that does not know the question.</summary>
+    public uint Protection { get; set; }
+
+    public bool KnowsNoProtection { get; set; }
+
+    /// <summary>A firmware that does not hold keys back until the last message has left, and one that refuses the host's other choices.</summary>
+    public bool KnowsNoKeyHolding { get; set; }
+
+    public bool RefusesChoices { get; set; }
+
+    /// <summary>A firmware that refuses a setting of the security, by its name; one that refuses the order to join; and one that refuses keys or to open the port.</summary>
+    public string RefusesSetting { get; set; } = string.Empty;
+
+    public bool RefusesJoin { get; set; }
+
+    public bool RefusesKeys { get; set; }
+
+    /// <summary>A firmware that takes the station's key and refuses the one of what is broadcast.</summary>
+    public bool RefusesBroadcastKey { get; set; }
+
+    /// <summary>A firmware that takes both keys and then refuses to be told which ciphers are on.</summary>
+    public bool RefusesCiphersAfterKeys { get; set; }
+
+    public bool RefusesPort { get; set; }
+
+    /// <summary>
+    /// How a join goes wrong: nothing is ever said of it; the access point does not answer;
+    /// the access point refuses the station; the access point is let go right after the link.
+    /// </summary>
+    public bool SaysNothingOfJoin { get; set; }
+
+    public bool AccessPointIsSilent { get; set; }
+
+    public bool AccessPointRefuses { get; set; }
+
+    public bool DropsAfterLink { get; set; }
+
+    /// <summary>The firmware stops hearing the access point right after the link: the link goes down with no goodbye from anyone.</summary>
+    public bool LosesAccessPoint { get; set; }
+
+    /// <summary>How many askings after an access point is left the firmware says its link is down; 0 for at once.</summary>
+    public int ReadsBeforeLeaveIsSaid { get; set; }
+
+    /// <summary>The last byte of the address of the one access point a join goes wrong with; -1 when it goes wrong with any.</summary>
+    public int OnlyWrongWith { get; set; } = -1;
+
+    /// <summary>The order things come in: the end of the join said before the link, and the access point's first message before the link.</summary>
+    public bool EndsJoinBeforeLink { get; set; }
+
+    public bool KeysBeforeLink { get; set; }
+
+    /// <summary>A firmware that asks the access point with an element of its own making, and one that does not say what it asked with.</summary>
+    public bool AsksWithOwnElement { get; set; }
+
+    public bool KeepsNoRequest { get; set; }
+
+    /// <summary>How many packets of the network's reach the host once the link is up, before the access point's first message.</summary>
+    public int PacketsBeforeKeys { get; set; }
+
+    /// <summary>Someone else on the network sends the station a first message of an exchange of keys, before the access point's.</summary>
+    public bool StrangerSendsKeyMessage { get; set; }
+
+    /// <summary>An access point that never starts the exchange of keys, and one that lets the station go once the keys are in.</summary>
+    public bool AccessPointSendsNoKeys { get; set; }
+
+    public bool DropsAfterKeys { get; set; }
+
+    /// <summary>How many times the host asks what is signalled before an access point sends again a message that was not answered.</summary>
+    public int ReadsBeforeSendingAgain { get; set; } = 150;
+
+    /// <summary>How many of the access point's messages are lost on the way to the station's last one, so that the keys are sent again.</summary>
+    public int LastMessagesLost { get; set; }
+
+    /// <summary>What the network broadcasts once a station is on it: how many packets the host is given when the keys are right.</summary>
+    public int Traffic { get; set; } = 6;
+
+    /// <summary>The access point the firmware is on; null when on none.</summary>
+    public ModelNetwork? JoinedTo { get; private set; }
+
+    /// <summary>The joins asked for, the last order as it came, the keys given, as they came, and whether the port was opened.</summary>
+    public int JoinsAsked { get; private set; }
+
+    public byte[] LastJoinOrder { get; private set; } = [];
+
+    public List<byte[]> KeysGiven { get; } = [];
+
+    /// <summary>How many times the host wrote which ciphers are on.</summary>
+    public int CiphersWritten { get; private set; }
+
+    public bool PortIsOpen { get; private set; }
+
+    /// <summary>The network packets the host sent, and the times it left an access point.</summary>
+    public int PacketsTaken { get; private set; }
+
+    public int Leaves { get; private set; }
+
+    /// <summary>Whether both keys the firmware has are the access point's.</summary>
+    public bool KeysAreRight => _pairwiseIn && _groupIn;
+
     /// <summary>The frames taken from the host and given to it, the ones asked for again, and the questions asked by name.</summary>
     public int FramesTaken { get; private set; }
 
@@ -242,13 +425,67 @@ internal sealed class WifiFirmwareModel
         IsUp = false;
         _scan.Clear();
         _scanReads = 0;
+        _soon.Clear();
+        _soonKinds.Clear();
+        _soonReads = 0;
+        ForgetJoin();
+        _element = [];
+        KeyManagement = 0;
+        Authentication = 0xFF;
+        Ciphers = 0;
+        Infrastructure = 0xFF;
+        PowerSave = 2;
+        RoamingOff = 0;
+        HoldsKeys = 0;
         Array.Clear(_mask);
+    }
+
+    /// <summary>The firmware is on no access point any more.</summary>
+    private void ForgetJoin()
+    {
+        JoinedTo = null;
+        PortIsOpen = false;
+        _awaitsAnswer = false;
+        _unansweredReads = 0;
+        _sends = 0;
+        _pairwiseIn = false;
+        _groupIn = false;
+        _trafficSent = false;
+        _lastMessageTaken = false;
     }
 
     /// <summary>The host asked what is signalled: time passes, and a scan that runs reports its next network when it is due.</summary>
     public void SignalsRead()
     {
-        if (!Runs || _scan.Count == 0 || _toHost.Count > 0 || _reading is not null)
+        if (!Runs || _toHost.Count > 0 || _reading is not null)
+        {
+            return;
+        }
+
+        if (_late is not null && --_lateReads <= 0)
+        {
+            Soon(_late, EventKind);
+            _late = null;
+        }
+
+        // What a join has to say comes one thing at a time, as a scan's results do.
+        if (_soon.Count > 0)
+        {
+            if (++_soonReads >= ReadsBetweenResults)
+            {
+                _soonReads = 0;
+                byte[] next = _soon[0];
+                int kind = _soonKinds[0];
+                _soon.RemoveAt(0);
+                _soonKinds.RemoveAt(0);
+                Give(kind, next);
+            }
+
+            return;
+        }
+
+        AccessPointWaits();
+        if (_scan.Count == 0)
         {
             return;
         }
@@ -259,7 +496,7 @@ internal sealed class WifiFirmwareModel
         }
 
         _scanReads = 0;
-        byte[] next = _scan[0];
+        byte[] result = _scan[0];
         _scan.RemoveAt(0);
         if (SendsOtherThings)
         {
@@ -269,7 +506,50 @@ internal sealed class WifiFirmwareModel
             Give(GroupKind, new byte[16]);
         }
 
-        GiveEvent(ScanResult, next.Length == 0 ? Aborted : next[0] == 0 ? Success : Partial, next.Length == 0 ? [] : next.AsSpan(1).ToArray());
+        GiveEvent(ScanResult, result.Length == 0 ? Aborted : result[0] == 0 ? Success : Partial, result.Length == 0 ? [] : result.AsSpan(1).ToArray());
+    }
+
+    /// <summary>Time passes for an access point that waits for the station's answer: it sends its message again, then lets the station go.</summary>
+    private void AccessPointWaits()
+    {
+        ModelNetwork? on = JoinedTo;
+        if (on is null || !_awaitsAnswer || ++_unansweredReads < ReadsBeforeSendingAgain)
+        {
+            return;
+        }
+
+        _unansweredReads = 0;
+        if (++_sends >= MostSends)
+        {
+            _awaitsAnswer = false;
+            Soon(EventPacket(DeauthenticatedByThem, Success, ExchangeTimedOut, 0, on.Address, []), EventKind);
+            Soon(EventPacket(Link, Success, ExchangeTimedOut, 0, on.Address, []), EventKind);
+            return;
+        }
+
+        byte[]? again = AccessPoint.ThirdAgain() ?? (AccessPoint.TookSecond ? null : AccessPoint.FirstMessage());
+        if (again is not null)
+        {
+            Soon(FromAccessPoint(on, again), DataKind);
+        }
+    }
+
+    /// <summary>Keeps something for the host to be given a few askings later, after what is already kept.</summary>
+    private void Soon(byte[]? content, int kind)
+    {
+        if (content is null)
+        {
+            return;
+        }
+
+        _soon.Add(content);
+        _soonKinds.Add(kind);
+    }
+
+    /// <summary>A packet of the exchange of keys from the access point, as a frame carries it.</summary>
+    private byte[] FromAccessPoint(ModelNetwork from, byte[] message)
+    {
+        return Packet(KeyPacket, message, from.Address, Address);
     }
 
     /// <summary>The processor was let go: the firmware starts if the memory holds what it needs.</summary>
@@ -494,13 +774,77 @@ internal sealed class WifiFirmwareModel
 
         _hostCount = (byte)(count + 1);
         FramesTaken++;
-        if (kind != 0 || offset < HeaderLength || offset > length)
+        if ((kind != 0 && kind != DataKind) || offset < HeaderLength || offset > length)
         {
             _ledger.Violation($"wifi firmware: a frame of kind {kind} with its content at {offset}, which the bench has no model of");
             return;
         }
 
+        if (kind == DataKind)
+        {
+            // A packet is taken only when room is left for a control message after it.
+            if (room == 1)
+            {
+                _ledger.Violation($"wifi firmware: a packet sent in the last frame the firmware takes ({_granted})");
+            }
+
+            TakePacket(data.AsSpan(offset, length - offset));
+            return;
+        }
+
         Control(data.AsSpan(offset, length - offset));
+    }
+
+    /// <summary>A network packet from the host: only the messages of the exchange of keys, to the access point the firmware is on, are known here.</summary>
+    private void TakePacket(ReadOnlySpan<byte> content)
+    {
+        PacketsTaken++;
+        ModelNetwork? on = JoinedTo;
+        if (content.Length < 4 + 14 || content[0] != 0x20 || content[2] != 0 || content[3] != 0)
+        {
+            _ledger.Violation($"wifi firmware: a packet of {content.Length} bytes that starts {(content.Length > 3 ? $"{content[0]:X} {content[1]:X} {content[2]:X} {content[3]:X}" : "short")}");
+            return;
+        }
+
+        ReadOnlySpan<byte> packet = content.Slice(4);
+        int type = (packet[12] << 8) | packet[13];
+        if (on is null || type != KeyPacket || !packet.Slice(0, 6).SequenceEqual(on.Address) || !packet.Slice(6, 6).SequenceEqual(Address))
+        {
+            _ledger.Violation($"wifi firmware: a packet of type {type:X} sent {(on is null ? "with no access point" : "that is not from the station to its access point")}");
+            return;
+        }
+
+        // The watch's own kernel sends these before anything else that waits.
+        if (content[1] != 7)
+        {
+            _ledger.Violation($"wifi firmware: a message of the exchange of keys sent with priority {content[1]}");
+        }
+
+        bool hadFourth = AccessPoint.TookFourth;
+        byte[]? answer = AccessPoint.Take(packet.Slice(14));
+        if (answer is not null)
+        {
+            // The station's second message checked: the keys go back, and are waited on.
+            _sends = 0;
+            _unansweredReads = 0;
+            _awaitsAnswer = true;
+            Soon(FromAccessPoint(on, answer), DataKind);
+            return;
+        }
+
+        if (AccessPoint.TookFourth && !hadFourth)
+        {
+            _lastMessageTaken = true;
+            if (LastMessagesLost > 0)
+            {
+                // Lost on the way: the access point never saw it, and sends its keys again.
+                LastMessagesLost--;
+                AccessPoint.ForgetFourth();
+                return;
+            }
+
+            _awaitsAnswer = false;
+        }
     }
 
     /// <summary>A control message: the question is answered in a frame of its own.</summary>
@@ -517,7 +861,8 @@ internal sealed class WifiFirmwareModel
         uint flags = Load(message, 8);
         ReadOnlySpan<byte> body = message.Slice(ControlHeaderLength);
         bool writes = (flags & 0x02) != 0;
-        if ((command == SetVariable || command == BringUp) != writes)
+        bool reads = command == GetVariable || command == GetAccessPoint || command == GetSignal;
+        if (reads == writes)
         {
             _ledger.Violation($"wifi firmware: command {command} with flags 0x{flags:X}");
         }
@@ -544,10 +889,14 @@ internal sealed class WifiFirmwareModel
             }
 
             IsUp = true;
+            for (int i = 0; i < EmptyFrames; i++)
+            {
+                Give(DataKind, []);
+            }
         }
         else if (!named)
         {
-            status = NotSupported;
+            status = Command(command, body.Slice(0, Math.Min(Math.Max(0, asked), body.Length)), answer);
         }
         else if (writes)
         {
@@ -602,10 +951,21 @@ internal sealed class WifiFirmwareModel
                     return BadArgument;
                 }
 
-                value = new byte[4 + MaskLength];
-                value[0] = 1;
-                value[2] = MaskLength;
-                _mask.CopyTo(value, 4);
+                if (AnswersMaskByTheSources)
+                {
+                    value = new byte[4 + MaskLength];
+                    value[0] = 1;
+                    value[2] = MaskLength;
+                    _mask.CopyTo(value, 4);
+                }
+                else
+                {
+                    value = new byte[4 + WatchMaskLength];
+                    value[0] = (byte)name[0];
+                    value[2] = WatchMaskLength;
+                    _mask.AsSpan(0, WatchMaskLength).CopyTo(value.AsSpan(4));
+                }
+
                 break;
             case "scan_ver":
                 if (ScanVersion == 0)
@@ -624,6 +984,34 @@ internal sealed class WifiFirmwareModel
                 break;
             case "cur_etheraddr":
                 value = Address;
+                break;
+            case "wlc_ver":
+                if (KnowsNoOwnVersion)
+                {
+                    return NotSupported;
+                }
+
+                // Eight words of two bytes: a version, a length, four numbers of the release, then the two a host reads.
+                value = [1, 0, 16, 0, 20, 0, 27, 0, 0x45, 0x2F, 18, 0, (byte)OwnMajor, 0, (byte)OwnMinor, 0];
+                break;
+            case "mfp":
+                if (KnowsNoProtection)
+                {
+                    return NotSupported;
+                }
+
+                value = Bytes(Protection);
+                break;
+            case "wsec":
+                value = Bytes(Ciphers);
+                break;
+            case "wpa_auth":
+                value = Bytes(KeyManagement);
+                break;
+            case "assoc_info":
+                return AssociationInfo(answer);
+            case "assoc_req_ies":
+                value = RequestElements();
                 break;
             case "ver":
                 if (KnowsNoVersion)
@@ -659,6 +1047,46 @@ internal sealed class WifiFirmwareModel
         if (name == "escan")
         {
             return StartScan(value);
+        }
+
+        if (name == RefusesSetting)
+        {
+            return BadArgument;
+        }
+
+        switch (name)
+        {
+            case "wpa_auth":
+                KeyManagement = Word(name, value);
+                return 0;
+            case "auth":
+                Authentication = Word(name, value);
+                return 0;
+            case "wsec":
+                if (RefusesCiphersAfterKeys && JoinedTo is not null && KeysGiven.Count != 0)
+                {
+                    return BadArgument;
+                }
+
+                Ciphers = Word(name, value);
+                CiphersWritten++;
+                return 0;
+            case "mfp":
+                Protection = Word(name, value);
+                return KnowsNoProtection ? NotSupported : 0;
+            case "roam_off":
+                RoamingOff = RefusesChoices ? RoamingOff : Word(name, value);
+                return RefusesChoices ? NotSupported : 0;
+            case "buf_key_b4_m4":
+                HoldsKeys = KnowsNoKeyHolding || RefusesChoices ? 0 : Word(name, value);
+                return KnowsNoKeyHolding || RefusesChoices ? NotSupported : 0;
+            case "wpaie":
+                _element = value.ToArray();
+                return 0;
+            case "join":
+                return StartJoin(value);
+            case "wsec_key":
+                return TakeKey(value);
         }
 
         if (name != "clmload")
@@ -865,9 +1293,20 @@ internal sealed class WifiFirmwareModel
     /// <summary>Sends an event the host asked for: in a packet of Broadcom's type, the high byte first.</summary>
     private void GiveEvent(uint number, uint status, byte[] data)
     {
+        byte[]? packet = EventPacket(number, status, 0, 0, Address, data);
+        if (packet is not null)
+        {
+            Give(EventsAsData ? DataKind : EventKind, packet);
+        }
+    }
+
+    /// <summary>An event as a frame carries it; null for one the host did not ask for.</summary>
+    /// <param name="about">The address the event is about.</param>
+    private byte[]? EventPacket(uint number, uint status, uint reason, ushort flags, byte[] about, byte[] data)
+    {
         if ((_mask[number / 8] & (1 << (int)(number % 8))) == 0)
         {
-            return;
+            return null;
         }
 
         // Ten bytes that say it is an event, the event's 48 bytes, what it carries, two bytes.
@@ -888,20 +1327,31 @@ internal sealed class WifiFirmwareModel
         body[9] = 1;
         const int at = 10;
         body[at + 1] = 2;
+        body[at + 2] = (byte)(flags >> 8);
+        body[at + 3] = (byte)flags;
         StoreHigh(body, at + 4, number);
         StoreHigh(body, at + 8, status);
+        StoreHigh(body, at + 12, reason);
         StoreHigh(body, at + 20, (uint)data.Length);
-        Address.CopyTo(body, at + 24);
+        about.CopyTo(body, at + 24);
         body[at + 30] = (byte)'w';
         body[at + 31] = (byte)'l';
         body[at + 32] = (byte)'0';
         data.CopyTo(body, at + 48);
         EventsGiven++;
-        Give(EventsAsData ? DataKind : EventKind, Packet(0x886C, body));
+        return Packet(0x886C, body);
     }
 
-    /// <summary>A packet from the firmware as a frame carries it: four bytes and as many words as told, two addresses, a type, then the rest.</summary>
+    /// <summary>A packet from the firmware itself as a frame carries it.</summary>
     private byte[] Packet(ushort type, byte[] body)
+    {
+        byte[] own = (byte[])Address.Clone();
+        own[0] |= 0x02;
+        return Packet(type, body, own, Address);
+    }
+
+    /// <summary>A packet as a frame carries it to the host: four bytes and as many words as told, the address it goes to, the one it comes from, a type, then the rest.</summary>
+    private byte[] Packet(ushort type, byte[] body, byte[] from, byte[] to)
     {
         int start = 4 + (WordsBeforePacket * 4);
         byte[] content = new byte[start + 14 + body.Length];
@@ -912,9 +1362,8 @@ internal sealed class WifiFirmwareModel
             content[i] = 0xDD;
         }
 
-        Address.CopyTo(content, start);
-        Address.CopyTo(content, start + 6);
-        content[start + 6] |= 0x02;
+        to.CopyTo(content, start);
+        from.CopyTo(content, start + 6);
         content[start + 12] = (byte)(type >> 8);
         content[start + 13] = (byte)type;
         body.CopyTo(content, start + 14);
@@ -954,6 +1403,412 @@ internal sealed class WifiFirmwareModel
         content.CopyTo(frame, offset);
         _toHost.Add(frame);
         _bus.Signal(FramesWait);
+    }
+
+    /// <summary>A command that is about no variable.</summary>
+    private int Command(uint command, ReadOnlySpan<byte> body, byte[] answer)
+    {
+        ModelNetwork? on = JoinedTo;
+        switch (command)
+        {
+            case SetInfrastructure:
+                if (RefusesSetting == "infra")
+                {
+                    return BadArgument;
+                }
+
+                Infrastructure = Word("infra", body);
+                return 0;
+            case SetPowerSave:
+                PowerSave = RefusesChoices ? PowerSave : Word("pm", body);
+                return RefusesChoices ? NotSupported : 0;
+            case GetAccessPoint:
+                if (on is null || answer.Length < 6)
+                {
+                    return NotAssociated;
+                }
+
+                on.Address.CopyTo(answer, 0);
+                return 0;
+            case GetSignal:
+                if (on is null || answer.Length < 12)
+                {
+                    return NotAssociated;
+                }
+
+                Bytes(unchecked((uint)(on.Signal + 2))).CopyTo(answer, 0);
+                return 0;
+            case OpenPort:
+                // The watch's own system opens the port once both keys are in, for the access point it is on.
+                if (on is null || body.Length != 6 || !body.SequenceEqual(on.Address))
+                {
+                    _ledger.Violation($"wifi firmware: the port opened {(on is null ? "with no access point" : "for another address than the access point's")}");
+                    return NotAssociated;
+                }
+
+                if (KeysGiven.Count < 2)
+                {
+                    _ledger.Violation($"wifi firmware: the port opened with {KeysGiven.Count} keys in");
+                }
+
+                if (RefusesPort)
+                {
+                    return NotSupported;
+                }
+
+                PortIsOpen = true;
+                return 0;
+            case Leave:
+                // Twelve bytes: the reason, then the access point left.
+                if (body.Length != 12 || Load(body, 0) != 3)
+                {
+                    _ledger.Violation($"wifi firmware: an access point left in {body.Length} bytes");
+                    return BadArgument;
+                }
+
+                Leaves++;
+                if (on is not null)
+                {
+                    if (!body.Slice(4, 6).SequenceEqual(on.Address))
+                    {
+                        _ledger.Violation("wifi firmware: another access point left than the one the firmware is on");
+                    }
+
+                    // The firmware says the link is down, a few askings later, or as late as it is told to.
+                    byte[] left = on.Address;
+                    ForgetJoin();
+                    _soon.Clear();
+                    _soonKinds.Clear();
+                    byte[]? down = EventPacket(Link, Success, 3, 0, left, []);
+                    if (ReadsBeforeLeaveIsSaid == 0)
+                    {
+                        Soon(down, EventKind);
+                    }
+                    else
+                    {
+                        _late = down;
+                        _lateReads = ReadsBeforeLeaveIsSaid;
+                    }
+                }
+
+                return 0;
+            default:
+                return NotSupported;
+        }
+    }
+
+    /// <summary>A number the host wrote: four bytes.</summary>
+    private uint Word(string name, ReadOnlySpan<byte> value)
+    {
+        if (value.Length != 4)
+        {
+            _ledger.Violation($"wifi firmware: {name} written in {value.Length} bytes");
+            return 0;
+        }
+
+        return Load(value, 0);
+    }
+
+    private static byte[] Bytes(uint value)
+    {
+        return [(byte)value, (byte)(value >> 8), (byte)(value >> 16), (byte)(value >> 24)];
+    }
+
+    /// <summary>
+    /// The host orders a join. The order is checked against the layout this firmware takes
+    /// and against what the watch's own kernel sends for an access point it names with its
+    /// channel, and the security set before it against what that kernel sets for WPA2 with
+    /// a passphrase.
+    /// </summary>
+    private int StartJoin(ReadOnlySpan<byte> order)
+    {
+        JoinsAsked++;
+        LastJoinOrder = order.ToArray();
+        bool newer = !KnowsNoOwnVersion && (OwnMajor >= 17 || (OwnMajor == 16 && OwnMinor >= 1) || (OwnMajor == 14 && (OwnMinor == 2 || OwnMinor == 4)));
+        int start = newer ? 4 : 0;
+        int look = start + 36;
+        int association = look + 20 + (newer ? 4 : 0);
+        int length = association + 12 + 2;
+        if (order.Length != length)
+        {
+            _ledger.Violation($"wifi firmware: a join ordered in {order.Length} bytes, when the layout it takes has {length}");
+            return BadArgument;
+        }
+
+        // The watch's own kernel writes neither layout's version, and leaves the firmware the kind of look and the time away.
+        int nameLength = (int)Load(order, start);
+        bool asKernel = nameLength > 0 && nameLength <= 32;
+        for (int i = 0; i < start; i++)
+        {
+            asKernel &= order[i] == 0;
+        }
+
+        for (int i = look + 20; i < association; i++)
+        {
+            asKernel &= order[i] == 0;
+        }
+
+        for (int i = start + 4 + Math.Min(Math.Max(nameLength, 0), 32); i < look; i++)
+        {
+            asKernel &= order[i] == 0;
+        }
+
+        asKernel &= order[look] == 0xFF && order[look + 1] == 0 && order[look + 2] == 0 && order[look + 3] == 0;
+        asKernel &= Load(order, look + 4) == 16 && Load(order, look + 8) == 320 && Load(order, look + 12) == 400 && Load(order, look + 16) == 0xFFFFFFFF;
+        asKernel &= order[association + 6] == 0 && order[association + 7] == 0 && Load(order, association + 8) == 1;
+        if (!asKernel)
+        {
+            _ledger.Violation($"wifi firmware: a join ordered that is not the one the watch's own kernel orders (name of {nameLength}, look {order[look]:X} {Load(order, look + 4)} {Load(order, look + 8)} {Load(order, look + 12)})");
+            return BadArgument;
+        }
+
+        if (!IsUp)
+        {
+            return NotUp;
+        }
+
+        if (Infrastructure != 1)
+        {
+            _ledger.Violation($"wifi firmware: a join ordered with the kind of network set to {Infrastructure:X}");
+        }
+
+        if (JoinedTo is not null)
+        {
+            _ledger.Violation("wifi firmware: a join ordered while on an access point that was not left");
+        }
+
+        if (RefusesJoin)
+        {
+            return BadArgument;
+        }
+
+        ReadOnlySpan<byte> name = order.Slice(start + 4, nameLength);
+        ReadOnlySpan<byte> address = order.Slice(association, 6);
+        int channel = order[association + 12] | (order[association + 13] << 8);
+        ModelNetwork? found = null;
+        for (int i = 0; i < Air.Count && found is null; i++)
+        {
+            if (name.SequenceEqual(Air[i].Name) && address.SequenceEqual(Air[i].Address) && channel == Air[i].JoinChannelWord)
+            {
+                found = Air[i];
+            }
+        }
+
+        _soon.Clear();
+        _soonKinds.Clear();
+        _soonReads = 0;
+        if (SaysNothingOfJoin && (OnlyWrongWith < 0 || address[5] == OnlyWrongWith))
+        {
+            return 0;
+        }
+
+        bool wrong = found is not null && (OnlyWrongWith < 0 || found.Address[5] == OnlyWrongWith);
+        if (found is null || (wrong && AccessPointIsSilent))
+        {
+            // An access point that is not there, or does not answer: the join ends without a link.
+            Soon(EventPacket(JoinEnded, found is null ? NoNetwork : TimedOut, 0, 0, address.ToArray(), []), EventKind);
+            return 0;
+        }
+
+        // What the watch's own kernel sets before it joins a WPA2 network with a passphrase.
+        bool withPassphrase = found.Security.Length > 2 && found.Security[0] == 48;
+        if (withPassphrase && (KeyManagement != 0x80 || Authentication != 0 || Ciphers != 4 || _element.Length < 2 || _element[0] != 48 || _element[1] != _element.Length - 2))
+        {
+            _ledger.Violation($"wifi firmware: a join ordered with the security set to {KeyManagement:X} {Authentication:X} {Ciphers:X} and an element of {_element.Length} bytes");
+        }
+
+        Soon(EventPacket(Authenticated, Success, 0, 0, found.Address, []), EventKind);
+        if (wrong && AccessPointRefuses)
+        {
+            // Seventeen: an access point that has no room for one more station.
+            Soon(EventPacket(Associated, Failed, 17, 0, found.Address, []), EventKind);
+            Soon(EventPacket(JoinEnded, Failed, 0, 0, found.Address, []), EventKind);
+            return 0;
+        }
+
+        JoinedTo = found;
+        KeysGiven.Clear();
+        PortIsOpen = false;
+        _pairwiseIn = false;
+        _groupIn = false;
+        _trafficSent = false;
+        _lastMessageTaken = false;
+        AccessPoint.Associate(found, Address, AskedElement());
+        byte[]? first = withPassphrase && !(wrong && AccessPointSendsNoKeys) ? FromAccessPoint(found, AccessPoint.FirstMessage()) : null;
+        Soon(EventPacket(Associated, Success, 0, 0, found.Address, []), EventKind);
+        if (KeysBeforeLink)
+        {
+            Soon(first, DataKind);
+        }
+
+        if (EndsJoinBeforeLink)
+        {
+            Soon(EventPacket(JoinEnded, Success, 0, 0, found.Address, []), EventKind);
+        }
+
+        Soon(EventPacket(Link, Success, 0, 1, found.Address, []), EventKind);
+        if (!EndsJoinBeforeLink)
+        {
+            Soon(EventPacket(JoinEnded, Success, 0, 0, found.Address, []), EventKind);
+        }
+
+        byte[] someone = [0x02, 0x1A, 0x2B, 0x3C, 0x4D, 0x99];
+        for (int i = 0; i < PacketsBeforeKeys; i++)
+        {
+            Soon(Packet(0x0800, new byte[46], someone, Address), DataKind);
+        }
+
+        if (StrangerSendsKeyMessage && first is not null)
+        {
+            // The access point's own first message, as it would come from another address.
+            int carried = 4 + (WordsBeforePacket * 4) + 14;
+            Soon(Packet(KeyPacket, first.AsSpan(carried).ToArray(), someone, Address), DataKind);
+        }
+
+        if (!KeysBeforeLink)
+        {
+            Soon(first, DataKind);
+        }
+
+        if (wrong && DropsAfterLink)
+        {
+            // Two: an access point that no longer knows the station.
+            Soon(EventPacket(DeauthenticatedByThem, Success, 2, 0, found.Address, []), EventKind);
+            Soon(EventPacket(Link, Success, 2, 0, found.Address, []), EventKind);
+        }
+
+        if (wrong && LosesAccessPoint)
+        {
+            // One: the access point's beacons are heard no more.
+            Soon(EventPacket(Link, Success, 1, 0, found.Address, []), EventKind);
+        }
+
+        _awaitsAnswer = first is not null;
+        _unansweredReads = 0;
+        _sends = 0;
+        return 0;
+    }
+
+    /// <summary>The element the firmware asks the access point with: the host's, or one of its own making, which says one thing more of what the station can do.</summary>
+    private byte[] AskedElement()
+    {
+        byte[] asked = (byte[])_element.Clone();
+        if (AsksWithOwnElement && asked.Length >= 2)
+        {
+            asked[asked.Length - 2] |= 0x0C;
+        }
+
+        return asked;
+    }
+
+    /// <summary>What the firmware says of the association: the lengths of what it asked with and of the answer, and flags.</summary>
+    private int AssociationInfo(byte[] answer)
+    {
+        if (JoinedTo is null || answer.Length < 12)
+        {
+            return JoinedTo is null ? NotAssociated : BadArgument;
+        }
+
+        // The length of what it asked with counts four bytes that come before the elements.
+        Bytes(KeepsNoRequest ? 0 : (uint)(4 + RequestElements().Length)).CopyTo(answer, 0);
+        Bytes(6 + 8).CopyTo(answer, 4);
+        return 0;
+    }
+
+    /// <summary>The elements of the request: the network's name, the rates, the security, and what the station can do besides.</summary>
+    private byte[] RequestElements()
+    {
+        ModelNetwork? on = JoinedTo;
+        if (on is null)
+        {
+            return [];
+        }
+
+        List<byte> elements = [0, (byte)on.Name.Length];
+        elements.AddRange(on.Name);
+        elements.AddRange(new byte[] { 1, 4, 0x82, 0x84, 0x8B, 0x96 });
+        elements.AddRange(AskedElement());
+        elements.AddRange(new byte[] { 127, 8, 0, 0, 0, 0, 0, 0, 0, 0x40 });
+        return elements.ToArray();
+    }
+
+    /// <summary>The host gives a key: 164 bytes, as the watch's own kernel fills them.</summary>
+    private int TakeKey(ReadOnlySpan<byte> key)
+    {
+        ModelNetwork? on = JoinedTo;
+        if (key.Length != 164 || on is null)
+        {
+            _ledger.Violation($"wifi firmware: a key of {key.Length} bytes{(on is null ? " with no access point" : string.Empty)}");
+            return on is null ? NotAssociated : BadArgument;
+        }
+
+        // The station's last message must have been handed over before a key is: it would go out encrypted with it.
+        if (!_lastMessageTaken)
+        {
+            _ledger.Violation("wifi firmware: a key given before the station's last message of the exchange of keys");
+        }
+
+        uint index = Load(key, 0);
+        int length = (int)Load(key, 4);
+        bool forOne = key.Slice(156, 6).SequenceEqual(on.Address);
+        bool forAll = key.Slice(156, 6).SequenceEqual(new byte[6]);
+        bool filled = length == 16 && Load(key, 112) == 4 && Load(key, 116) == 0 && Load(key, 132) == 1 && (forOne || forAll);
+        for (int i = 8 + 16; i < 112 && filled; i++)
+        {
+            filled = key[i] == 0;
+        }
+
+        if (!filled)
+        {
+            _ledger.Violation($"wifi firmware: a key of {length} bytes for cipher {Load(key, 112)}, flags {Load(key, 116):X}, count kept {Load(key, 132)}, which is not as the watch's own kernel gives one");
+            return BadArgument;
+        }
+
+        if (RefusesKeys || (RefusesBroadcastKey && forAll))
+        {
+            return BadArgument;
+        }
+
+        KeysGiven.Add(key.ToArray());
+        ReadOnlySpan<byte> bytes = key.Slice(8, 16);
+        if (forOne)
+        {
+            // The key of what is sent to the station: number 0, a count that starts at 0.
+            _pairwiseIn = index == 0 && bytes.SequenceEqual(AccessPoint.TemporalKey) && Load(key, 140) == 0 && (key[144] | key[145]) == 0;
+        }
+        else
+        {
+            // The key of what is broadcast: the access point's own number, and where it is in its count.
+            byte[] sequence = AccessPoint.GroupSequence;
+            uint high = ((uint)sequence[5] << 24) | ((uint)sequence[4] << 16) | ((uint)sequence[3] << 8) | sequence[2];
+            _groupIn = index == (uint)AccessPoint.GroupIndex && bytes.SequenceEqual(AccessPoint.GroupKey) && Load(key, 140) == high && key[144] == sequence[0] && key[145] == sequence[1];
+        }
+
+        if (_pairwiseIn && _groupIn && !_trafficSent)
+        {
+            Broadcasts(on);
+        }
+
+        return 0;
+    }
+
+    /// <summary>What the network broadcasts reaches the host once both keys are the access point's: questions about addresses and packets of the internet's two kinds.</summary>
+    private void Broadcasts(ModelNetwork on)
+    {
+        _trafficSent = true;
+        byte[] everyone = [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF];
+        byte[] someone = [0x02, 0x1A, 0x2B, 0x3C, 0x4D, 0x99];
+        ushort[] types = [0x0806, 0x0800, 0x86DD, 0x0800, 0x0806, 0x0800, 0x88CC];
+        for (int i = 0; i < Traffic; i++)
+        {
+            Soon(Packet(types[i % types.Length], new byte[46], someone, everyone), DataKind);
+        }
+
+        if (DropsAfterKeys && (OnlyWrongWith < 0 || on.Address[5] == OnlyWrongWith))
+        {
+            Soon(EventPacket(DeauthenticatedByThem, Success, 2, 0, on.Address, []), EventKind);
+            Soon(EventPacket(Link, Success, 2, 0, on.Address, []), EventKind);
+        }
     }
 
     /// <summary>What the memory must hold for a firmware to start; null when it does.</summary>

@@ -40,6 +40,7 @@ internal sealed class ModelNetwork
         Signal = signal;
         Capability = capability;
         PrimaryChannel = primaryChannel;
+        Security = security;
 
         // A beacon's elements start with the name and the rates.
         List<byte> elements = [0, (byte)name.Length];
@@ -62,6 +63,12 @@ internal sealed class ModelNetwork
     public ushort Capability { get; }
 
     public byte[] Elements { get; }
+
+    /// <summary>The elements that say how it is secured, as its beacon has them.</summary>
+    public byte[] Security { get; }
+
+    /// <summary>The word a join names its channel with: the band, twenty megahertz, the channel its beacon is on.</summary>
+    public ushort JoinChannelWord => (ushort)((ChannelWord & 0xC000) | 0x1000 | (PrimaryChannel != 0 ? PrimaryChannel : ChannelWord & 0xFF));
 
     /// <summary>The networks the model hears when it is told nothing else: one of each kind a driver has to tell apart.</summary>
     public static List<ModelNetwork> Around()
