@@ -27,10 +27,10 @@ namespace GlieseOS;
 /// part for each thing it is about, under its name in brackets, a figure or a few a line.
 /// The devices and why one has no driver, the kernel (whether its timer calls back, which
 /// the network needs), the watch's clock beside the machine's with what it times (the alarms,
-/// the timer, the stopwatch), the network, the memory and what the apps and the store said
-/// last, the battery as its power chip says it, the touchscreen, the WiFi chip and its
-/// firmware, its radio with the networks the scan found, the join, the frames, the card's bus,
-/// in a build that reads the interrupt controller
+/// the timer, the stopwatch), what the face costs, the network, the memory and what the apps
+/// and the store said last, the battery as its power chip says it, the touchscreen, the WiFi
+/// chip and its firmware, its radio with the networks the scan found, the join, the frames,
+/// the card's bus, in a build that reads the interrupt controller
 /// (<c>-p:InterruptProbe=true</c>) what it held, then the stages the drivers named as they
 /// started. The last line is <see cref="End"/>: a report without it was cut on the way.
 /// <para>
@@ -74,6 +74,7 @@ internal static class DiagnosticsReport
         Part(report, "devices", WriteDevices);
         Part(report, "kernel", WriteKernel);
         Part(report, "clock", WriteClock);
+        Part(report, "face", WriteFace);
         Part(report, "network", WriteNetwork);
         Part(report, "apps", WriteApps);
         Part(report, "battery", WriteBattery);
@@ -129,12 +130,24 @@ internal static class DiagnosticsReport
     private static void WriteClock(StringBuilder report)
     {
         Line(report, $"machine: {Moment(DateTime.UtcNow)}");
-        Line(report, $"watch: {Moment(WatchClock.Now)}, {ClockText.Offset(WatchSettings.TimeOffset)}, {(WatchClock.IsSetByHand ? "set by hand" : WatchClock.IsFromNetwork ? "the network's" : "the machine's")}");
+        Line(report, $"watch: {Moment(WatchClock.Now)}, {ClockText.Offset(WatchSettings.TimeOffset)}, {(WatchClock.IsSetByHand ? "set by hand" : WatchClock.IsFromNetwork ? $"from {WatchClock.Server}" : "the machine's")}{(WatchClock.IsAutomatic ? string.Empty : ", no server asked")}");
         string next = Timekeeper.Alarms.Next(WatchClock.Now, out DateTime at) is null ? "none on" : $"next {Moment(at)}";
         Line(report, $"alarms: {Timekeeper.Alarms.Alarms.Count}, {next}");
         Line(report, $"timer: {Timekeeper.Timer.State}, {DurationText.Left(Timekeeper.Timer.Left(Timekeeper.Milliseconds))} left");
         Line(report, $"stopwatch: {(Timekeeper.Stopwatch.Running ? "running" : "stopped")}, {DurationText.Elapsed(Timekeeper.Stopwatch.Elapsed(Timekeeper.Milliseconds))}, {Timekeeper.Stopwatch.Laps.Count} laps");
         Line(report, $"ringing: {(Timekeeper.Ringer.Current is not Ring ring ? "nothing" : ring.Alarm is Alarm alarm ? $"alarm {Timekeeper.TimeOf(alarm)}" : "timer")}");
+    }
+
+    private static void WriteFace(StringBuilder report)
+    {
+        Line(report, $"wallpaper: {WatchSettings.Wallpaper}");
+        Line(report, $"last minute: {FaceFigures.Frames} frames, {FaceFigures.FrameMicroseconds} us each");
+        if (FaceFigures.Fractals > 0)
+        {
+            Line(report, $"fractals: {FaceFigures.Fractals} drawn");
+            Line(report, $"last: {FaceFigures.LastFractal}");
+            Line(report, $"slowest: {FaceFigures.SlowestFractal}");
+        }
     }
 
     private static string Moment(DateTime time)

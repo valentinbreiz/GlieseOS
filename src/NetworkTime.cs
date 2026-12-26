@@ -43,21 +43,24 @@ internal static class NetworkTime
 
     /// <summary>Asks each server in turn, and waits for its answer.</summary>
     /// <param name="utc">Takes the time now.</param>
+    /// <param name="server">Takes the name of the server that gave it.</param>
     /// <returns>False when none answered.</returns>
-    public static bool TryAsk(out DateTime utc)
+    public static bool TryAsk(out DateTime utc, out string server)
     {
         for (int i = 0; i < s_servers.Length; i++)
         {
             Address? address = Resolve(s_servers[i]);
             if (address is not null && TryAsk(address, out utc))
             {
-                Write($"from {s_servers[i]}");
+                server = s_servers[i];
+                Write($"from {server}");
                 return true;
             }
         }
 
         Write("no server answered");
         utc = default;
+        server = string.Empty;
         return false;
     }
 

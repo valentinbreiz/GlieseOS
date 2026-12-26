@@ -4,7 +4,8 @@
      under it. Program.cs fills every page from the system's settings, and changes them as the
      finger does; the dialogs open over the screen when it asks.
      This is PegasiOS's file with what the watch has of its own: the time and the date can be
-     set, and two switches say what they change on a watch. -->
+     set, or taken from the network, a switch says what it changes on a watch, and the face
+     has a wallpaper, chosen on a page under Personalization. -->
 <Screen title="Settings" onBack="back">
   <Page id="sections">
     <ListBox id="sections-list" fill="true" onTap="open" />
@@ -18,12 +19,18 @@
       <Row label="Apps in the accent">
         <Switch id="accent-tiles" onChange="accent-tiles" />
       </Row>
-      <Row label="Picture on the face">
-        <Switch id="wallpaper" onChange="wallpaper" />
-      </Row>
+      <Row id="wallpaper" label="Wallpaper" onClick="wallpapers" />
     </Card>
   </Page>
+  <Page id="wallpapers" title="Wallpaper">
+    <ListBox id="wallpapers-list" fill="true" onTap="wallpaper" />
+  </Page>
   <Page id="time" title="Date &amp; time">
+    <Card>
+      <Row label="Network time (NTP)">
+        <Switch id="network-time" onChange="network-time" />
+      </Row>
+    </Card>
     <Card>
       <Row id="now" label="Time" onClick="edit-time" />
       <Row id="today" label="Date" onClick="edit-date" />
@@ -34,6 +41,7 @@
         <Switch id="clock24" onChange="clock24" />
       </Row>
     </Card>
+    <Label id="time-note" color="dim" wrap="true" />
   </Page>
   <Page id="zones" title="Time zone">
     <ListBox id="zones-list" fill="true" onTap="zone" />

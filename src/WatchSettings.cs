@@ -10,8 +10,8 @@ namespace GlieseOS;
 /// watch restarts, whatever app is opened or left meanwhile.
 /// <para>
 /// Each changes the watch itself. The accent: the skin's pictures are painted in it, and the
-/// shapes the watch draws take it. The colors of the apps in their list, and the picture on the
-/// face, which are the phone's tiles and its picture on Start. The time zone and the way the
+/// shapes the watch draws take it. The colors of the apps in their list, and the wallpaper of
+/// the face, which are the phone's tiles and its picture on Start. The time zone and the way the
 /// hours are counted, on every clock of the watch (<see cref="WatchClock"/>). The network
 /// address: the watch takes it on its network (<see cref="WatchNetwork"/>).
 /// </para>
@@ -36,8 +36,8 @@ internal static class WatchSettings
     /// <summary>Whether every app of the list is in the accent. They take three colors in turn otherwise.</summary>
     public static bool AccentTiles { get; set; } = true;
 
-    /// <summary>Whether the face shows its picture behind the time.</summary>
-    public static bool Wallpaper { get; set; }
+    /// <summary>What the face shows behind the time, once it comes back.</summary>
+    public static FaceWallpaper Wallpaper { get; private set; }
 
     /// <summary>The time zone, as its difference with UTC in minutes.</summary>
     public static int TimeOffset { get; private set; }
@@ -85,6 +85,13 @@ internal static class WatchSettings
         Log.WriteString("[GlieseOS] accent ");
         Log.WriteString(s_accentNames[index]);
         Log.WriteString("\n");
+    }
+
+    /// <summary>Gives the face another wallpaper.</summary>
+    public static void SetWallpaper(FaceWallpaper wallpaper)
+    {
+        Wallpaper = wallpaper;
+        Log.WriteString($"[GlieseOS] wallpaper {wallpaper}\n");
     }
 
     /// <summary>Has every clock of the watch show the time of another time zone.</summary>

@@ -37,7 +37,8 @@ internal static class WatchNetwork
     private static AddressSettings s_taken = AddressSettings.Default;
     private static IPConfig? s_shown;
 
-    /// <summary>When the time was last asked for, in Stopwatch ticks, 0 before the first time.</summary>
+    /// <summary>Whether the time is to be asked for now, and when it last was, in Stopwatch ticks.</summary>
+    private static volatile bool s_timeWanted = true;
     private static long s_timeAsked;
 
     /// <summary>How the watch is on its network now. It is another object each time something of it changed.</summary>
@@ -74,6 +75,12 @@ internal static class WatchNetwork
     public static void Use(AddressSettings setting)
     {
         s_wanted = setting;
+    }
+
+    /// <summary>Has the watch ask a server for the time as soon as it is on its network, though one gave it already. Nothing is waited for.</summary>
+    public static void WantTime()
+    {
+        s_timeWanted = true;
     }
 
     private static void Run()
@@ -141,17 +148,19 @@ internal static class WatchNetwork
         return LookMilliseconds;
     }
 
-    /// <summary>Asks the network for the time until it is known: at once, then every so often.</summary>
+    /// <summary>Asks the network for the time when it is wanted, then every so often until it is known, unless the watch is told not to.</summary>
     private static void AskTime()
     {
-        if (WatchClock.IsFromNetwork || (s_timeAsked != 0 && Stopwatch.GetElapsedTime(s_timeAsked).TotalMilliseconds < AskTimeAgainMilliseconds))
+        bool again = !WatchClock.IsFromNetwork && Stopwatch.GetElapsedTime(s_timeAsked).TotalMilliseconds >= AskTimeAgainMilliseconds;
+        if (!WatchClock.IsAutomatic || !(s_timeWanted || again))
         {
             return;
         }
 
-        if (NetworkTime.TryAsk(out DateTime utc))
+        s_timeWanted = false;
+        if (NetworkTime.TryAsk(out DateTime utc, out string server))
         {
-            WatchClock.TakeNetworkTime(utc);
+            WatchClock.TakeNetworkTime(utc, server);
         }
 
         s_timeAsked = Stopwatch.GetTimestamp();
