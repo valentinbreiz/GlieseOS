@@ -2,17 +2,22 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using GlieseOS.Drivers.Sdio;
+using GlieseOS.Drivers.Wifi.Wpa;
 
 namespace GlieseOS.Drivers.Wifi;
 
 /// <summary>
 /// The chip as a station: what its firmware is asked once it runs, so that it looks for
-/// networks. The firmware is told which of its events the host wants, its radio is brought
-/// up, and a scan is ordered; the networks come back one an event.
+/// networks and joins one. The firmware is told which of its events the host wants, its
+/// radio is brought up, and a scan is ordered; the networks come back one an event. A join
+/// is the network's security set in the firmware, an order that names an access point, and
+/// then the exchange of keys with that access point, which this host does itself
+/// (<see cref="WpaHandshake"/>): the firmware carries its messages and takes the keys.
 /// <para>
-/// Nothing waits for an interrupt: the chip is asked for frames until the scan is over or
-/// its time is up. The firmware's events come as packets among the network's own; the ones
-/// that are no event are counted and dropped, since no network is joined.
+/// Nothing waits for an interrupt: the chip is asked for frames until what is waited for
+/// came or its time is up. The firmware's events come as packets among the network's own.
+/// Of the network's, only the messages of the exchange of keys are read; the others are
+/// counted, since nothing above this driver takes them yet.
 /// </para>
 /// </summary>
 internal sealed class BcmStation
@@ -55,19 +60,76 @@ internal sealed class BcmStation
     private const uint ScanWaitMicroseconds = 12000000;
     private const uint ScanStepMicroseconds = 2000;
 
+    /// <summary>
+    /// How long a link is waited for once the firmware was asked to join, how long the
+    /// access point's keys are, how long the network is listened to once they are in, and
+    /// how long the firmware is given to say all it has to after a join is left.
+    /// </summary>
+    private const uint LinkWaitMicroseconds = 10000000;
+    private const uint KeysWaitMicroseconds = 8000000;
+    private const uint ListenMicroseconds = 3000000;
+    private const uint QuietMicroseconds = 100000;
+    private const uint JoinStepMicroseconds = 2000;
+
+    /// <summary>How long the firmware is given to take a packet, and to send the last message before it is given keys when it does not hold them back itself.</summary>
+    private const uint SendWaitMicroseconds = 500000;
+    private const uint LastMessageMicroseconds = 50000;
+
+    /// <summary>How many access points of the network's name are tried, the strongest first.</summary>
+    private const int MostTries = 3;
+
+    /// <summary>The reason a station gives an access point it leaves of itself.</summary>
+    private const uint Leaving = 3;
+
+    /// <summary>The types of the network's packets that are counted by name.</summary>
+    private const ushort AddressQuestion = 0x0806;
+    private const ushort Internet = 0x0800;
+    private const ushort NewerInternet = 0x86DD;
+
+    /// <summary>How many events of a join are named in its trace.</summary>
+    private const int MostEventsNamed = 9;
+
+    /// <summary>The events asked for besides a scan's: the ones that say how a join goes.</summary>
+    private static readonly uint[] s_joinEvents =
+    [
+        BcmEvent.JoinEnded,
+        BcmEvent.Joining,
+        BcmEvent.Authenticated,
+        BcmEvent.Deauthenticated,
+        BcmEvent.DeauthenticatedByThem,
+        BcmEvent.Associated,
+        BcmEvent.Disassociated,
+        BcmEvent.DisassociatedByThem,
+        BcmEvent.Link,
+        BcmEvent.Pruned,
+        BcmEvent.FirmwareKeys,
+    ];
+
     private readonly BcmFrames _frames;
     private readonly BcmControl _control;
     private readonly IDelay _delay;
     private readonly IDriverLog _log;
+    private readonly Func<long>? _clock;
+    private readonly List<byte[]> _keyMessages = [];
+    private readonly List<byte[]> _leftBehind = [];
 
     private ushort _scanNumber;
+    private bool _linked;
+    private string? _ended;
+    private bool _holdsKeys;
+    private ulong _stirred;
+    private int _eventsNamed;
+    private bool _otherSaid;
+    private bool _leaving;
 
-    public BcmStation(BcmFrames frames, BcmControl control, IDelay delay, IDriverLog log)
+    /// <param name="clock">A count that goes on by itself, the faster the better; null where there is none. It only makes a join's number hard to draw twice.</param>
+    public BcmStation(BcmFrames frames, BcmControl control, IDelay delay, IDriverLog log, Func<long>? clock = null)
     {
         _frames = frames;
         _control = control;
         _delay = delay;
         _log = log;
+        _clock = clock;
     }
 
     /// <summary>Whether the firmware's radio was brought up.</summary>
@@ -105,6 +167,45 @@ internal sealed class BcmStation
     /// <summary>What the last event or result that did not check failed on; empty when all did.</summary>
     public string LastBad { get; private set; } = string.Empty;
 
+    /// <summary>How far the last join got, and why it went no further; null when it went all the way or none was tried.</summary>
+    public WifiJoinStep JoinStep { get; private set; }
+
+    public string? JoinFailure { get; private set; }
+
+    /// <summary>The access point the last join asked for, how many were tried, and how long the link took, not counting the time the bus took.</summary>
+    public WifiNetwork? JoinTarget { get; private set; }
+
+    public int JoinTries { get; private set; }
+
+    public uint LinkMilliseconds { get; private set; }
+
+    /// <summary>The events of the last try, each as its number and how it went.</summary>
+    public string JoinEvents { get; private set; } = string.Empty;
+
+    /// <summary>The layout of a join's order the firmware takes, and the version of its own it follows from; empty when the firmware did not say.</summary>
+    public int JoinLayout { get; private set; }
+
+    public string FirmwareOwnVersion { get; private set; } = string.Empty;
+
+    /// <summary>The exchange of keys of the last try, the messages sent in it, and whether the firmware opened the port after it.</summary>
+    public WpaHandshake? Handshake { get; private set; }
+
+    public int KeyMessagesSent { get; private set; }
+
+    public bool PortIsOpen { get; private set; }
+
+    /// <summary>The network's packets that came once the keys were in, and the ones among them that ask who has an address, and of each of the internet's two kinds.</summary>
+    public int PacketsAfterKeys { get; private set; }
+
+    public int AddressQuestions { get; private set; }
+
+    public int InternetPackets { get; private set; }
+
+    public int NewerInternetPackets { get; private set; }
+
+    /// <summary>How strong the firmware hears the access point it joined, in dBm; 0 when it did not say.</summary>
+    public int LinkSignal { get; private set; }
+
     /// <summary>Whether the firmware names a capability, a whole word of what it says it can do.</summary>
     public bool Can(string capability)
     {
@@ -139,6 +240,11 @@ internal sealed class BcmStation
         asked[MaskCommandAt] = ReplaceMask;
         asked[MaskLengthAt] = MaskLength;
         asked[MaskHeaderLength + ((int)BcmEvent.ScanResult / 8)] |= (byte)(1 << ((int)BcmEvent.ScanResult % 8));
+        for (int i = 0; i < s_joinEvents.Length; i++)
+        {
+            asked[MaskHeaderLength + ((int)s_joinEvents[i] / 8)] |= (byte)(1 << ((int)s_joinEvents[i] % 8));
+        }
+
         failure = _control.Set(MaskVariable, asked);
         if (failure is not null)
         {
@@ -259,6 +365,651 @@ internal sealed class BcmStation
         }
 
         return failure;
+    }
+
+    /// <summary>
+    /// Joins the network the watch was told, on the access point the last scan heard best,
+    /// then on the next when that one does not take it: the firmware is asked for the link,
+    /// the keys are exchanged with the access point and given to the chip, and the network
+    /// is listened to for a moment.
+    /// </summary>
+    /// <param name="ownAddress">The address the firmware has on a network.</param>
+    /// <returns>Null once the keys are in and the access point kept the station, else why not.</returns>
+    public string? Join(WifiKnownNetwork known, byte[] ownAddress)
+    {
+        // The firmware is on one access point at a time: the one an earlier join left it on is left first.
+        _leftBehind.Clear();
+        if (JoinStep == WifiJoinStep.Joined && JoinTarget is not null)
+        {
+            Leave(JoinTarget);
+        }
+
+        JoinStep = WifiJoinStep.NotHeard;
+        JoinFailure = null;
+        JoinTarget = null;
+        JoinTries = 0;
+        Handshake = null;
+        KeyMessagesSent = 0;
+        PortIsOpen = false;
+
+        // Only WPA2 with a passphrase is joined, on an access point that also takes it.
+        List<WifiNetwork> heard = [];
+        string other = string.Empty;
+        for (int i = 0; i < Networks.Count; i++)
+        {
+            WifiNetwork network = Networks[i];
+            if (!network.NameBytes.AsSpan().SequenceEqual(known.Name))
+            {
+                continue;
+            }
+
+            if (network.Security is WifiSecurity.Wpa2 or WifiSecurity.Wpa2OrWpa3)
+            {
+                heard.Add(network);
+            }
+            else
+            {
+                other = network.SecurityText;
+            }
+        }
+
+        string? failure = heard.Count != 0 ? null : other.Length == 0 ? "the network to join was not heard" : $"the network to join is {other}, which is not joined yet";
+        if (failure is null)
+        {
+            JoinStep = WifiJoinStep.Refused;
+            failure = Prepare();
+        }
+
+        if (failure is not null)
+        {
+            JoinFailure = failure;
+            return failure;
+        }
+
+        // The network's key is the same for each of its access points.
+        _log.Stage("key: the network's key");
+        byte[] master = WpaKeys.Master(known.Passphrase, known.Name);
+        int tries = Math.Min(heard.Count, MostTries);
+        for (int i = 0; i < tries; i++)
+        {
+            JoinTries = i + 1;
+            failure = JoinOne(heard[i], master, ownAddress);
+            if (failure is null)
+            {
+                break;
+            }
+
+            // An access point that was asked is left before the next is: the firmware is on one at a time.
+            if (JoinStep >= WifiJoinStep.Asked)
+            {
+                Leave(heard[i]);
+            }
+
+            if (i + 1 < tries)
+            {
+                _log.Stage($"join: {failure}");
+            }
+        }
+
+        Array.Clear(master);
+        JoinFailure = failure;
+        return failure;
+    }
+
+    /// <summary>What is asked of the firmware once, before any join.</summary>
+    private string? Prepare()
+    {
+        // Which layout of the order: from the version of its own the firmware gives. One
+        // that does not say takes the first, as the watch's own kernel goes on.
+        byte[] version = new byte[ShortAnswerLength];
+        string? unread = _control.Get(BcmJoin.VersionVariable, version);
+        if (unread is null)
+        {
+            JoinLayout = BcmJoin.LayoutFor(version);
+            FirmwareOwnVersion = BcmJoin.VersionText(version);
+        }
+        else
+        {
+            _log.Stage($"wl: {unread}");
+        }
+
+        _log.Stage($"wl: joins in layout {JoinLayout}, own version {FirmwareOwnVersion}");
+
+        // A network with an access point, which the watch's own kernel says before anything else.
+        string? failure = _control.Order(BcmJoin.SetInfrastructure, "infra", BcmJoin.Number(1));
+        if (failure is not null)
+        {
+            return failure;
+        }
+
+        // These three are this driver's own choices, and a firmware that refuses one is
+        // only said: the radio always listening, since nothing wakes the chip yet; no move
+        // to another access point by itself, since a move needs keys exchanged again; and
+        // keys held back until the last message of the exchange has left.
+        Say(_control.Order(BcmJoin.SetPowerSave, "pm", BcmJoin.Number(0)));
+        Say(_control.Set(BcmJoin.RoamingOffVariable, BcmJoin.Number(1)));
+        string? notHeld = _control.Set(BcmJoin.KeyAfterLastMessageVariable, BcmJoin.Number(1));
+        _holdsKeys = notHeld is null;
+        Say(notHeld);
+        return null;
+    }
+
+    /// <summary>One try: an access point asked for, its link waited for, the keys exchanged and given to the chip.</summary>
+    private string? JoinOne(WifiNetwork network, byte[] master, byte[] ownAddress)
+    {
+        JoinTarget = network;
+        JoinStep = WifiJoinStep.Refused;
+        JoinEvents = string.Empty;
+        _eventsNamed = 0;
+        _otherSaid = false;
+        _linked = false;
+        _ended = null;
+        _keyMessages.Clear();
+        Handshake = null;
+        _log.Stage($"join: channel {network.Channel}, {network.Signal} dBm");
+        byte[] theirs = RsnElement.In(network.Elements).ToArray();
+        byte[]? ours = RsnElement.Ours(theirs, out string why);
+        if (ours is null)
+        {
+            return $"not joined: {why}";
+        }
+
+        // The security, in the order the watch's own kernel sets it, each a stop when refused.
+        string? failure = Set(BcmJoin.KeyManagementVariable, BcmJoin.Wpa2Either) ?? Set(BcmJoin.AuthenticationVariable, BcmJoin.OpenAuthentication) ?? Set(BcmJoin.CiphersVariable, BcmJoin.AesCipher);
+        if (failure is not null)
+        {
+            return failure;
+        }
+
+        // This station does not protect frames of management: a firmware that has it on is told so, and one that does not know the question goes on.
+        byte[] answer = new byte[ShortAnswerLength];
+        string? unread = _control.Get(BcmJoin.ProtectionVariable, answer);
+        if (unread is not null)
+        {
+            _log.Stage($"wl: {unread}");
+        }
+        else if (BcmJoin.Load32(answer, 0) != 0)
+        {
+            Say(_control.Set(BcmJoin.ProtectionVariable, BcmJoin.Number(0)));
+        }
+
+        failure = Set(BcmJoin.KeyManagementVariable, BcmJoin.Wpa2Passphrase) ?? _control.Set(BcmJoin.ElementVariable, ours) ?? _control.Set(BcmJoin.Variable, BcmJoin.Order(JoinLayout, network));
+        if (failure is not null)
+        {
+            return failure;
+        }
+
+        JoinStep = WifiJoinStep.Asked;
+        uint waited = 0;
+        while (!_linked && _ended is null && waited < LinkWaitMicroseconds)
+        {
+            failure = Pump();
+            if (failure is not null)
+            {
+                return failure;
+            }
+
+            if (!_linked && _ended is null)
+            {
+                _delay.Wait(JoinStepMicroseconds);
+                waited += JoinStepMicroseconds;
+            }
+        }
+
+        LinkMilliseconds = waited / 1000;
+        _log.Stage($"join: {(JoinEvents.Length == 0 ? "no event" : JoinEvents)}, {LinkMilliseconds} ms");
+        if (_ended is not null)
+        {
+            return _ended;
+        }
+
+        if (!_linked)
+        {
+            return _frames.FirmwareHasStopped ? "the firmware stopped during the join" : $"no link after {LinkMilliseconds} ms";
+        }
+
+        JoinStep = WifiJoinStep.Linked;
+        failure = ExchangeKeys(network, master, ownAddress, RequestElement(ours) ?? ours, theirs);
+        if (failure is not null)
+        {
+            return failure;
+        }
+
+        JoinStep = WifiJoinStep.Joined;
+        return Listen(network, ownAddress);
+    }
+
+    /// <summary>The exchange of keys with the access point, and the keys given to the chip.</summary>
+    /// <param name="sent">The element the firmware asked the access point with.</param>
+    /// <param name="theirs">The element the access point's beacon says its security in.</param>
+    private string? ExchangeKeys(WifiNetwork network, byte[] master, byte[] ownAddress, byte[] sent, byte[] theirs)
+    {
+        WpaHandshake handshake = new(master, ownAddress, network.Address, sent, theirs, Nonce(ownAddress, network));
+        Handshake = handshake;
+        KeyMessagesSent = 0;
+        bool keysIn = false;
+        uint waited = 0;
+        string? failure = null;
+        while (!keysIn && failure is null && _ended is null && handshake.Step != WpaStep.Failed && waited < KeysWaitMicroseconds)
+        {
+            failure = AnswerKeyMessages(handshake, network, ownAddress);
+            if (failure is null && handshake.HasNewKeys)
+            {
+                failure = GiveKeys(handshake, network);
+                keysIn = failure is null;
+            }
+
+            if (failure is null && !keysIn)
+            {
+                failure = Pump();
+                if (_keyMessages.Count == 0)
+                {
+                    _delay.Wait(JoinStepMicroseconds);
+                    waited += JoinStepMicroseconds;
+                }
+            }
+        }
+
+        string passedOver = handshake.PassedOver == 0 ? string.Empty : $", {handshake.PassedOver} passed over ({handshake.LastPassedOver})";
+        _log.Stage($"key: {handshake.Firsts} first, {handshake.Thirds} third, {KeyMessagesSent} sent{passedOver}");
+        if (keysIn)
+        {
+            _log.Stage($"key: in, broadcast key {handshake.GroupIndex}, port {(PortIsOpen ? "open" : "not opened")}");
+        }
+
+        if (failure is not null)
+        {
+            return failure;
+        }
+
+        if (handshake.Step == WpaStep.Failed)
+        {
+            return handshake.Failure;
+        }
+
+        // An access point that sends its first message and never its keys did not find the
+        // station's check to be its own: the passphrase is not the network's.
+        string hint = handshake.Firsts != 0 && handshake.Thirds == 0 && handshake.PassedOver == 0 ? ": is the passphrase the network's?" : string.Empty;
+        if (_ended is not null)
+        {
+            return $"{_ended}{hint}";
+        }
+
+        return keysIn ? null : $"no keys after {waited / 1000} ms{hint}";
+    }
+
+    /// <summary>Gives the exchange each message that came, and sends what it answers.</summary>
+    private string? AnswerKeyMessages(WpaHandshake handshake, WifiNetwork network, byte[] ownAddress)
+    {
+        while (_keyMessages.Count > 0)
+        {
+            byte[] message = _keyMessages[0];
+            _keyMessages.RemoveAt(0);
+            byte[]? answer = handshake.Take(message);
+            if (answer is null)
+            {
+                continue;
+            }
+
+            // The firmware says in its frames how many it takes: it is asked until it takes a packet.
+            for (uint waited = 0; !_frames.CanSendData && waited < SendWaitMicroseconds; waited += JoinStepMicroseconds)
+            {
+                string? failure = Pump();
+                if (failure is not null)
+                {
+                    return failure;
+                }
+
+                _delay.Wait(JoinStepMicroseconds);
+            }
+
+            if (!_frames.CanSendData)
+            {
+                return "the firmware takes no packet";
+            }
+
+            SdioStatus status = _frames.SendData(BcmPacket.ToSend(network.Address, ownAddress, EapolKey.PacketType, BcmPacket.ControlPriority, answer));
+            if (status != SdioStatus.Done)
+            {
+                return $"a message of the keys' exchange was not sent ({status})";
+            }
+
+            KeyMessagesSent++;
+        }
+
+        return null;
+    }
+
+    /// <summary>Gives the chip the keys the exchange gave, and has the firmware open the port.</summary>
+    private string? GiveKeys(WpaHandshake handshake, WifiNetwork network)
+    {
+        // The last message must leave before the key it would otherwise be encrypted with
+        // is in: a firmware that does not hold keys back itself is given the time to send it.
+        if (!_holdsKeys)
+        {
+            _delay.Wait(LastMessageMicroseconds);
+        }
+
+        // The key of what is sent to this station first, then the one of what is broadcast,
+        // then the ciphers read and written back with AES among them, as the watch's own kernel does.
+        string? failure = _control.Set(BcmJoin.KeyVariable, BcmJoin.Key(0, handshake.PairwiseKey, network.Address, new byte[WpaHandshake.SequenceLength]));
+        if (failure is not null)
+        {
+            return $"the station's key, {failure}";
+        }
+
+        failure = _control.Set(BcmJoin.KeyVariable, BcmJoin.Key(handshake.GroupIndex, handshake.GroupKey, default, handshake.GroupSequence));
+        if (failure is not null)
+        {
+            return $"the broadcast key, {failure}";
+        }
+
+        byte[] answer = new byte[ShortAnswerLength];
+        failure ??= _control.Get(BcmJoin.CiphersVariable, answer);
+        failure ??= Set(BcmJoin.CiphersVariable, BcmJoin.Load32(answer, 0) | BcmJoin.AesCipher);
+        if (failure is not null)
+        {
+            return failure;
+        }
+
+        handshake.KeysGiven();
+
+        // The watch's own system then has the firmware let the network's packets through.
+        string? closed = _control.Order(BcmJoin.OpenPort, "port", network.Address);
+        PortIsOpen = closed is null;
+        Say(closed);
+        return null;
+    }
+
+    /// <summary>Listens to the network once the keys are in: an access point that did not get the last message sends its keys again or lets the station go, and what the network broadcasts shows the keys decrypt.</summary>
+    private string? Listen(WifiNetwork network, byte[] ownAddress)
+    {
+        PacketsAfterKeys = 0;
+        AddressQuestions = 0;
+        InternetPackets = 0;
+        NewerInternetPackets = 0;
+        string? failure = null;
+        uint waited = 0;
+        for (; failure is null && _ended is null && waited < ListenMicroseconds; waited += JoinStepMicroseconds)
+        {
+            failure = Pump() ?? AnswerKeyMessages(Handshake!, network, ownAddress);
+            _delay.Wait(JoinStepMicroseconds);
+        }
+
+        _log.Stage($"net: {PacketsAfterKeys} packets in {waited / 1000} ms, {AddressQuestions} arp {InternetPackets} ip {NewerInternetPackets} ip6");
+        if (failure is not null)
+        {
+            return failure;
+        }
+
+        if (_ended is not null)
+        {
+            JoinStep = WifiJoinStep.Left;
+            return $"{_ended}, after the keys";
+        }
+
+        // What the firmware itself says of the link: neither stops anything.
+        byte[] answer = new byte[BcmJoin.ValueWithAddressLength];
+        string? unread = _control.Ask(BcmJoin.GetSignal, "rssi", answer);
+        if (unread is null)
+        {
+            LinkSignal = (int)BcmJoin.Load32(answer, 0);
+        }
+
+        Say(unread);
+        Array.Clear(answer);
+        unread = _control.Ask(BcmJoin.GetAccessPoint, "bssid", answer.AsSpan(0, BcmPacket.AddressLength));
+        if (unread is null && !answer.AsSpan(0, BcmPacket.AddressLength).SequenceEqual(network.Address))
+        {
+            unread = "the firmware names another access point";
+        }
+
+        Say(unread);
+        _log.Stage($"join: on, {LinkSignal} dBm");
+        return null;
+    }
+
+    /// <summary>Leaves the access point a try asked for, and lets the firmware say what it has to about it.</summary>
+    private void Leave(WifiNetwork network)
+    {
+        _leftBehind.Add(network.Address);
+        Say(_control.Order(BcmJoin.Leave, "leave", BcmJoin.ValueWithAddress(Leaving, network.Address)));
+
+        // What the firmware says of the leaving itself is no part of the try's events.
+        _leaving = true;
+        for (uint waited = 0; waited < QuietMicroseconds; waited += JoinStepMicroseconds)
+        {
+            if (Pump() is not null)
+            {
+                break;
+            }
+
+            _delay.Wait(JoinStepMicroseconds);
+        }
+
+        _leaving = false;
+        _keyMessages.Clear();
+    }
+
+    /// <summary>The element the firmware asked the access point with, when it is not the one it was given; null when it is, or when the firmware does not say.</summary>
+    private byte[]? RequestElement(byte[] ours)
+    {
+        byte[] answer = new byte[BcmJoin.AssociationLength];
+        string? unread = _control.Get(BcmJoin.AssociationVariable, answer);
+        int length = unread is null ? BcmJoin.RequestElementsLength(answer) : 0;
+        if (unread is null && length != 0)
+        {
+            Array.Clear(answer);
+            unread = _control.Get(BcmJoin.RequestVariable, answer);
+        }
+
+        if (unread is not null)
+        {
+            _log.Stage($"wl: {unread}");
+            return null;
+        }
+
+        ReadOnlySpan<byte> sent = RsnElement.In(answer.AsSpan(0, length));
+        if (sent.IsEmpty)
+        {
+            _log.Stage($"join: no element in the {length} bytes the firmware asked with");
+            return null;
+        }
+
+        if (sent.SequenceEqual(ours))
+        {
+            return null;
+        }
+
+        _log.Stage($"join: asked with its own element, {sent.Length} bytes");
+        return sent.ToArray();
+    }
+
+    /// <summary>Asks the chip for frames and sorts the packets that came.</summary>
+    /// <returns>Null, or the failure of the bus.</returns>
+    private string? Pump()
+    {
+        SdioStatus status = _frames.Poll();
+        if (status != SdioStatus.Done)
+        {
+            return $"the chip's frames failed ({status})";
+        }
+
+        for (byte[]? content = _frames.TakePacket(); content is not null; content = _frames.TakePacket())
+        {
+            Stir();
+            Sort(content);
+        }
+
+        return null;
+    }
+
+    /// <summary>One packet from the firmware during a join: an event, a message of the exchange of keys, or a packet of the network's.</summary>
+    private void Sort(byte[] content)
+    {
+        BcmEvent? read = BcmEvent.Read(content, out bool isEvent, out string why);
+        if (read is not null)
+        {
+            Events++;
+            TakeJoinEvent(read);
+            return;
+        }
+
+        if (why.Length != 0)
+        {
+            BadEvents++;
+            LastBad = why;
+            return;
+        }
+
+        if (isEvent)
+        {
+            return;
+        }
+
+        ReadOnlySpan<byte> packet = content.AsSpan(BcmPacket.Start(content, out _));
+        ushort type = BcmPacket.TypeOf(packet);
+        WifiNetwork? target = JoinTarget;
+        if (type == EapolKey.PacketType && target is not null && packet.Slice(BcmPacket.SourceAt, BcmPacket.AddressLength).SequenceEqual(target.Address))
+        {
+            _keyMessages.Add(packet.Slice(BcmPacket.HeaderLength).ToArray());
+            return;
+        }
+
+        if (JoinStep != WifiJoinStep.Joined)
+        {
+            // The first packet that came before the keys and is no message of the exchange is said: its type and where it came from.
+            OtherPackets++;
+            if (!_otherSaid)
+            {
+                _otherSaid = true;
+                ReadOnlySpan<byte> source = packet.Slice(BcmPacket.SourceAt, BcmPacket.AddressLength);
+                _log.Stage($"net: {type:X4} from ..{source[3]:X2}:{source[4]:X2}:{source[5]:X2} before the keys");
+            }
+
+            return;
+        }
+
+        PacketsAfterKeys++;
+        switch (type)
+        {
+            case AddressQuestion:
+                AddressQuestions++;
+                break;
+            case Internet:
+                InternetPackets++;
+                break;
+            case NewerInternet:
+                NewerInternetPackets++;
+                break;
+        }
+    }
+
+    /// <summary>What an event says of the join that runs, as the watch's own kernel reads it.</summary>
+    private void TakeJoinEvent(BcmEvent read)
+    {
+        if (read.Number == BcmEvent.ScanResult || _leaving)
+        {
+            return;
+        }
+
+        // What comes late about an access point that was left says nothing of the one asked for now.
+        WifiNetwork? target = JoinTarget;
+        for (int i = 0; i < _leftBehind.Count; i++)
+        {
+            if (read.Address.AsSpan().SequenceEqual(_leftBehind[i]) && (target is null || !read.Address.AsSpan().SequenceEqual(target.Address)))
+            {
+                return;
+            }
+        }
+
+        bool up = read.Number == BcmEvent.Link && (read.Flags & BcmEvent.LinkUp) != 0;
+        if (_eventsNamed++ < MostEventsNamed)
+        {
+            string how = read.Number == BcmEvent.Link ? (up ? "+" : "-") : read.Status != 0 || read.Reason != 0 ? $"/{read.Status}/{read.Reason}" : string.Empty;
+            JoinEvents = $"{JoinEvents}{(JoinEvents.Length == 0 ? string.Empty : " ")}{read.Number}{how}";
+        }
+
+        switch (read.Number)
+        {
+            case BcmEvent.Link:
+                // A link that comes up is the join done; one that goes down ends it, as an access point's goodbye does.
+                if (up)
+                {
+                    _linked = true;
+                }
+                else
+                {
+                    _ended ??= $"the link went down (reason {read.Reason})";
+                }
+
+                break;
+            case BcmEvent.Deauthenticated:
+            case BcmEvent.DeauthenticatedByThem:
+            case BcmEvent.DisassociatedByThem:
+                _ended ??= $"the access point let the station go (reason {read.Reason})";
+                break;
+            case BcmEvent.JoinEnded:
+                // Said well, it says nothing more than the link does.
+                if (read.Status != BcmEvent.Success)
+                {
+                    _ended ??= read.Status == BcmEvent.NoNetwork ? "the firmware did not find the access point" : read.Status == BcmEvent.TimedOut ? "the access point did not answer" : $"the join ended with {read.Status}";
+                }
+
+                break;
+        }
+    }
+
+    /// <summary>
+    /// The number this station draws for a join, 32 bytes. The watch has no source of
+    /// random numbers driven yet: the number is made of what differs from one join to the
+    /// next, the times packets came at among it. It is sent in clear, and the keys do not
+    /// depend on its being secret; they do on its not being drawn twice for one access point's number.
+    /// </summary>
+    private byte[] Nonce(byte[] ownAddress, WifiNetwork network)
+    {
+        Stir();
+        byte[] seed = new byte[8 + (5 * 4)];
+        for (int i = 0; i < 8; i++)
+        {
+            seed[i] = (byte)(_stirred >> (8 * i));
+        }
+
+        int[] counts = [_frames.Sent, _frames.Read, Events, (int)ScanMilliseconds, (int)LinkMilliseconds];
+        for (int i = 0; i < counts.Length; i++)
+        {
+            seed[8 + (4 * i)] = (byte)counts[i];
+            seed[9 + (4 * i)] = (byte)(counts[i] >> 8);
+            seed[10 + (4 * i)] = (byte)(counts[i] >> 16);
+            seed[11 + (4 * i)] = (byte)(counts[i] >> 24);
+        }
+
+        byte[] about = new byte[2 * BcmPacket.AddressLength];
+        ownAddress.CopyTo(about, 0);
+        network.Address.CopyTo(about, BcmPacket.AddressLength);
+        byte[] nonce = new byte[WpaKeys.NonceLength];
+        WpaKeys.Stretch(seed, "Init Counter", about, nonce);
+        return nonce;
+    }
+
+    /// <summary>Mixes the time into what a join's number is made of.</summary>
+    private void Stir()
+    {
+        _stirred = (_stirred * 6364136223846793005) + 1442695040888963407 + (_clock is null ? 0 : (ulong)_clock());
+    }
+
+    private string? Set(string name, uint value)
+    {
+        return _control.Set(name, BcmJoin.Number(value));
+    }
+
+    /// <summary>Says a failure that stops nothing.</summary>
+    private void Say(string? failure)
+    {
+        if (failure is not null)
+        {
+            _log.Stage($"wl: {failure}");
+        }
     }
 
     /// <summary>Takes one packet from the firmware during a scan.</summary>

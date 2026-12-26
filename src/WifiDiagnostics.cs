@@ -7,19 +7,22 @@ using GlieseOS.Drivers;
 using GlieseOS.Drivers.Qualcomm;
 using GlieseOS.Drivers.Sdio;
 using GlieseOS.Drivers.Wifi;
+using GlieseOS.Drivers.Wifi.Wpa;
 
 namespace GlieseOS;
 
 /// <summary>
 /// What the WiFi chip's drivers found, written over the face in a build made to try them
-/// (<c>-p:WifiDiagnostics=true</c>). Above the time, why the chip's firmware does not run
-/// or why its scan did not end, else the first device with no driver. Under the time, a
-/// page of figures (the chip, its card, the commands sent, and whether the kernel gets
-/// interrupts from its timer, which the network needs), a page on the firmware (what it says
-/// it is, its address, how long it took to start), a page on its radio (the scan, the
-/// events, what the firmware can do), the networks the scan found, the strongest first,
-/// three a page, then the last stages the drivers named as they started, the last ones
-/// first, three lines a page: a stage too long for the dial's shortest line goes on the next.
+/// (<c>-p:WifiDiagnostics=true</c>). Above the time, why the chip's firmware does not run,
+/// why its scan did not end or why the network is not joined, else the first device with no
+/// driver. Under the time, a page of figures (the chip, its card, the commands sent, and
+/// whether the kernel gets interrupts from its timer, which the network needs), a page on
+/// the firmware (what it says it is, its address, how long it took to start), a page on its
+/// radio (the scan, the events, what the firmware can do), a page on the join (how far it
+/// got, the events, the exchange of keys, what the network then broadcast), the networks
+/// the scan found, the strongest first, three a page, then the last stages the drivers
+/// named as they started, the last ones first, three lines a page: a stage too long for
+/// the dial's shortest line goes on the next.
 /// </summary>
 internal sealed class WifiDiagnostics : FaceDiagnostics
 {
@@ -29,13 +32,13 @@ internal sealed class WifiDiagnostics : FaceDiagnostics
     /// <summary>The most lines one stage is written on.</summary>
     private const int MostLinesAStage = 4;
 
-    /// <summary>The pages of figures before the networks: the chip and its bus, the firmware, its radio.</summary>
-    private const int FigurePages = 3;
+    /// <summary>The pages of figures before the networks: the chip and its bus, the firmware, its radio, the join.</summary>
+    private const int FigurePages = 4;
 
     /// <summary>The networks a page holds, and the most pages of them and of stages that are shown.</summary>
     private const int NetworksPerPage = 3;
     private const int MostNetworkPages = 4;
-    private const int MostStagePages = 6;
+    private const int MostStagePages = 10;
 
     /// <summary>How often the timer is asked to call back, to count that it does.</summary>
     private const int TickMilliseconds = 100;
@@ -73,6 +76,10 @@ internal sealed class WifiDiagnostics : FaceDiagnostics
         else if (chip?.RadioFailure is string radio)
         {
             DrawAbove(screen, $"radio: {radio}");
+        }
+        else if (chip?.JoinFailure is string join)
+        {
+            DrawAbove(screen, $"join: {join}");
         }
         else
         {
@@ -130,6 +137,12 @@ internal sealed class WifiDiagnostics : FaceDiagnostics
             return;
         }
 
+        if (page == 3)
+        {
+            DrawJoin(screen, chip?.Station, under);
+            return;
+        }
+
         DrawLine(screen, chip is null ? "chip not read" : $"chip {chip.ChipNumber:X} r{chip.Revision} p{chip.Package} {chip.ClockState:X}", under);
         under += LineHeight;
 
@@ -171,7 +184,7 @@ internal sealed class WifiDiagnostics : FaceDiagnostics
         DrawLine(screen, $"up {loader.ClockMilliseconds}+{loader.FunctionMilliseconds} ms {kilohertz} kHz", under);
     }
 
-    /// <summary>The page on the firmware's radio: the scan, the events read, what the firmware keeps to and can do, and the frames that carried a packet.</summary>
+    /// <summary>The page on the firmware's radio: the scan, the events read, what the firmware keeps to and can do, and the frames that carried a packet, were dropped, were no event, or carried nothing.</summary>
     private void DrawRadio(Canvas screen, Bcm4381? chip, int under)
     {
         BcmStation? station = chip?.Station;
@@ -188,7 +201,36 @@ internal sealed class WifiDiagnostics : FaceDiagnostics
         DrawLine(screen, $"v{station.ScanVersion} {station.Country} sup {YesNo(station.Can("idsup"))} sae {YesNo(station.Can("sae"))}", under);
         under += LineHeight;
         BcmFrames? frames = chip.Frames;
-        DrawLine(screen, frames is null ? "no frames" : $"pk {frames.Packets} dr {frames.Dropped} ot {station.OtherPackets}", under);
+        DrawLine(screen, frames is null ? "no frames" : $"pk {frames.Packets} dr {frames.Dropped} ot {station.OtherPackets} em {frames.Empty}", under);
+    }
+
+    /// <summary>The page on the join: how far it got and on which channel, the events of its last try, the messages of the exchange of keys that came and went, and what the network broadcast once the keys were in.</summary>
+    private void DrawJoin(Canvas screen, BcmStation? station, int under)
+    {
+        if (station is null || station.JoinStep == WifiJoinStep.NotTried)
+        {
+            DrawLine(screen, "no join tried", under);
+            return;
+        }
+
+        string step = station.JoinStep switch
+        {
+            WifiJoinStep.NotHeard => "not heard",
+            WifiJoinStep.Refused => "refused",
+            WifiJoinStep.Asked => "no link",
+            WifiJoinStep.Linked => "no keys",
+            WifiJoinStep.Joined => "on",
+            _ => "left",
+        };
+        WifiNetwork? target = station.JoinTarget;
+        DrawLine(screen, target is null ? $"join {step}" : $"join {step} try {station.JoinTries} ch {target.Channel}", under);
+        under += LineHeight;
+        DrawLine(screen, $"ev {(station.JoinEvents.Length == 0 ? "none" : station.JoinEvents)}", under);
+        under += LineHeight;
+        WpaHandshake? keys = station.Handshake;
+        DrawLine(screen, keys is null ? "no keys asked" : $"key {keys.Firsts}/{keys.Thirds} out {station.KeyMessagesSent} port {YesNo(station.PortIsOpen)}", under);
+        under += LineHeight;
+        DrawLine(screen, $"rx {station.PacketsAfterKeys} arp {station.AddressQuestions} ip {station.InternetPackets} {station.LinkSignal}", under);
     }
 
     private static string YesNo(bool value)

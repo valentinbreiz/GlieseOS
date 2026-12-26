@@ -108,6 +108,23 @@ internal sealed class BcmControl
         return Exchange(command, writes: true, value.ToArray(), name);
     }
 
+    /// <summary>Asks the firmware a question that is about no variable: a command, and room for its answer.</summary>
+    /// <param name="command">The command's number.</param>
+    /// <param name="name">What the command is called when it does not pass.</param>
+    /// <param name="value">What the firmware is given with the question, and where its answer goes.</param>
+    /// <returns>Null once the firmware answered, else what did not pass.</returns>
+    public string? Ask(uint command, string name, Span<byte> value)
+    {
+        byte[] body = value.ToArray();
+        string? failure = Exchange(command, writes: false, body, name);
+        if (failure is null)
+        {
+            body.CopyTo(value);
+        }
+
+        return failure;
+    }
+
     /// <summary>Sends a command and waits for its answer, which replaces <paramref name="body"/>.</summary>
     private string? Exchange(uint command, bool writes, byte[] body, string name)
     {

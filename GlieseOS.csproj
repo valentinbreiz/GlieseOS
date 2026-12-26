@@ -96,6 +96,21 @@
     <Error Text="No WiFi firmware at $(WifiFirmware): fw_bcmdhd.bin, bcmdhd.cal and bcmdhd_clm.blob are expected there." />
   </Target>
 
+  <!-- The network a build joins. The watch has nowhere to keep a passphrase and no keyboard
+       to type one, so a build for one watch is told a text file that is not in this
+       repository, -p:WifiNetwork=<file with a line "ssid=" and a line "passphrase=">, and
+       embeds it as "GlieseOS/Wifi/network.txt". Such a kernel holds the passphrase in clear:
+       it is for the watch of whoever owns the network, and is not to be given away. A build
+       that is not told joins no network. -->
+  <ItemGroup Condition="'$(WifiNetwork)' != ''">
+    <EmbeddedResource Include="$(WifiNetwork)">
+      <LogicalName>GlieseOS/Wifi/network.txt</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+  <Target Name="CheckWifiNetwork" BeforeTargets="BeforeBuild" Condition="'$(WifiNetwork)' != '' and !Exists('$(WifiNetwork)')">
+    <Error Text="No network file at $(WifiNetwork): a text file with a line ssid= and a line passphrase= is expected there." />
+  </Target>
+
   <!-- Every file under Resources/ (the font and its license, the skin, the layouts of the
        apps) is embedded as "GlieseOS/<path under Resources, '/'-separated>". -->
   <ItemGroup>

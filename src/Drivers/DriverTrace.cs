@@ -16,7 +16,7 @@ internal static class DriverTrace
     public const string Wifi = "wifi";
 
     /// <summary>No start names more stages than this about one thing; past it that trace stops growing.</summary>
-    private const int Capacity = 96;
+    private const int Capacity = 192;
 
     private static readonly List<string> s_touch = [];
     private static readonly List<string> s_wifi = [];

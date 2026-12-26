@@ -12,27 +12,36 @@ namespace GlieseOS.Drivers.Wifi;
 /// </summary>
 internal sealed class BcmEvent
 {
-    /// <summary>The events this driver knows by their number.</summary>
+    /// <summary>The events this driver knows by their number: a scan's, then a join's.</summary>
     public const uint ScanResult = 69;
+    public const uint JoinEnded = 0;
+    public const uint Joining = 1;
+    public const uint Authenticated = 3;
+    public const uint Deauthenticated = 5;
+    public const uint DeauthenticatedByThem = 6;
+    public const uint Associated = 7;
+    public const uint Disassociated = 11;
+    public const uint DisassociatedByThem = 12;
+    public const uint Link = 16;
+    public const uint Pruned = 23;
+    public const uint FirmwareKeys = 46;
 
-    /// <summary>How a scan's event says it went: over, stopped before its end, or one more network of a scan that goes on.</summary>
+    /// <summary>How an event says it went: well, not, out of time, with no network found; stopped before its end; or, for a scan, one more network of a scan that goes on.</summary>
     public const uint Success = 0;
+    public const uint Failed = 1;
+    public const uint TimedOut = 2;
+    public const uint NoNetwork = 3;
     public const uint Aborted = 4;
     public const uint Partial = 8;
+
+    /// <summary>The flag of a link's event that says the link is up.</summary>
+    public const ushort LinkUp = 0x0001;
 
     /// <summary>The highest event number there is, plus one: what the length of the firmware's mask of events comes from.</summary>
     public const int EventCount = 209;
 
-    /// <summary>The four bytes before the packet: the version of that header in 7:4 of the first, and in the last how many words of four bytes come before the packet.</summary>
-    private const int LinkHeaderLength = 4;
-    private const int LinkVersionShift = 4;
-    private const int LinkVersion = 2;
-    private const int OldLinkVersion = 1;
-    private const int WordsBeforeAt = 3;
-
-    /// <summary>The packet's own start: two addresses, then its type.</summary>
-    private const int TypeAt = 12;
-    private const ushort BroadcomType = 0x886C;
+    /// <summary>The type of the packets events come in.</summary>
+    public const ushort PacketType = 0x886C;
 
     /// <summary>The ten bytes after the type: a kind, a length counted from the byte after it to the packet's end, a version, Broadcom's own three bytes, and what Broadcom's packet is.</summary>
     private const int KindAt = 14;
@@ -98,31 +107,15 @@ internal sealed class BcmEvent
     /// <returns>The event, or null.</returns>
     public static BcmEvent? Read(ReadOnlySpan<byte> content, out bool isEvent, out string why)
     {
-        why = string.Empty;
         isEvent = false;
-        if (content.Length < LinkHeaderLength)
+        int start = BcmPacket.Start(content, out why);
+        if (start < 0)
         {
-            why = $"{content.Length} bytes";
-            return null;
-        }
-
-        // The older version of the four bytes has no words before the packet.
-        int version = content[0] >> LinkVersionShift;
-        if (version != LinkVersion && version != OldLinkVersion)
-        {
-            why = $"link version {version}";
-            return null;
-        }
-
-        int start = LinkHeaderLength + (version == LinkVersion ? content[WordsBeforeAt] * 4 : 0);
-        if (start + TypeAt + 2 > content.Length)
-        {
-            why = $"{content.Length} bytes, packet at {start}";
             return null;
         }
 
         ReadOnlySpan<byte> packet = content.Slice(start);
-        if (High16(packet, TypeAt) != BroadcomType)
+        if (BcmPacket.TypeOf(packet) != PacketType)
         {
             return null;
         }

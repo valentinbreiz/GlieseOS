@@ -16,7 +16,8 @@ namespace GlieseOS.Drivers.Wifi;
 /// asked the question. A frame of the event kind or of the data kind carries a network
 /// packet from the firmware, and is kept as one: an event of the firmware's is such a
 /// packet, of a type of its own, and comes in a frame of either kind. A frame of any other
-/// kind is read, so that the queue moves, and dropped.
+/// kind is read, so that the queue moves, and dropped. A network packet for the firmware
+/// to send goes out in a frame of the data kind.
 /// </para>
 /// </summary>
 internal sealed class BcmFrames
@@ -143,6 +144,9 @@ internal sealed class BcmFrames
     /// <summary>The packets given up because nobody took them.</summary>
     public int PacketsGivenUp { get; private set; }
 
+    /// <summary>The frames of the event kind or of the data kind that carried nothing: no packet, as the watch's own kernel takes them.</summary>
+    public int Empty { get; private set; }
+
     /// <summary>How many times a frame did not go through when it was written.</summary>
     public int Resent { get; private set; }
 
@@ -164,8 +168,31 @@ internal sealed class BcmFrames
         }
     }
 
+    /// <summary>Whether the firmware takes a network packet now: it keeps one frame of what it takes for control messages.</summary>
+    public bool CanSendData
+    {
+        get
+        {
+            byte room = (byte)(_lastTaken - _sent);
+            return room > 1 && (room & 0x80) == 0;
+        }
+    }
+
     /// <summary>Sends a control message in a frame of its own.</summary>
     public SdioStatus SendControl(ReadOnlySpan<byte> message)
+    {
+        return Send(ControlKind, message);
+    }
+
+    /// <summary>Sends a network packet in a frame of its own.</summary>
+    /// <param name="content">The four bytes that come before a packet, then the packet (<see cref="BcmPacket.ToSend"/>).</param>
+    public SdioStatus SendData(ReadOnlySpan<byte> content)
+    {
+        return Send(DataKind, content);
+    }
+
+    /// <summary>Sends what a frame carries in a frame of the kind told.</summary>
+    private SdioStatus Send(byte kind, ReadOnlySpan<byte> message)
     {
         int length = HeaderLength + message.Length;
 
@@ -192,7 +219,7 @@ internal sealed class BcmFrames
         frame[2] = (byte)~length;
         frame[3] = (byte)(~length >> 8);
         frame[CountAt] = _sent;
-        frame[KindAt] = ControlKind;
+        frame[KindAt] = kind;
         frame[OffsetAt] = HeaderLength;
         message.CopyTo(frame.AsSpan(HeaderLength));
 
@@ -476,6 +503,14 @@ internal sealed class BcmFrames
         if (!isEvent && kind != DataKind)
         {
             Dropped++;
+            return SdioStatus.Done;
+        }
+
+        // A frame with nothing after its header is no packet: the watch's own kernel
+        // lets it go before it looks for one in it.
+        if (length == offset)
+        {
+            Empty++;
             return SdioStatus.Done;
         }
 

@@ -8,8 +8,8 @@ namespace GlieseOS.Drivers.Wifi;
 /// <summary>
 /// The watch's WiFi chip, a Broadcom (now Synaptics) 4381: reached through function 1 of its
 /// SDIO card, which is a window on the chip's own bus, asked what it is, then given its
-/// firmware, which is asked in turn what it is and which address it has, and then to look
-/// for networks.
+/// firmware, which is asked in turn what it is and which address it has, then to look
+/// for networks, and to join the one the watch was told.
 /// <para>
 /// The chip keeps its clock off until asked: its registers are read once it says the clock
 /// is there. Its first register, at the start of that bus, holds its number.
@@ -18,7 +18,7 @@ namespace GlieseOS.Drivers.Wifi;
 /// The chip has no firmware of its own: its processor runs what the host writes into its
 /// memory each time it is turned on (<see cref="Bcm4381Loader"/>). Once the firmware runs,
 /// it is talked to in frames (<see cref="BcmFrames"/>) that carry questions and orders
-/// (<see cref="BcmControl"/>), and it looks for networks when told to
+/// (<see cref="BcmControl"/>), and it looks for networks and joins one when told to
 /// (<see cref="BcmStation"/>).
 /// </para>
 /// </summary>
@@ -85,15 +85,18 @@ internal sealed class Bcm4381
     private readonly IDelay _delay;
     private readonly IDriverLog _log;
     private readonly BcmBackplane _bus;
+    private readonly Func<long>? _clock;
 
     private BcmConsole? _console;
 
-    public Bcm4381(SdioCard card, IDelay delay, IDriverLog log)
+    /// <param name="clock">A count that goes on by itself, for what a join draws; null where there is none.</param>
+    public Bcm4381(SdioCard card, IDelay delay, IDriverLog log, Func<long>? clock = null)
     {
         _card = card;
         _delay = delay;
         _log = log;
         _bus = new BcmBackplane(card);
+        _clock = clock;
     }
 
     /// <summary>The chip's first register as it read, 0 before <see cref="Start"/>.</summary>
@@ -140,6 +143,9 @@ internal sealed class Bcm4381
 
     /// <summary>Why the firmware's radio did not come up or its scan did not end, null when both did or neither was tried.</summary>
     public string? RadioFailure { get; private set; }
+
+    /// <summary>Why the network the watch was told is not joined, null when it is or when none was tried.</summary>
+    public string? JoinFailure { get; private set; }
 
     /// <summary>The address as it is written: six bytes in hexadecimal, colons between.</summary>
     public string AddressText => $"{Address[0]:X2}:{Address[1]:X2}:{Address[2]:X2}:{Address[3]:X2}:{Address[4]:X2}:{Address[5]:X2}";
@@ -368,7 +374,7 @@ internal sealed class Bcm4381
         }
 
         _log.Stage($"bcm: frames {frames.Sent} out {frames.Read} in {frames.Bad} bad");
-        Station = new BcmStation(frames, control, _delay, _log);
+        Station = new BcmStation(frames, control, _delay, _log, _clock);
         return null;
     }
 
@@ -389,6 +395,32 @@ internal sealed class Bcm4381
         string? failure = station.Start() ?? station.Scan();
         RadioFailure = failure;
         if (failure is not null && _console is not null)
+        {
+            Explain(_console, Frames);
+        }
+
+        return failure;
+    }
+
+    /// <summary>
+    /// Joins the network the watch was told, on an access point the scan heard.
+    /// <see cref="LookForNetworks"/> returned null before. What stops it is kept in
+    /// <see cref="JoinFailure"/> too.
+    /// </summary>
+    /// <returns>Null once the station is on the network, else why it is not.</returns>
+    public string? Join(WifiKnownNetwork known)
+    {
+        BcmStation? station = Station;
+        if (station is null)
+        {
+            return "no firmware running";
+        }
+
+        string? failure = station.Join(known, Address);
+        JoinFailure = failure;
+
+        // A firmware that was asked and did not get there may have said why on its console.
+        if (failure is not null && _console is not null && station.JoinStep >= WifiJoinStep.Refused)
         {
             Explain(_console, Frames);
         }
