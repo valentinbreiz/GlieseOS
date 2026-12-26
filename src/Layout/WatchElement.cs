@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using GlieseOS.Apps;
+using GlieseOS.Ui.Blocks;
 
 namespace GlieseOS.Layout;
 
@@ -47,13 +48,21 @@ internal abstract class WatchElement
     }
 
     /// <summary>
-    /// Whether a field holds digits and dots only. The watch then has keys for them under it,
-    /// where a phone has its keyboard. PegasiOS's elements have no such property.
+    /// What a field holds when it is an address, a time or a date. The watch then has keys for
+    /// it under the field, where a phone has its keyboard. PegasiOS's elements have no such
+    /// property.
     /// </summary>
-    public virtual bool Digits
+    public virtual FieldKeys Keys
     {
-        get => throw Missing("digits");
-        set => throw Missing("digits");
+        get => throw Missing("keys");
+        set => throw Missing("keys");
+    }
+
+    /// <summary>What a field shows, dimmed, while it holds nothing. PegasiOS's elements have no such property.</summary>
+    public virtual string Hint
+    {
+        get => throw Missing("hint");
+        set => throw Missing("hint");
     }
 
     protected WatchElement(AppHost host, string kind)

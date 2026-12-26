@@ -9,10 +9,11 @@ namespace GlieseOS;
 /// in for the system an app's code asks. They are kept in memory, so they last until the
 /// watch restarts, whatever app is opened or left meanwhile.
 /// <para>
-/// Two of them change the watch itself. The accent: the skin's pictures are painted in it, and
-/// the shapes the watch draws take it. The network address: the watch takes it on its network
-/// (<see cref="WatchNetwork"/>). The others are kept, and shown again by the app that sets
-/// them.
+/// These change the watch itself. The accent: the skin's pictures are painted in it, and the
+/// shapes the watch draws take it. The time zone and the way the hours are counted, on every
+/// clock of the watch (<see cref="WatchClock"/>). The network address: the watch takes it on
+/// its network (<see cref="WatchNetwork"/>). The others are kept, and shown again by the app
+/// that sets them.
 /// </para>
 /// </summary>
 internal static class WatchSettings
@@ -38,9 +39,10 @@ internal static class WatchSettings
     public static bool Wallpaper { get; set; }
 
     /// <summary>The time zone, as its difference with UTC in minutes.</summary>
-    public static int TimeOffset { get; set; }
+    public static int TimeOffset { get; private set; }
 
-    public static bool Clock24 { get; set; } = true;
+    /// <summary>Whether the clock counts 24 hours. It counts 12, with AM and PM, otherwise.</summary>
+    public static bool Clock24 { get; private set; } = true;
 
     /// <summary>How the watch takes its network address. What it has is <see cref="WatchNetwork.Status"/>'s to say.</summary>
     public static AddressSettings Address { get; private set; } = AddressSettings.Default;
@@ -82,6 +84,20 @@ internal static class WatchSettings
         Log.WriteString("[GlieseOS] accent ");
         Log.WriteString(s_accentNames[index]);
         Log.WriteString("\n");
+    }
+
+    /// <summary>Has every clock of the watch show the time of another time zone.</summary>
+    public static void SetTimeOffset(int minutes)
+    {
+        TimeOffset = minutes;
+        WatchClock.WriteToLog();
+    }
+
+    /// <summary>Has every clock of the watch count 24 hours, or 12.</summary>
+    public static void SetClock24(bool clock24)
+    {
+        Clock24 = clock24;
+        WatchClock.WriteToLog();
     }
 
     /// <summary>Has a DHCP server give the watch its address. The one set by hand is kept for the next time.</summary>

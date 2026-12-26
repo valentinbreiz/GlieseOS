@@ -53,14 +53,16 @@ internal sealed class WatchShell
     /// <summary>The watch's place on its network, as the app was last told of it.</summary>
     private WatchNetworkStatus? _network;
 
+    /// <summary>The minute of the day last seen, and how the clock counted the hours then.</summary>
     private int _minute = -1;
+    private bool _clock24;
     private bool _wasDown;
     private bool _pressedFace;
 
-    /// <summary>The time, as the watch writes it ("09:41").</summary>
+    /// <summary>The time, as the watch writes it ("09:41", "9:41 AM").</summary>
     public string Time { get; private set; } = "00:00";
 
-    /// <summary>Whether the last <see cref="Update"/> saw the minute change.</summary>
+    /// <summary>Whether the last <see cref="Update"/> saw the minute change, or the way the time is written.</summary>
     public bool MinuteChanged { get; private set; }
 
     /// <param name="screenWidth">The width of the screen the kit composes on.</param>
@@ -96,11 +98,12 @@ internal sealed class WatchShell
     public bool Update(DateTime now)
     {
         int minute = (now.Hour * 60) + now.Minute;
-        MinuteChanged = minute != _minute;
+        MinuteChanged = minute != _minute || WatchSettings.Clock24 != _clock24;
         if (MinuteChanged)
         {
             _minute = minute;
-            Time = $"{TwoDigits(now.Hour)}:{TwoDigits(now.Minute)}";
+            _clock24 = WatchSettings.Clock24;
+            Time = ClockText.Time(now.Hour, now.Minute, _clock24);
             _launcher?.SetTime(Time);
             _app?.SetTime(Time);
         }
@@ -268,10 +271,5 @@ internal sealed class WatchShell
         Log.WriteString("[GlieseOS] screen ");
         Log.WriteString(name);
         Log.WriteString("\n");
-    }
-
-    private static string TwoDigits(int value)
-    {
-        return value < 10 ? $"0{value}" : value.ToString();
     }
 }

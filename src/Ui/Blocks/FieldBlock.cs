@@ -5,8 +5,8 @@ namespace GlieseOS.Ui.Blocks;
 
 /// <summary>
 /// The TextField of a dialog: what it holds, and a caret after it. The watch has no keyboard:
-/// a field shows what the app's code gave it, and one that holds an address has keys of its
-/// own under it (<see cref="Digits"/>).
+/// a field shows what the app's code gave it, and one that holds an address, a time or a date
+/// has keys of its own under it (<see cref="Keys"/>).
 /// </summary>
 internal sealed class FieldBlock : Block
 {
@@ -19,22 +19,30 @@ internal sealed class FieldBlock : Block
     private const int CaretGap = 3;
     private const int KeysGap = 8;
 
-    /// <summary>The longest text the keys make: four numbers of three digits, and three dots.</summary>
-    private const int MaxDigits = 15;
-
     private readonly FittedText _text = new(string.Empty, WatchText.Body);
 
     /// <summary>The same, smaller: an address too wide for the field is written so, where another text is cut.</summary>
     private readonly FittedText _smallText = new(string.Empty, WatchText.Small);
 
-    private bool _digits;
+    private FieldKeys _keys = FieldKeys.None;
+    private string _hint = string.Empty;
 
-    public override bool Digits
+    public override FieldKeys Keys
     {
-        get => _digits;
+        get => _keys;
         set
         {
-            _digits = value;
+            _keys = value;
+            Host.Touch();
+        }
+    }
+
+    public override string Hint
+    {
+        get => _hint;
+        set
+        {
+            _hint = value;
             Host.Touch();
         }
     }
@@ -62,7 +70,7 @@ internal sealed class FieldBlock : Block
 
     public override void Measure(int width)
     {
-        Height = _digits ? FieldHeight + KeysGap + Keypad.Height : FieldHeight;
+        Height = _keys != FieldKeys.None ? FieldHeight + KeysGap + Keypad.Height : FieldHeight;
     }
 
     public override void Draw(Painter painter, int top)
@@ -75,34 +83,39 @@ internal sealed class FieldBlock : Block
         Paint.FillRounded(painter.Canvas, x + Border, top + Border, width - (Border * 2), FieldHeight - (Border * 2), Radius - Border, WatchColors.Surface);
 
         int room = width - (Padding * 2) - CaretGap - CaretWidth;
-        bool small = _digits && _text.FullWidth > room;
+        bool small = _keys != FieldKeys.None && _text.FullWidth > room;
         FittedText text = small ? _smallText : _text;
         TextStyle style = small ? WatchText.Small : WatchText.Body;
         int textTop = top + ((FieldHeight - style.LineHeight) / 2);
-        WatchText.Draw(painter.Canvas, text.For(room), style, WatchColors.Text, x + Padding, textTop);
+        if (_text.Text.Length != 0)
+        {
+            WatchText.Draw(painter.Canvas, text.For(room), style, WatchColors.Text, x + Padding, textTop);
+        }
+        else
+        {
+            WatchText.Draw(painter.Canvas, _hint, style, WatchColors.OffText, x + Padding + CaretGap + CaretWidth + CaretGap, textTop);
+        }
+
         painter.Canvas.DrawFilledRectangle(WatchColors.AccentLight, x + Padding + text.WidthFor(room) + CaretGap, textTop + 2, CaretWidth, style.LineHeight - 4);
 
-        if (_digits)
+        if (_keys != FieldKeys.None)
         {
-            Keypad.Draw(painter, top + FieldHeight + KeysGap, PressedItem);
+            Keypad.Draw(painter, top + FieldHeight + KeysGap, PressedItem, KeyedText.SeparatorOf(_keys));
         }
     }
 
     public override int ItemAt(Painter painter, int top, int x, int y)
     {
-        return _digits ? Keypad.KeyAt(painter, top + FieldHeight + KeysGap, x, y) : NoItem;
+        return _keys != FieldKeys.None ? Keypad.KeyAt(painter, top + FieldHeight + KeysGap, x, y) : NoItem;
     }
 
     public override void Tap(int item)
     {
         string text = _text.Text;
-        char key = Keypad.CharacterOf(item);
+        char key = Keypad.CharacterOf(item, KeyedText.SeparatorOf(_keys));
         if (key != Keypad.Erase)
         {
-            if (text.Length < MaxDigits)
-            {
-                SetText($"{text}{key}");
-            }
+            SetText(KeyedText.Add(text, key, _keys));
         }
         else if (text.Length > 0)
         {
@@ -113,7 +126,7 @@ internal sealed class FieldBlock : Block
     /// <summary>A finger that stays on the key that takes a character away takes them all.</summary>
     public override bool CanHold(int item)
     {
-        return Keypad.CharacterOf(item) == Keypad.Erase;
+        return Keypad.CharacterOf(item, KeyedText.SeparatorOf(_keys)) == Keypad.Erase;
     }
 
     public override void Hold(int item)

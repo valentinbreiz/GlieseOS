@@ -217,7 +217,7 @@ internal sealed class AppHost
     public void OpenDialog(DialogElement dialog)
     {
         // One with keys opens on them, at its end: the view goes no further than there is to show.
-        dialog.Scroll = dialog.Field is not null && dialog.Field.Digits ? int.MaxValue : 0;
+        dialog.Scroll = dialog.Field is not null && dialog.Field.Keys != FieldKeys.None ? int.MaxValue : 0;
         Dialog = dialog;
         Touch();
     }
