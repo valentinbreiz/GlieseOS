@@ -7,7 +7,7 @@ namespace GlieseOS.Drivers.Interrupts;
 /// <summary>
 /// Reads the machine's interrupt controller over Cosmos's driver kit, in a build made to find
 /// out why the kernel gets no interrupt (<see cref="GicV3Probe"/>). It writes nothing: Cosmos
-/// owns the controller, and what is read here is for the face to show.
+/// owns the controller, and what is read here is for the network diagnostics to say.
 /// <para>
 /// Its node has two memory windows: the distributor, then the processors' frames.
 /// <see cref="Probe"/> runs in thread context.

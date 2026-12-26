@@ -5,9 +5,9 @@ namespace GlieseOS.Drivers;
 /// <summary>
 /// The stages the watch's drivers named while they started, kept in memory: Cosmos clears the
 /// panel once the drivers have started, so what they read on the way (clocks, pins, what a
-/// controller says it is) would be gone by the time anyone looks. A build made to try some
-/// drivers shows theirs on the face, so the stages are kept by what they are about. Written
-/// from the thread that starts the drivers, read once they have started.
+/// controller says it is) would be gone by the time anyone looks. A build made to try the
+/// drivers says them on the network, by what they are about. Written from the thread that
+/// starts the drivers, read once they have started.
 /// </summary>
 internal static class DriverTrace
 {

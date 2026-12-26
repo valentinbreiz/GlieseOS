@@ -60,9 +60,6 @@ internal sealed class WatchShell
     /// <summary>The time, as the watch writes it ("09:41").</summary>
     public string Time { get; private set; } = "00:00";
 
-    /// <summary>Whether the watch shows its face, and not its apps.</summary>
-    public bool ShowsFace => _face.Visible;
-
     /// <summary>Whether the last <see cref="Update"/> saw the minute change.</summary>
     public bool MinuteChanged { get; private set; }
 

@@ -971,6 +971,12 @@ internal sealed class WifiFirmwareModel
             FromNetwork(answer);
         }
 
+        byte[]? next = Router.Next();
+        if (next is not null)
+        {
+            FromNetwork(next);
+        }
+
         // It says in its frames how many more it takes: with nothing else to say when the
         // host has sent all it may, it sends one with nothing after its header.
         if ((byte)(_granted - _hostCount) <= 1)

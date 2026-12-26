@@ -39,9 +39,13 @@ internal static class WatchNetwork
     /// <summary>How many times an address was asked for.</summary>
     public static int Asked => s_asked;
 
-#if WIFI_DIAGNOSTICS
-    /// <summary>What the gateway's answer to one echo took, to the ten milliseconds; -1 when it did not come, -2 when none was asked for.</summary>
-    public static int EchoMilliseconds { get; private set; } = -2;
+#if NETWORK_DIAGNOSTICS
+    /// <summary>What <see cref="EchoMilliseconds"/> is when the answer did not come, and when none was asked for.</summary>
+    public const int EchoLost = -1;
+    public const int EchoNotAsked = -2;
+
+    /// <summary>What the gateway's answer to one echo took, to the ten milliseconds.</summary>
+    public static int EchoMilliseconds { get; private set; } = EchoNotAsked;
 #endif
 
     /// <summary>Starts the thread, in a kernel with a network. Call it once the drivers have started.</summary>
@@ -114,7 +118,7 @@ internal static class WatchNetwork
         }
 
         Say(card, WatchNetworkState.On);
-#if WIFI_DIAGNOSTICS
+#if NETWORK_DIAGNOSTICS
         if (taken)
         {
             Echo(card.IPConfig);
@@ -250,11 +254,11 @@ internal static class WatchNetwork
         return text.Length == 0 ? "none" : text;
     }
 
-#if WIFI_DIAGNOSTICS
+#if NETWORK_DIAGNOSTICS
     /// <summary>Asks the gateway for one echo: an address says the broadcasts go through, an echo that what is sent to one does, both ways.</summary>
     private static void Echo(IPConfig? config)
     {
-        EchoMilliseconds = -2;
+        EchoMilliseconds = EchoNotAsked;
         if (config is null || config.DefaultGateway.IsZero)
         {
             return;

@@ -1,5 +1,9 @@
 using System;
 using System.Collections.Generic;
+#if NETWORK_DIAGNOSTICS
+using System.Text;
+using System.Threading;
+#endif
 using Cosmos.Kernel.HAL.DriverKit;
 using Cosmos.Kernel.HAL.DriverKit.Buses.Platform;
 using Cosmos.Kernel.HAL.DriverKit.Buses.Synthetic;
@@ -63,6 +67,15 @@ internal sealed class WifiBenchDriver : Driver
 
     private static BenchLedger? s_ledger;
 
+#if NETWORK_DIAGNOSTICS
+    /// <summary>How long the watch's report is waited for, and between two looks.</summary>
+    private const int ReportMilliseconds = 20000;
+    private const int LookMilliseconds = 50;
+
+    /// <summary>Who reads the watch's report from the model's network, until what it read is written.</summary>
+    private static ModelReader? s_reader;
+#endif
+
     private readonly DeviceMatch[] _matches = [SyntheticMatch.Key(Key)];
 
     /// <inheritdoc/>
@@ -104,7 +117,11 @@ internal sealed class WifiBenchDriver : Driver
         Write($"violations {ledger.Violations.Count}");
     }
 
-    /// <summary>Writes to the kernel's log what the models refused in all, once the kernel has an address on their network.</summary>
+    /// <summary>
+    /// Writes to the kernel's log what the models refused in all, once the kernel has an
+    /// address on their network, and before it, in a build with the network diagnostics, the
+    /// report a machine of that network read from the watch. Thread context: it is waited for.
+    /// </summary>
     public static void ReportNetwork()
     {
         BenchLedger? ledger = s_ledger;
@@ -113,6 +130,9 @@ internal sealed class WifiBenchDriver : Driver
             return;
         }
 
+#if NETWORK_DIAGNOSTICS
+        WriteReport();
+#endif
         for (int i = 0; i < ledger.Violations.Count; i++)
         {
             Write($"on the network, refused {ledger.Violations[i]}");
@@ -131,6 +151,10 @@ internal sealed class WifiBenchDriver : Driver
         PinControllerModel pins = new(ledger, PinControllerModel.SocPinCount);
         WifiChipModel chip = new(ledger, pins, PixelWatch3Driver.WifiPowerPin);
         chip.Firmware.Router.AddressByHand = s_addressByHand;
+#if NETWORK_DIAGNOSTICS
+        s_reader = new ModelReader(ledger, DiagnosticsServer.Port);
+        chip.Firmware.Router.Reader = s_reader;
+#endif
         SdControllerModel controller = new(
             ledger,
             clocks,
@@ -180,6 +204,38 @@ internal sealed class WifiBenchDriver : Driver
         return ProbeResult.Bound;
     }
 
+#if NETWORK_DIAGNOSTICS
+    private static void WriteReport()
+    {
+        ModelReader? reader = s_reader;
+        if (reader is null)
+        {
+            return;
+        }
+
+        s_reader = null;
+        for (int waited = 0; waited < ReportMilliseconds && !reader.Ended; waited += LookMilliseconds)
+        {
+            Thread.Sleep(LookMilliseconds);
+        }
+
+        if (!reader.Ended || reader.WasCut)
+        {
+            Write($"report {(reader.WasCut ? "refused or cut" : "not over")}, {reader.Segments} segments");
+            return;
+        }
+
+        byte[] taken = reader.Taken;
+        string[] lines = Encoding.UTF8.GetString(taken).Split('\n');
+        for (int i = 0; i < lines.Length; i++)
+        {
+            Write($"report> {lines[i]}");
+        }
+
+        Write($"report of {taken.Length} bytes in {reader.Segments} segments, the longest {reader.Longest}");
+    }
+
+#endif
     private static void Write(string text)
     {
         Log.WriteString("[WifiBench] ");

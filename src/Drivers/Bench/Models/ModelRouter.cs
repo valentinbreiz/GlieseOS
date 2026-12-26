@@ -5,7 +5,8 @@ namespace GlieseOS.Drivers.Bench;
 
 /// <summary>
 /// What is behind the bench's access points: a router that gives a station an address
-/// (DHCP), says its own when asked for it (ARP) and answers an echo (ICMP). It gives an
+/// (DHCP), says its own when asked for it (ARP) and answers an echo (ICMP). Told to, it then
+/// reads what the station says on a port (TCP, <see cref="ModelReader"/>). It gives an
 /// address as RFC 2131 says and dnsmasq does: to everyone when the station asks for that,
 /// else to the address it offers, which a station may not take yet; and it says nothing to
 /// a request that names no server. It reads what a
@@ -23,6 +24,8 @@ internal sealed class ModelRouter
     private const int LeaseLength = 240;
     private const byte Datagrams = 17;
     private const byte Echoes = 1;
+    private const byte Segments = 6;
+    private const int SegmentSumAt = 16;
     private const int ServerPort = 67;
     private const int ClientPort = 68;
     private const byte Discover = 1;
@@ -32,6 +35,7 @@ internal sealed class ModelRouter
     private const byte Declined = 6;
 
     private readonly BenchLedger _ledger;
+    private byte[]? _next;
 
     public ModelRouter(BenchLedger ledger)
     {
@@ -55,6 +59,9 @@ internal sealed class ModelRouter
     public int UnansweredDiscovers { get; set; }
 
     public bool Declines { get; set; }
+
+    /// <summary>Who reads what a station says on a port, once the station has asked for an echo; null for nobody.</summary>
+    public ModelReader? Reader { get; set; }
 
     /// <summary>What it was asked and answered, and what it had no answer for.</summary>
     public int Discovers { get; private set; }
@@ -95,6 +102,14 @@ internal sealed class ModelRouter
         }
 
         return answer;
+    }
+
+    /// <summary>What the router sends of itself, after its answer to what it last took; null for nothing.</summary>
+    public byte[]? Next()
+    {
+        byte[]? next = _next;
+        _next = null;
+        return next;
     }
 
     private byte[]? TakeQuestion(ReadOnlySpan<byte> packet)
@@ -145,6 +160,18 @@ internal sealed class ModelRouter
             return TakeEcho(packet, carried, body);
         }
 
+        if (carried[9] == Segments && Reader is not null && carried.Slice(16, 4).SequenceEqual(OwnAddress) && Reader.IsFor(body))
+        {
+            if (Sum(body, Sum(carried.Slice(12, 8), Segments + body.Length)) != 0xFFFF)
+            {
+                _ledger.Violation($"wifi router: a segment of {body.Length} bytes that does not check");
+                return null;
+            }
+
+            byte[]? segment = Reader.Take(body);
+            return segment is null ? null : CarrySegment(packet.Slice(6, 6), carried.Slice(12, 4), segment);
+        }
+
         if (carried[9] == Datagrams && body.Length >= DatagramLength && Read(body, 2) == ServerPort)
         {
             return TakeLease(packet, carried, body);
@@ -172,6 +199,11 @@ internal sealed class ModelRouter
         }
 
         EchoesAnswered++;
+        if (EchoesAnswered == 1 && Reader is not null)
+        {
+            _next = CarrySegment(packet.Slice(6, 6), from, Reader.Open());
+        }
+
         if (byHand)
         {
             EchoesByHand++;
@@ -304,6 +336,13 @@ internal sealed class ModelRouter
         bool toAll = (asked[10] & 0x80) != 0 || kind == Declined;
         byte[] everyone = [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF];
         return Carry(toAll ? everyone : packet.Slice(6, 6), Datagrams, toAll ? everyone.AsSpan(0, 4) : GivenAddress, body);
+    }
+
+    private byte[] CarrySegment(ReadOnlySpan<byte> to, ReadOnlySpan<byte> toAddress, byte[] segment)
+    {
+        int addresses = Sum(OwnAddress, Sum(toAddress, Segments + segment.Length));
+        Write(segment, SegmentSumAt, (ushort)~Sum(segment, addresses));
+        return Carry(to, Segments, toAddress, segment);
     }
 
     private byte[] Carry(ReadOnlySpan<byte> to, byte kind, ReadOnlySpan<byte> toAddress, byte[] body)
