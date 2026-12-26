@@ -8,7 +8,8 @@ namespace GlieseOS.Ui.Blocks;
 
 /// <summary>
 /// A Card: its rows one under the other, close together, each a shape as wide as the round
-/// panel leaves room for where it sits.
+/// panel leaves room for where it sits. The layout gives it its rows, or the code of an app of
+/// the watch's own (<see cref="SetRows"/>), which then asks which was tapped.
 /// </summary>
 internal sealed class CardBlock : Block
 {
@@ -31,8 +32,26 @@ internal sealed class CardBlock : Block
     private readonly Frame _switchOff = WatchSkin.GetFrame("check.off.normal");
     private readonly Frame _arrow = WatchSkin.GetFrame("list.arrow");
 
+    private int _selectedIndex = NoItem;
+
+    /// <summary>The row last tapped, or whose switch was last turned.</summary>
+    public override int SelectedIndex
+    {
+        get => _selectedIndex;
+        set => _selectedIndex = value;
+    }
+
     public CardBlock(AppHost host) : base(host, "Card")
     {
+    }
+
+    /// <summary>Gives the card other rows.</summary>
+    public void SetRows(List<CardRow> rows)
+    {
+        _rows.Clear();
+        _rows.AddRange(rows);
+        _selectedIndex = NoItem;
+        Host.Touch();
     }
 
     public void Add(CardRow row)
@@ -53,8 +72,9 @@ internal sealed class CardBlock : Block
             if (row.Switch is not null)
             {
                 room -= WatchSkin.WidthOf(_switchOn) + AccessoryGap;
-                AddLines(row, row.Label, room);
-                row.Height = Math.Max(MinSwitchRowHeight, (row.Lines.Count * WatchText.Body.LineHeight) + (VerticalPadding * 2));
+                AddLines(row, row.HasBoth ? row.Value : row.Label, room);
+                int label = row.HasBoth ? WatchText.Small.LineHeight : 0;
+                row.Height = Math.Max(MinSwitchRowHeight, label + (row.Lines.Count * WatchText.Body.LineHeight) + (VerticalPadding * 2));
             }
             else
             {
@@ -86,7 +106,7 @@ internal sealed class CardBlock : Block
 
             int width = painter.WidthAt(y, row.Height);
             int x = painter.CenterX - (width / 2);
-            Color fill = PressedItem == i ? WatchColors.SurfacePressed : WatchColors.Surface;
+            Color fill = PressedItem == i || PressedItem == SwitchItem(i) ? WatchColors.SurfacePressed : WatchColors.Surface;
             Paint.FillRounded(painter.Canvas, x, y, width, row.Height, Radius, fill);
 
             int room = width - (Padding * 2);
@@ -96,12 +116,15 @@ internal sealed class CardBlock : Block
                 room -= WatchSkin.WidthOf(frame) + AccessoryGap;
                 WatchSkin.Draw(painter.Canvas, frame, x + width - Padding - WatchSkin.WidthOf(frame), y + ((row.Height - WatchSkin.HeightOf(frame)) / 2));
 
-                int textTop = y + ((row.Height - (row.Lines.Count * WatchText.Body.LineHeight)) / 2);
-                DrawLines(painter, row, x + Padding, textTop, room);
-                continue;
+                if (!row.HasBoth)
+                {
+                    int textTop = y + ((row.Height - (row.Lines.Count * WatchText.Body.LineHeight)) / 2);
+                    DrawLines(painter, row, x + Padding, textTop, room);
+                    continue;
+                }
             }
 
-            if (row.OnClick is not null)
+            if (row.OnClick is not null && row.Switch is null)
             {
                 room -= WatchSkin.WidthOf(_arrow) + AccessoryGap;
                 WatchSkin.Draw(painter.Canvas, _arrow, x + width - Padding - WatchSkin.WidthOf(_arrow), y + ((row.Height - WatchSkin.HeightOf(_arrow)) / 2));
@@ -129,7 +152,14 @@ internal sealed class CardBlock : Block
             }
 
             int half = painter.WidthAt(rowTop, row.Height) / 2;
-            return x >= painter.CenterX - half && x < painter.CenterX + half ? i : NoItem;
+            if (x < painter.CenterX - half || x >= painter.CenterX + half)
+            {
+                return NoItem;
+            }
+
+            // Of a row with both, the switch and what is around it is the switch's.
+            bool onSwitch = x >= painter.CenterX + half - Padding - WatchSkin.WidthOf(_switchOn) - AccessoryGap;
+            return row.HasBoth && onSwitch ? SwitchItem(i) : i;
         }
 
         return NoItem;
@@ -137,13 +167,14 @@ internal sealed class CardBlock : Block
 
     public override void Tap(int item)
     {
-        if (item < 0 || item >= _rows.Count)
+        if (item < 0 || item >= _rows.Count * 2)
         {
             return;
         }
 
-        CardRow row = _rows[item];
-        if (row.Switch is not null)
+        _selectedIndex = item % _rows.Count;
+        CardRow row = _rows[_selectedIndex];
+        if (row.Switch is not null && (!row.HasBoth || item != _selectedIndex))
         {
             row.Switch.Checked = !row.Switch.Checked;
             Host.Raise(row.Switch.OnChange);
@@ -151,6 +182,12 @@ internal sealed class CardBlock : Block
         }
 
         Host.Raise(row.OnClick);
+    }
+
+    /// <summary>The item of the switch of a row that has a value too, after those of the rows.</summary>
+    private int SwitchItem(int row)
+    {
+        return _rows[row].HasBoth ? _rows.Count + row : NoItem - 1;
     }
 
     /// <summary>Puts a text on the lines of a row: one line at least, so that a value not yet given keeps its place.</summary>

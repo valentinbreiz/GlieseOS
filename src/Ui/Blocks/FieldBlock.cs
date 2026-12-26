@@ -5,8 +5,8 @@ namespace GlieseOS.Ui.Blocks;
 
 /// <summary>
 /// The TextField of a dialog: what it holds, and a caret after it. The watch has no keyboard:
-/// a field shows what the app's code gave it, and one that holds an address, a time or a date
-/// has keys of its own under it (<see cref="Keys"/>).
+/// a field shows what the app's code gave it, and one that holds an address, a time, a date or
+/// a length of time has keys of its own under it (<see cref="Keys"/>).
 /// </summary>
 internal sealed class FieldBlock : Block
 {
@@ -119,7 +119,7 @@ internal sealed class FieldBlock : Block
         }
         else if (text.Length > 0)
         {
-            SetText(text.Substring(0, text.Length - 1));
+            SetText(KeyedText.Erase(text, _keys));
         }
     }
 

@@ -134,6 +134,9 @@ internal sealed class WatchView : Component
         _speed = 0f;
         _host = host;
 
+        // A finger that is down already was for what was shown before: it is no press here.
+        _wasDown = Gui.Pointer.IsLeftButtonDown;
+
         // Placed at once: the first frame of a screen is the screen.
         host.Changed = false;
         Place(host);
@@ -213,9 +216,8 @@ internal sealed class WatchView : Component
     public override void Draw()
     {
         Canvas canvas = GetBuffer();
-        canvas.Clear(WatchColors.Background);
-
         AppHost? host = _host;
+        canvas.Clear(host is not null && host.Lit ? WatchColors.Accent : WatchColors.Background);
         if (host is not null)
         {
             // What is pulled aside follows the finger by half.

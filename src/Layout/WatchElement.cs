@@ -54,9 +54,9 @@ internal abstract class WatchElement
     }
 
     /// <summary>
-    /// What a field holds when it is an address, a time or a date. The watch then has keys for
-    /// it under the field, where a phone has its keyboard. PegasiOS's elements have no such
-    /// property.
+    /// What a field holds when it is an address, a time, a date or a length of time. The watch
+    /// then has keys for it under the field, where a phone has its keyboard. PegasiOS's elements
+    /// have no such property.
     /// </summary>
     public virtual FieldKeys Keys
     {

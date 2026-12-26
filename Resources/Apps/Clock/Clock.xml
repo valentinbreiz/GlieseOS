@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Clock's screen, in pages. The first lists its four parts, each with what it is doing: a tap
+     on one shows its page, and Back gives the list back. The code of src/Apps/Clock fills them.
+     It is an app of the watch's own: size="large" of a Label and quiet="true" of a Button are
+     not in PegasiOS's layout files. -->
+<Screen title="Clock" onBack="back">
+  <Page id="parts">
+    <ListBox id="parts-list" fill="true" onTap="open" />
+  </Page>
+
+  <Page id="alarms" title="Alarms">
+    <Label id="alarms-none" color="dim" wrap="true" />
+    <Card id="alarms-card" />
+    <Button text="Add alarm" onClick="add-alarm" />
+  </Page>
+  <Page id="alarm" title="Alarm">
+    <Card>
+      <Row id="alarm-time" label="Time" onClick="edit-alarm" />
+      <Row id="alarm-days" label="Repeat" onClick="edit-days" />
+      <Row label="On">
+        <Switch id="alarm-on" onChange="turn-alarm" />
+      </Row>
+    </Card>
+    <Label id="alarm-note" color="dim" wrap="true" />
+    <Button text="Delete" quiet="true" onClick="delete-alarm" />
+  </Page>
+  <Page id="days" title="Repeat">
+    <Card>
+      <Row label="Every day"><Switch id="every-day" onChange="every-day" /></Row>
+      <Row label="Monday"><Switch id="day-0" onChange="day-0" /></Row>
+      <Row label="Tuesday"><Switch id="day-1" onChange="day-1" /></Row>
+      <Row label="Wednesday"><Switch id="day-2" onChange="day-2" /></Row>
+      <Row label="Thursday"><Switch id="day-3" onChange="day-3" /></Row>
+      <Row label="Friday"><Switch id="day-4" onChange="day-4" /></Row>
+      <Row label="Saturday"><Switch id="day-5" onChange="day-5" /></Row>
+      <Row label="Sunday"><Switch id="day-6" onChange="day-6" /></Row>
+    </Card>
+  </Page>
+
+  <Page id="timer" title="Timer">
+    <Label id="timer-left" size="large" />
+    <Label id="timer-note" color="dim" />
+    <Stack orientation="horizontal">
+      <Button id="timer-go" text="Pause" onClick="pause-timer" />
+      <Button id="timer-more" text="+1 min" quiet="true" onClick="more-timer" />
+    </Stack>
+    <Button id="timer-cancel" text="Cancel" quiet="true" onClick="cancel-timer" />
+    <Button id="timer-other" text="Set length" onClick="edit-timer" />
+    <ListBox id="timer-lengths" fill="true" onTap="start-timer" />
+  </Page>
+
+  <Page id="stopwatch" title="Stopwatch">
+    <Label id="elapsed" size="large" />
+    <Stack orientation="horizontal">
+      <Button id="stopwatch-go" text="Start" onClick="go-stopwatch" />
+      <Button id="stopwatch-lap" text="Lap" quiet="true" onClick="lap-stopwatch" />
+    </Stack>
+    <ListBox id="laps" fill="true" />
+  </Page>
+
+  <Page id="world" title="World clock">
+    <Card id="cities-card" />
+    <Button text="Add city" onClick="add-city" />
+    <Label id="world-note" color="dim" wrap="true" />
+  </Page>
+  <Page id="cities" title="Add city">
+    <ListBox id="cities-list" fill="true" onTap="choose-city" />
+  </Page>
+
+  <Dialog id="alarm-dialog" title="Alarm" text="The hours from 0 to 23, then the minutes." accept="Set" onAccept="set-alarm">
+    <TextField id="alarm-field" />
+  </Dialog>
+  <Dialog id="delete-dialog" title="Delete?" accept="Delete" onAccept="deleted-alarm" />
+  <Dialog id="timer-dialog" title="Timer" text="The minutes, then the seconds." accept="Start" onAccept="set-timer">
+    <TextField id="timer-field" />
+  </Dialog>
+  <Dialog id="city-dialog" title="Remove?" accept="Remove" onAccept="removed-city" />
+  <Dialog id="notice" title="Clock" cancel="OK" />
+</Screen>

@@ -6,7 +6,7 @@ https://github.com/user-attachments/assets/8584ebbb-62d6-49ec-b24a-c1fa0925c170
 
 ## Apps
 
-A tap on the watch face shows the watch's apps: About, Settings and the Store, which installs the apps of [PegasiOS](https://github.com/valentinbreiz/PegasiOS) from its online repository, without its games. They run on the watch as they are, drawn for a round panel. [docs/apps.md](docs/apps.md) says how, and how to try them in a virtual machine.
+A tap on the watch face shows the watch's apps: Clock (alarms, a timer, a stopwatch and a world clock), About, Settings and the Store, which installs the apps of [PegasiOS](https://github.com/valentinbreiz/PegasiOS) from its online repository, without its games. They run on the watch as they are, drawn for a round panel. [docs/apps.md](docs/apps.md) says how, and how to try them in a virtual machine.
 
 <p align="center">
   <img src="docs/images/watch-apps.png" width="860" alt="The watch face, the list of the apps, About, Settings, the accent colors, Files, its commands and a dialog, each on the round panel">

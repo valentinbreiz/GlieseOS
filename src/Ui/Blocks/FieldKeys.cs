@@ -13,5 +13,8 @@ internal enum FieldKeys
     Time,
 
     /// <summary>The day, the month and the year, with a slash between two.</summary>
-    Date
+    Date,
+
+    /// <summary>The minutes and the seconds of a length of time, and its hours before them.</summary>
+    Duration
 }

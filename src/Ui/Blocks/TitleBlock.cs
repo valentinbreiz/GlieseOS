@@ -44,7 +44,7 @@ internal sealed class TitleBlock : Block
         if (_showsTime)
         {
             int timeWidth = WatchText.Measure(Time, WatchText.Small);
-            WatchText.Draw(painter.Canvas, Time, WatchText.Small, WatchColors.DimText, painter.CenterX - (timeWidth / 2), y);
+            WatchText.Draw(painter.Canvas, Time, WatchText.Small, Host.Lit ? WatchColors.Text : WatchColors.DimText, painter.CenterX - (timeWidth / 2), y);
             y += WatchText.Small.LineHeight + LineGap;
         }
 
@@ -55,6 +55,6 @@ internal sealed class TitleBlock : Block
 
         int room = painter.WidthAt(y, WatchText.Body.LineHeight);
         int width = _title.WidthFor(room);
-        WatchText.Draw(painter.Canvas, _title.For(room), WatchText.Body, WatchColors.AccentLight, painter.CenterX - (width / 2), y);
+        WatchText.Draw(painter.Canvas, _title.For(room), WatchText.Body, Host.Lit ? WatchColors.Text : WatchColors.AccentLight, painter.CenterX - (width / 2), y);
     }
 }

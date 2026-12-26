@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the watch shows over everything else while an alarm or the timer rings. -->
+<Screen title="Alarm" onBack="later">
+  <Label id="what" size="large" />
+  <Label id="note" color="dim" />
+  <Stack orientation="horizontal">
+    <Button id="later" text="Snooze" quiet="true" onClick="later" />
+    <Button text="Stop" quiet="true" onClick="stop" />
+  </Stack>
+</Screen>

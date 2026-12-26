@@ -16,6 +16,7 @@ using GlieseOS.Drivers.Sdio;
 using GlieseOS.Drivers.Touch;
 using GlieseOS.Drivers.Wifi;
 using GlieseOS.Drivers.Wifi.Wpa;
+using GlieseOS.Timekeeping;
 
 namespace GlieseOS;
 
@@ -23,8 +24,9 @@ namespace GlieseOS;
 /// What the watch's drivers found, as text, for <see cref="DiagnosticsServer"/> to send: a
 /// part for each thing it is about, under its name in brackets, a figure or a few a line.
 /// The devices and why one has no driver, the kernel (whether its timer calls back, which
-/// the network needs), the watch's clock beside the machine's, the network, the memory and what the apps and the
-/// store said last, the touchscreen,
+/// the network needs), the watch's clock beside the machine's with what it times (the alarms,
+/// the timer, the stopwatch), the network, the memory and what the apps and the store said last,
+/// the touchscreen,
 /// the WiFi chip and its firmware, its radio with the networks the scan found, the join, the
 /// frames, the card's bus, in a build that reads the interrupt controller
 /// (<c>-p:InterruptProbe=true</c>) what it held, then the stages the drivers named as they
@@ -124,6 +126,11 @@ internal static class DiagnosticsReport
     {
         Line(report, $"machine: {Moment(DateTime.UtcNow)}");
         Line(report, $"watch: {Moment(WatchClock.Now)}, {ClockText.Offset(WatchSettings.TimeOffset)}, {(WatchClock.IsSetByHand ? "set by hand" : WatchClock.IsFromNetwork ? "the network's" : "the machine's")}");
+        string next = Timekeeper.Alarms.Next(WatchClock.Now, out DateTime at) is null ? "none on" : $"next {Moment(at)}";
+        Line(report, $"alarms: {Timekeeper.Alarms.Alarms.Count}, {next}");
+        Line(report, $"timer: {Timekeeper.Timer.State}, {DurationText.Left(Timekeeper.Timer.Left(Timekeeper.Milliseconds))} left");
+        Line(report, $"stopwatch: {(Timekeeper.Stopwatch.Running ? "running" : "stopped")}, {DurationText.Elapsed(Timekeeper.Stopwatch.Elapsed(Timekeeper.Milliseconds))}, {Timekeeper.Stopwatch.Laps.Count} laps");
+        Line(report, $"ringing: {(Timekeeper.Ringer.Current is not Ring ring ? "nothing" : ring.Alarm is Alarm alarm ? $"alarm {Timekeeper.TimeOf(alarm)}" : "timer")}");
     }
 
     private static string Moment(DateTime time)
