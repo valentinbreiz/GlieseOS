@@ -91,6 +91,9 @@ internal sealed class SdhciMsmHost : ISdioHost
     private const uint Watched = CommandDone | TransferDone | BufferWritable | BufferReadable | AnswerErrors | DataErrors;
     private const uint EveryStatus = 0xFFFFFFFF;
 
+    /// <summary>The errors of the commands the controller sends by itself (15:0) and its second control register (31:16). Only read, for a log.</summary>
+    private const uint SecondControlRegister = 0x3C;
+
     /// <summary>What the controller can do: among it, its longest block (17:16) and the voltages (3.0 V is bit 25, 1.8 V bit 26).</summary>
     private const uint CapabilitiesRegister = 0x40;
     private const int LongestBlockShift = 16;
@@ -102,6 +105,21 @@ internal sealed class SdhciMsmHost : ISdioHost
     /// <summary>The version of the standard the controller follows, in 31:16.</summary>
     private const uint VersionRegister = 0xFC;
     private const int VersionShift = 16;
+
+    /// <summary>
+    /// The delay line Qualcomm puts on the card's clock for the fast modes: its settings and
+    /// its status. Under 100 MHz the watch's own kernel holds it in reset and powers it down
+    /// each time it sets the bus up, the card's clock stopped: the clock that comes back from
+    /// the line is then the one an answer is read with. A reset of the controller is not
+    /// known to undo what the boot firmware left there.
+    /// </summary>
+    private const uint DelayLineSettings = 0x200;
+    private const uint DelayLineStatus = 0x208;
+    private const uint DelayLinePoweredDown = 1u << 29;
+    private const uint DelayLineInReset = 1u << 30;
+
+    /// <summary>More of Qualcomm's settings. Only read, for a log.</summary>
+    private const uint VendorSettings2 = 0x210;
 
     /// <summary>
     /// Qualcomm's own settings: the value they are started from, and the bit that says the
@@ -164,6 +182,7 @@ internal sealed class SdhciMsmHost : ISdioHost
 
     private uint _capabilities;
     private bool _lastWasUnchecked;
+    private bool _readAtFirstStart;
 
     /// <param name="registers">The controller's registers, from its base.</param>
     /// <param name="clocks">The controller's clocks, already on: the generator of its core clock sets the card's speed.</param>
@@ -213,8 +232,31 @@ internal sealed class SdhciMsmHost : ISdioHost
 
     public uint FirstFailedState { get; private set; }
 
+    /// <summary>Whether the command line was free when the last lost command was given up: a command that ended and was not reported.</summary>
+    public bool LastLossLeftLineFree => (LastFailedState & CommandLineBusy) == 0;
+
+    /// <summary>
+    /// What the controller read at its first start, before anything was written to it: the
+    /// delay line's settings and status, Qualcomm's second settings, and the word of the
+    /// second control register. What the boot firmware left.
+    /// </summary>
+    public uint DelayLineAtStart { get; private set; }
+
+    public uint DelayLineStatusAtStart { get; private set; }
+
+    public uint VendorSettings2AtStart { get; private set; }
+
+    public uint SecondControlAtStart { get; private set; }
+
     /// <summary>Set for a start that only says how it ended and what was asked of the regulators: one that is a second try.</summary>
     public bool Quiet { get; set; }
+
+    /// <summary>
+    /// Set for a start that puts the delay line to rest before it gives the card its clock, as
+    /// the watch's own kernel does. Not done at the first start: the watch found its card
+    /// without it on five starts of nine, and what changes the four others is what is looked for.
+    /// </summary>
+    public bool RestsDelayLine { get; set; }
 
     /// <summary>The power requests answered since the start, and whether they only showed once unmasked.</summary>
     public int PowerRequests { get; private set; }
@@ -232,6 +274,15 @@ internal sealed class SdhciMsmHost : ISdioHost
     public string? Start()
     {
         FailuresSinceStart = 0;
+        if (!_readAtFirstStart)
+        {
+            _readAtFirstStart = true;
+            DelayLineAtStart = _registers.Read32(DelayLineSettings);
+            DelayLineStatusAtStart = _registers.Read32(DelayLineStatus);
+            VendorSettings2AtStart = _registers.Read32(VendorSettings2);
+            SecondControlAtStart = _registers.Read32(SecondControlRegister);
+        }
+
         Say("sdhc: reading");
         uint version = _registers.Read32(VersionRegister) >> VersionShift;
         uint capabilities = _registers.Read32(CapabilitiesRegister);
@@ -293,6 +344,12 @@ internal sealed class SdhciMsmHost : ISdioHost
         // Whether the power took is not checked here, as the watch's own kernel does not: the
         // register is in the log, and a bus without power has no card that answers.
         _delay.Wait(SettleMicroseconds);
+
+        // The card's clock is still stopped here, as it is when the watch's own kernel does this.
+        if (RestsDelayLine)
+        {
+            RestDelayLine();
+        }
 
         // The card's clock is the core clock itself: no divider is set here.
         Say("sdhc: clock");
@@ -520,6 +577,16 @@ internal sealed class SdhciMsmHost : ISdioHost
 
         _log.Stage($"sdhc: sees {_registers.Read32(StatusEnableRegister):X} {_registers.Read32(ClockRegister):X} {_registers.Read32(ControlRegister):X}");
         _log.Stage($"sdhc: asks {_registers.Read32(PowerRequest):X} {_registers.Read32(PowerRequestMask):X}");
+        _log.Stage($"sdhc: dll {_registers.Read32(DelayLineSettings):X} {_registers.Read32(DelayLineStatus):X}");
+        _log.Stage($"sdhc: more {_registers.Read32(VendorSettings2):X} {_registers.Read32(SecondControlRegister):X}");
+    }
+
+    /// <summary>Holds the delay line in reset, then powers it down: two writes, as the watch's own kernel makes them.</summary>
+    private void RestDelayLine()
+    {
+        _registers.Write32(DelayLineSettings, _registers.Read32(DelayLineSettings) | DelayLineInReset);
+        _registers.Write32(DelayLineSettings, _registers.Read32(DelayLineSettings) | DelayLinePoweredDown);
+        _log.Stage($"sdhc: dll now {_registers.Read32(DelayLineSettings):X}");
     }
 
     /// <summary>A stage of the start that a second try does not say again.</summary>

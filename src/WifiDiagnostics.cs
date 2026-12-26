@@ -19,7 +19,9 @@ namespace GlieseOS;
 /// whether the kernel gets interrupts from its timer, which the network needs), a page on
 /// the firmware (what it says it is, its address, how long it took to start), a page on its
 /// radio (the scan, the events, what the firmware can do), a page on the join (how far it
-/// got, the events, the exchange of keys, what the network then broadcast), the networks
+/// got, the events, the exchange of keys, what the network then broadcast), a page on the
+/// bus (what got the card's first question answered, and what the controller read before
+/// anything was written to it), the networks
 /// the scan found, the strongest first, three a page, then the last stages the drivers
 /// named as they started, the last ones first, three lines a page: a stage too long for
 /// the dial's shortest line goes on the next.
@@ -32,13 +34,13 @@ internal sealed class WifiDiagnostics : FaceDiagnostics
     /// <summary>The most lines one stage is written on.</summary>
     private const int MostLinesAStage = 4;
 
-    /// <summary>The pages of figures before the networks: the chip and its bus, the firmware, its radio, the join.</summary>
-    private const int FigurePages = 4;
+    /// <summary>The pages of figures before the networks: the chip and its card, the firmware, its radio, the join, the bus.</summary>
+    private const int FigurePages = 5;
 
     /// <summary>The networks a page holds, and the most pages of them and of stages that are shown.</summary>
     private const int NetworksPerPage = 3;
     private const int MostNetworkPages = 4;
-    private const int MostStagePages = 10;
+    private const int MostStagePages = 12;
 
     /// <summary>How often the timer is asked to call back, to count that it does.</summary>
     private const int TickMilliseconds = 100;
@@ -143,6 +145,12 @@ internal sealed class WifiDiagnostics : FaceDiagnostics
             return;
         }
 
+        if (page == 4)
+        {
+            DrawBus(screen, bus, under);
+            return;
+        }
+
         DrawLine(screen, chip is null ? "chip not read" : $"chip {chip.ChipNumber:X} r{chip.Revision} p{chip.Package} {chip.ClockState:X}", under);
         under += LineHeight;
 
@@ -231,6 +239,30 @@ internal sealed class WifiDiagnostics : FaceDiagnostics
         DrawLine(screen, keys is null ? "no keys asked" : $"key {keys.Firsts}/{keys.Thirds} out {station.KeyMessagesSent} port {YesNo(station.PortIsOpen)}", under);
         under += LineHeight;
         DrawLine(screen, $"rx {station.PacketsAfterKeys} arp {station.AddressQuestions} ip {station.InternetPackets} {station.LinkSignal}", under);
+    }
+
+    /// <summary>
+    /// The page on the bus: what got the card's first question answered and on which try, the
+    /// delay line's settings and status, Qualcomm's second settings and the second control
+    /// register as the controller read them before anything was written, and how the question
+    /// went when it was asked again alone and after a pause.
+    /// </summary>
+    private void DrawBus(Canvas screen, Sw5100SdioBus? bus, int under)
+    {
+        if (bus is null)
+        {
+            DrawLine(screen, "no bus", under);
+            return;
+        }
+
+        SdhciMsmHost host = bus.Host;
+        DrawLine(screen, $"found {bus.FoundBy}, try {bus.TriesMade}", under);
+        under += LineHeight;
+        DrawLine(screen, $"dll {host.DelayLineAtStart:X} {host.DelayLineStatusAtStart:X}", under);
+        under += LineHeight;
+        DrawLine(screen, $"fn {host.VendorSettings2AtStart:X} c2 {host.SecondControlAtStart:X}", under);
+        under += LineHeight;
+        DrawLine(screen, $"a {bus.Alone} p {bus.Paused}", under);
     }
 
     private static string YesNo(bool value)

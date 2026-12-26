@@ -43,6 +43,7 @@ internal sealed class SdccClockModel : IRegisters
     private uint _appliedM;
     private uint _appliedN;
     private bool _updatePending;
+    private bool _heldByDriver;
 
     public SdccClockModel(BenchLedger ledger)
     {
@@ -80,6 +81,12 @@ internal sealed class SdccClockModel : IRegisters
     public bool GeneratorStaysOff { get; set; }
 
     public bool GeneratorNeverSettles { get; set; }
+
+    /// <summary>
+    /// How many times a driver held the controller in reset and let it go. A reset the
+    /// firmware left held, which a driver only lets go of, is not one of them.
+    /// </summary>
+    public int BlockResets { get; private set; }
 
     /// <summary>Whether a register of the SD controller can be read.</summary>
     public bool BusClockRuns => !BusClockNeverStarts && (BusValue & ClockEnable) != 0 && (ResetValue & HeldInReset) == 0;
@@ -158,6 +165,16 @@ internal sealed class SdccClockModel : IRegisters
         switch (offset)
         {
             case BlockReset:
+                if ((value & HeldInReset) != 0 && (ResetValue & HeldInReset) == 0)
+                {
+                    _heldByDriver = true;
+                }
+                else if ((value & HeldInReset) == 0 && (ResetValue & HeldInReset) != 0 && _heldByDriver)
+                {
+                    _heldByDriver = false;
+                    BlockResets++;
+                }
+
                 ResetValue = value;
                 break;
             case BusClock:

@@ -177,17 +177,35 @@ internal sealed class SdioCard
         return _host.SetSpeed(fast);
     }
 
+    /// <summary>How the first question last went: <see cref="SdioStatus.Done"/> for a card that answered it, whatever came after.</summary>
+    public SdioStatus FirstQuestion { get; private set; } = SdioStatus.NoAnswer;
+
     /// <summary>Finds the card, selects it and reads who made it.</summary>
     /// <returns>Null once the card's registers can be read, else the step that did not pass.</returns>
     public string? Start()
     {
         _log.Stage("sdio: asking for a card");
+        return Start(alone: false, pauseMicroseconds: 0);
+    }
 
-        // A card that was already found forgets it and waits for the question again. Nothing
-        // answers this command, and how it went is not looked at: the question decides.
-        _host.Send(GoIdle, 0, SdioAnswer.None, out _);
+    /// <summary>The same, said by the caller, with the first question asked another way: for a controller that said nothing of it.</summary>
+    /// <param name="alone">Without the command that comes before the question.</param>
+    /// <param name="pauseMicroseconds">How long is waited between that command and the question.</param>
+    public string? Start(bool alone, uint pauseMicroseconds)
+    {
+        if (!alone)
+        {
+            // A card that was already found forgets it and waits for the question again. Nothing
+            // answers this command, and how it went is not looked at: the question decides.
+            _host.Send(GoIdle, 0, SdioAnswer.None, out _);
+            if (pauseMicroseconds != 0)
+            {
+                _delay.Wait(pauseMicroseconds);
+            }
+        }
 
         SdioStatus status = _host.Send(SendOperatingConditions, 0, SdioAnswer.Unchecked, out uint conditions);
+        FirstQuestion = status;
         if (status != SdioStatus.Done)
         {
             return status == SdioStatus.NoAnswer ? "no card answers" : Failure("the first question", status);

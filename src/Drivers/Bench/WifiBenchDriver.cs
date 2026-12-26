@@ -24,14 +24,14 @@ internal sealed class WifiBenchDriver : Driver
     public const string Compatible = "glieseos,wifi-bench";
 
     /// <summary>
-    /// What the root says of the same bench with a controller that says nothing of the first
-    /// question, once, as the watch's did, and whose buffer holds two blocks: the card is then
-    /// found on the second try, and the firmware goes in 32 blocks a command.
+    /// What the root says of the same bench with a controller that takes the first question,
+    /// holds its answer and says nothing, as the watch's did on four starts of nine, until it
+    /// is reset whole, and whose buffer holds two blocks: the question is then asked every way
+    /// the bus's driver has, the card is found on the third try, and the firmware goes in 32
+    /// blocks a command. That a reset brings the watch's card back is not known: it is the
+    /// last thing the driver tries, so it is the one that runs all the others.
     /// </summary>
     public const string LostCompatible = "glieseos,wifi-bench-lost";
-
-    /// <summary>The commands that controller says nothing of: the one before the question, and the question.</summary>
-    private const int LostCommands = 2;
 
     /// <summary>The blocks that controller's buffer holds, and the reads its lines take to move one.</summary>
     private const int HeldBlocks = 2;
@@ -107,7 +107,7 @@ internal sealed class WifiBenchDriver : Driver
             // And its buffer holds two blocks, with lines slow enough for both to fill:
             // what the watch's controller is taken to be since it lost its first command
             // of several blocks.
-            controller.SilentCommands = LostCommands;
+            controller.UnsaidUntilBlockReset = true;
             controller.BufferBlocks = HeldBlocks;
             controller.ReadsBetweenBlocks = ReadsABlock;
         }

@@ -22,9 +22,13 @@ internal sealed class SdControllerModel : IRegisters
     private const uint StatusRegister = 0x30;
     private const uint StatusEnableRegister = 0x34;
     private const uint SignalEnableRegister = 0x38;
+    private const uint SecondControlRegister = 0x3C;
     private const uint CapabilitiesRegister = 0x40;
     private const uint VersionRegister = 0xFC;
+    private const uint DelayLineSettings = 0x200;
+    private const uint DelayLineStatus = 0x208;
     private const uint VendorSettings = 0x20C;
+    private const uint VendorSettings2 = 0x210;
     private const uint CapabilitiesOverride = 0x21C;
     private const uint PowerRequest = 0x240;
     private const uint PowerRequestMask = 0x244;
@@ -77,6 +81,8 @@ internal sealed class SdControllerModel : IRegisters
     private const uint BusDone = 1u << 0;
     private const uint BusFailed = 1u << 1;
     private const uint PadVoltageSwitchable = 1u << 15;
+    private const uint DelayLineAtRest = (1u << 29) | (1u << 30);
+    private const uint VendorValueAtPowerOn = 0xA9C;
     private const uint AlternateBuffer = 1u << 10;
 
     private readonly BenchLedger _ledger;
@@ -118,6 +124,8 @@ internal sealed class SdControllerModel : IRegisters
     private int _delivered;
     private bool _stalled;
     private int _settingAtClockStart;
+    private int _blockResetsSeen;
+    private uint? _delayLineAtPowerOn;
 
     /// <param name="card">The chip on the bus, null for a bus with nothing on it.</param>
     /// <param name="dataPins">The pins of the bus's data lines, line 0 first.</param>
@@ -190,6 +198,38 @@ internal sealed class SdControllerModel : IRegisters
     /// they are done nor that no answer came: what the watch's did of its first question once.
     /// </summary>
     public int SilentCommands { get; set; }
+
+    /// <summary>
+    /// How many of the next commands the card answers end as the watch's first question did
+    /// on four starts of nine: the answer is in the answer register, the command line is free
+    /// again, and no status says the command is done.
+    /// </summary>
+    public int UnsaidAnswers { get; set; }
+
+    /// <summary>
+    /// The same of every command the card answers, for as long as the delay line is not at
+    /// rest (held in reset and powered down), or until a driver reset the whole controller.
+    /// Neither is known to be what the watch's controller does: they are what a driver tries.
+    /// </summary>
+    public bool UnsaidUntilDelayLineRests { get; set; }
+
+    public bool UnsaidUntilBlockReset { get; set; }
+
+    /// <summary>
+    /// The delay line's settings and status, Qualcomm's second settings and the word of the
+    /// second control register, as a firmware could leave them. Made up: the watch's have not
+    /// been read yet. A reset of the whole controller puts the settings back as they were.
+    /// </summary>
+    public uint DelayLineValue { get; set; } = 0x7642C;
+
+    public uint DelayLineStatusValue { get; set; } = 0x80;
+
+    public uint Vendor2Value { get; set; } = 0xF88218A8;
+
+    public uint SecondControlValue { get; set; }
+
+    /// <summary>Whether the delay line is held in reset and powered down.</summary>
+    public bool DelayLineRests => (DelayLineValue & DelayLineAtRest) == DelayLineAtRest;
 
     /// <summary>
     /// How many reads of the state or of the status the lines take to move a block between
@@ -336,6 +376,14 @@ internal sealed class SdControllerModel : IRegisters
                 return _statusEnable;
             case SignalEnableRegister:
                 return _signalEnable;
+            case SecondControlRegister:
+                return SecondControlValue;
+            case DelayLineSettings:
+                return DelayLineValue;
+            case DelayLineStatus:
+                return DelayLineStatusValue;
+            case VendorSettings2:
+                return Vendor2Value;
             case CapabilitiesRegister:
             case CapabilitiesOverride:
                 return Capabilities;
@@ -405,6 +453,16 @@ internal sealed class SdControllerModel : IRegisters
             case VendorSettings:
                 VendorValue = value;
                 break;
+            case DelayLineSettings:
+                // The watch's own kernel changes these with the card's clock stopped.
+                if (CardClocked)
+                {
+                    _ledger.Violation("sd controller: the delay line's settings changed with the card's clock on");
+                }
+
+                _delayLineAtPowerOn ??= DelayLineValue;
+                DelayLineValue = value;
+                break;
             case VendorSettings3:
                 Vendor3Value = value;
                 break;
@@ -439,6 +497,12 @@ internal sealed class SdControllerModel : IRegisters
     private bool Reachable(uint offset)
     {
         Accesses++;
+        if (_clocks.BlockResets != _blockResetsSeen)
+        {
+            _blockResetsSeen = _clocks.BlockResets;
+            BackToPowerOn();
+        }
+
         if (_clocks.BusClockRuns)
         {
             return true;
@@ -446,6 +510,33 @@ internal sealed class SdControllerModel : IRegisters
 
         _ledger.Violation($"sd controller: register 0x{offset:X} touched with its bus clock off");
         return false;
+    }
+
+    /// <summary>The whole controller was reset: its registers are as at power-on, Qualcomm's too, and it asks nothing.</summary>
+    private void BackToPowerOn()
+    {
+        _block = 0;
+        _argument = 0;
+        _command = 0;
+        _answer = 0;
+        _control = 0;
+        _clock = 0;
+        _stuckResets = 0;
+        _status = 0;
+        _statusEnable = 0;
+        _signalEnable = 0;
+        _powerRequest = 0;
+        _powerWanted = false;
+        _busPowered = false;
+        _commandLineHeld = false;
+        _dataLinesHeld = false;
+        _busyReads = 0;
+        _data = null;
+        _written = null;
+        EmptyBuffer();
+        _failsAtEnd = false;
+        VendorValue = VendorValueAtPowerOn;
+        DelayLineValue = _delayLineAtPowerOn ?? DelayLineValue;
     }
 
     private void WriteControl(uint value)
@@ -595,6 +686,21 @@ internal sealed class SdControllerModel : IRegisters
         if (answer is null)
         {
             Fail(AnswerTimeout, withData);
+            return;
+        }
+
+        // The card answered, the answer is there, the line is free: and nothing says so.
+        bool unsaid = (UnsaidUntilDelayLineRests && !DelayLineRests) || (UnsaidUntilBlockReset && _clocks.BlockResets == 0);
+        if (!unsaid && UnsaidAnswers > 0)
+        {
+            UnsaidAnswers--;
+            unsaid = true;
+        }
+
+        if (unsaid)
+        {
+            _answer = answer.Value;
+            _busyReads = 0;
             return;
         }
 

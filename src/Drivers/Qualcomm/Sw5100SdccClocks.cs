@@ -17,6 +17,9 @@ internal sealed class Sw5100SdccClocks
     private const uint BlockReset = 0x1E000;
     private const uint HeldInReset = 1u << 0;
 
+    /// <summary>How long the block is held in reset, and how long it is then given: what the watch's own kernel gives a controller it resets.</summary>
+    private const uint ResetMicroseconds = 200;
+
     /// <summary>The two clocks: bit 0 turns one on, bit 31 reads 1 while it is off.</summary>
     private const uint CoreClock = 0x1E004;
     private const uint BusClock = 0x1E00C;
@@ -139,6 +142,23 @@ internal sealed class Sw5100SdccClocks
         Hertz = SlowHertz;
         _log.Stage($"sdcc: now {_registers.Read32(BusClock):X} {_registers.Read32(CoreClock):X} {_registers.Read32(GeneratorConfig):X}");
         return null;
+    }
+
+    /// <summary>
+    /// Holds the whole controller in reset for a moment and lets it go, its clocks left on:
+    /// every register of the controller is then as at power-on, and none is to be touched
+    /// while the reset is held. The watch's own kernel does this at the start of a controller
+    /// whose tree names a reset; the watch's tree names none for this one, so that kernel
+    /// never does it here. It is what is left to try on a card that is not found otherwise.
+    /// </summary>
+    public void ResetBlock()
+    {
+        uint value = _registers.Read32(BlockReset);
+        _registers.Write32(BlockReset, value | HeldInReset);
+        _delay.Wait(ResetMicroseconds);
+        _registers.Write32(BlockReset, value & ~HeldInReset);
+        _delay.Wait(ResetMicroseconds);
+        _log.Stage($"sdcc: block reset, {_registers.Read32(BlockReset):X}");
     }
 
     /// <summary>Says whether the two clocks and the generator read as running: their registers, for a log.</summary>

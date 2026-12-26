@@ -17,8 +17,19 @@ namespace GlieseOS.Drivers.Qualcomm;
 /// </para>
 /// <para>
 /// The watch's controller was seen to take the first question and say nothing of how it went,
-/// on a start whose code up to there had passed three hours before. What the controller, the
-/// clocks and the clock's line read at a lost question is said, the cause not being known.
+/// on a start whose code up to there had passed three hours before: four starts of nine, each
+/// of its three tries the same, the card's answer in the answer register and the command line
+/// free. What the controller, the clocks and the clock's line read at a lost question is said,
+/// the cause not being known.
+/// </para>
+/// <para>
+/// So a question lost that way is asked again, each time with one thing changed, to learn
+/// which brings the card back: alone, without the command before it; then after that command
+/// and the pause the watch's own kernel leaves there. The second try puts the delay line on
+/// the card's clock to rest, which that kernel always does and this driver never did. The
+/// third resets the whole controller and sets its clock's generator again, which that kernel
+/// does not do on this watch. <see cref="FoundBy"/> says which found the card. None of this
+/// is known to be right: it is kept or dropped on what the watch answers.
 /// </para>
 /// </summary>
 internal sealed class Sw5100SdioBus
@@ -36,6 +47,13 @@ internal sealed class Sw5100SdioBus
     /// kernel looks once, at 400 kHz, the lowest speed its controller has, each time it is told to.
     /// </summary>
     private const int Tries = 3;
+
+    /// <summary>What the watch's own kernel waits between the command before the first question and what it sends next.</summary>
+    private const uint IdlePauseMicroseconds = 1000;
+
+    /// <summary>The try that puts the delay line to rest, and the one that resets the whole controller.</summary>
+    private const int DelayLineTry = 2;
+    private const int BlockResetTry = 3;
 
     /// <summary>
     /// How many times the clock's line is read to see whether it moves. The reads are 1 to
@@ -78,6 +96,21 @@ internal sealed class Sw5100SdioBus
 
     /// <summary>How many times the card was looked for by <see cref="Start"/>.</summary>
     public int TriesMade { get; private set; }
+
+    /// <summary>
+    /// What got the first question answered: "at once", "alone", "paused", "dll" (the second
+    /// try, the delay line at rest) or "block" (the third, the controller reset); "no" when
+    /// nothing did.
+    /// </summary>
+    public string FoundBy { get; private set; } = "no";
+
+    /// <summary>
+    /// How the first question went when it was asked again alone, then after a pause: "ok",
+    /// "stuck" (the controller said nothing), "none" (no answer), "bad"; "-" when it was not asked.
+    /// </summary>
+    public string Alone { get; private set; } = "-";
+
+    public string Paused { get; private set; } = "-";
 
     /// <summary>
     /// Reads the clock's line <see cref="ClockSamples"/> times and counts the times it is high:
@@ -155,7 +188,19 @@ internal sealed class Sw5100SdioBus
             // answered, and whose answer was not the one wanted, would answer the same.
             _pins.SetLevel(_board.PowerPin, high: false);
             _delay.Wait(OffMicroseconds);
+            if (attempt == BlockResetTry)
+            {
+                // The generator is given its setting again as well: the reset leaves it alone.
+                _clocks.ResetBlock();
+                string? slow = _clocks.SetSpeed(fast: false);
+                if (slow is not null)
+                {
+                    return slow;
+                }
+            }
+
             _host.Quiet = true;
+            _host.RestsDelayLine = attempt == DelayLineTry;
             string? restart = _host.Start();
             _host.Quiet = false;
             if (restart is not null)
@@ -166,6 +211,10 @@ internal sealed class Sw5100SdioBus
             TurnChipOn();
             _log.Stage($"sdio: again {attempt}, lines {_host.State:X}");
             failure = FindCard(first: false);
+            if (_card.FirstQuestion == SdioStatus.Done)
+            {
+                FoundBy = attempt == DelayLineTry ? "dll" : "block";
+            }
         }
 
         return failure;
@@ -195,9 +244,69 @@ internal sealed class Sw5100SdioBus
             }
         }
 
+        if (first)
+        {
+            failure = AskAgain(failure);
+        }
+
         // Said for a card that was found as for one that was not: the first tells what the
         // second should read.
         _log.Stage($"sdpin: clock high {SampleClock()} of {ClockSamples}");
         return failure;
+    }
+
+    /// <summary>
+    /// Asks the first question again of a controller that took it, said nothing and left its
+    /// command line free, as the watch's did: alone, then after the command before it and a
+    /// pause. Nothing else is asked again here: a line still held or a card that does not
+    /// answer is for the next try.
+    /// </summary>
+    /// <param name="failure">How the first try ended, null for a card that was found.</param>
+    /// <returns>How the last asking ended.</returns>
+    private string? AskAgain(string? failure)
+    {
+        if (_card.FirstQuestion == SdioStatus.Done)
+        {
+            FoundBy = "at once";
+        }
+
+        for (int way = 0; way < 2 && _card.FirstQuestion != SdioStatus.Done && _host.LastLossLeftLineFree; way++)
+        {
+            bool alone = way == 0;
+            failure = _card.Start(alone, alone ? 0 : IdlePauseMicroseconds);
+            string word = Said(alone ? "alone" : "paused");
+            if (alone)
+            {
+                Alone = word;
+            }
+            else
+            {
+                Paused = word;
+            }
+
+            if (_card.FirstQuestion == SdioStatus.Done)
+            {
+                FoundBy = alone ? "alone" : "paused";
+            }
+        }
+
+        return failure;
+    }
+
+    /// <summary>Says how the question asked again went, with the status and the state the controller read when it was given up.</summary>
+    /// <returns>The word for it.</returns>
+    private string Said(string how)
+    {
+        string word = _card.FirstQuestion switch
+        {
+            SdioStatus.Done => "ok",
+            SdioStatus.HostStuck => "stuck",
+            SdioStatus.NoAnswer => "none",
+            _ => "bad",
+        };
+        _log.Stage(_card.FirstQuestion == SdioStatus.Done
+            ? $"sdio: {how}, the card answers"
+            : $"sdio: {how} {word} {_host.LastFailedStatus:X} {_host.LastFailedState:X}");
+        return word;
     }
 }
