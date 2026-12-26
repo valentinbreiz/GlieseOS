@@ -44,7 +44,7 @@ internal sealed class BcmControl
         _delay = delay;
     }
 
-    /// <summary>What the firmware said of the last command it refused: a negative number of its own.</summary>
+    /// <summary>What the firmware said of the last command when it refused it, a negative number of its own; 0 when it did not refuse it.</summary>
     public int LastRefusal { get; private set; }
 
     /// <summary>Reads a variable of the firmware.</summary>
@@ -53,9 +53,18 @@ internal sealed class BcmControl
     /// <returns>Null once the value is read, else what did not pass.</returns>
     public string? Get(string name, Span<byte> value)
     {
-        if (value.Length < name.Length + 1)
+        return Get(name, [], value);
+    }
+
+    /// <summary>Reads a variable of the firmware that is asked with parameters: they follow its name.</summary>
+    /// <param name="parameters">What the firmware is told about the question.</param>
+    /// <param name="value">Where the value goes; its length is what the firmware is asked for, and must hold the name and the parameters.</param>
+    /// <returns>Null once the value is read, else what did not pass.</returns>
+    public string? Get(string name, ReadOnlySpan<byte> parameters, Span<byte> value)
+    {
+        if (value.Length < name.Length + 1 + parameters.Length)
         {
-            throw new ArgumentException("The value's buffer must hold the variable's name.", nameof(value));
+            throw new ArgumentException("The value's buffer must hold the variable's name and its parameters.", nameof(value));
         }
 
         // The firmware is given the whole buffer, the name at its start.
@@ -64,6 +73,8 @@ internal sealed class BcmControl
         {
             body[i] = (byte)name[i];
         }
+
+        parameters.CopyTo(body.AsSpan(name.Length + 1));
 
         string? failure = Exchange(GetVariable, writes: false, body, name);
         if (failure is null)
@@ -88,9 +99,20 @@ internal sealed class BcmControl
         return Exchange(SetVariable, writes: true, body, name);
     }
 
+    /// <summary>Gives the firmware an order that is about no variable: a command and its bytes.</summary>
+    /// <param name="command">The command's number.</param>
+    /// <param name="name">What the command is called when it does not pass.</param>
+    /// <returns>Null once the firmware took it, else what did not pass.</returns>
+    public string? Order(uint command, string name, ReadOnlySpan<byte> value)
+    {
+        return Exchange(command, writes: true, value.ToArray(), name);
+    }
+
     /// <summary>Sends a command and waits for its answer, which replaces <paramref name="body"/>.</summary>
     private string? Exchange(uint command, bool writes, byte[] body, string name)
     {
+        LastRefusal = 0;
+
         // The firmware says in its frames how many it takes: it is asked until it takes one.
         string? failure = Wait(() => _frames.CanSend, out _);
         if (failure is not null)

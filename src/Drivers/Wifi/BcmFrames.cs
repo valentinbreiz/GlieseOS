@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using GlieseOS.Drivers.Sdio;
 
 namespace GlieseOS.Drivers.Wifi;
@@ -11,8 +12,11 @@ namespace GlieseOS.Drivers.Wifi;
 /// the host's count the firmware will take frames.
 /// <para>
 /// Nothing here waits for an interrupt: the chip's SDIO block is asked what it signals, and
-/// frames are read when it says there are some. Only control messages are kept; an event or
-/// data is read, so that the queue moves, and dropped.
+/// frames are read when it says there are some. A control message is kept for whoever
+/// asked the question. A frame of the event kind or of the data kind carries a network
+/// packet from the firmware, and is kept as one: an event of the firmware's is such a
+/// packet, of a type of its own, and comes in a frame of either kind. A frame of any other
+/// kind is read, so that the queue moves, and dropped.
 /// </para>
 /// </summary>
 internal sealed class BcmFrames
@@ -41,6 +45,7 @@ internal sealed class BcmFrames
     private const byte KindBits = 0x0F;
     private const byte ControlKind = 0;
     private const byte EventKind = 1;
+    private const byte DataKind = 2;
 
     /// <summary>A last count further than this ahead of the host's own is not believed.</summary>
     private const byte FurthestAhead = 0x70;
@@ -87,11 +92,15 @@ internal sealed class BcmFrames
     private const int ReadLeftReads = 0xFFFF;
     private const int FramesAtOnce = 50;
 
+    /// <summary>No more packets than this wait to be taken: past it the oldest is given up.</summary>
+    private const int MostPacketsKept = 64;
+
     private readonly SdioCard _card;
     private readonly BcmBackplane _bus;
     private readonly uint _registers;
     private readonly uint _asked;
     private readonly byte[] _first = new byte[FirstRead];
+    private readonly List<byte[]> _packets = [];
 
     private byte _sent;
     private byte _lastTaken = TakenAtStart;
@@ -122,12 +131,17 @@ internal sealed class BcmFrames
     /// <summary>What the chip signalled so far, or-ed together.</summary>
     public uint SignalsSeen { get; private set; }
 
-    /// <summary>The frames sent and read, the ones read that were no control message, and the ones that did not check.</summary>
+    /// <summary>The frames sent and read, the ones read that carried a packet, the ones of a kind that is dropped, and the ones that did not check.</summary>
     public int Sent { get; private set; }
 
     public int Read { get; private set; }
 
+    public int Packets { get; private set; }
+
     public int Dropped { get; private set; }
+
+    /// <summary>The packets given up because nobody took them.</summary>
+    public int PacketsGivenUp { get; private set; }
 
     /// <summary>How many times a frame did not go through when it was written.</summary>
     public int Resent { get; private set; }
@@ -225,6 +239,19 @@ internal sealed class BcmFrames
         byte[]? control = _control;
         _control = null;
         return control;
+    }
+
+    /// <summary>The oldest packet read and not taken yet, as its frame carried it, the four bytes before the packet first; null when there is none.</summary>
+    public byte[]? TakePacket()
+    {
+        if (_packets.Count == 0)
+        {
+            return null;
+        }
+
+        byte[] content = _packets[0];
+        _packets.RemoveAt(0);
+        return content;
     }
 
     /// <summary>Asks the chip what it signals, acknowledges it, and reads the frames it says wait.</summary>
@@ -357,7 +384,7 @@ internal sealed class BcmFrames
 
             Read++;
             bool isControl = (_first[KindAt] & KindBits) == ControlKind;
-            status = isControl ? ReadControl(length, offset) : ReadOther(length);
+            status = isControl ? ReadControl(length, offset) : ReadOther(length, offset);
             if (status != SdioStatus.Done)
             {
                 return status;
@@ -409,10 +436,15 @@ internal sealed class BcmFrames
         return SdioStatus.Done;
     }
 
-    /// <summary>Reads what the first read left of a frame that is no control message, to take it out of the queue.</summary>
-    private SdioStatus ReadOther(int length)
+    /// <summary>
+    /// Reads what the first read left of a frame that is no control message. What a frame
+    /// of the event kind or of the data kind carries is kept; anything else is read to take
+    /// it out of the queue.
+    /// </summary>
+    private SdioStatus ReadOther(int length, int offset)
     {
-        Dropped++;
+        int kind = _first[KindAt] & KindBits;
+        bool isEvent = kind == EventKind;
         int left = length > FirstRead ? length - FirstRead : 0;
         int more = BlockLength - (left % BlockLength);
         if (more < BlockLength && left + more + FirstRead < LongestOther)
@@ -427,21 +459,35 @@ internal sealed class BcmFrames
             return Fail(stop: false, again: false);
         }
 
-        if (left == 0)
+        byte[] frame = _first;
+        if (left != 0)
         {
+            frame = new byte[FirstRead + left];
+            _first.CopyTo(frame, 0);
+            SdioStatus status = _card.Read(Bcm4381Loader.FrameFunction, FrameAddress, frame.AsSpan(FirstRead, left), sameAddress: true);
+            if (status != SdioStatus.Done)
+            {
+                // An event is asked for again; data is not.
+                Lost(status);
+                return Fail(stop: true, again: isEvent);
+            }
+        }
+
+        if (!isEvent && kind != DataKind)
+        {
+            Dropped++;
             return SdioStatus.Done;
         }
 
-        byte[] rest = new byte[left];
-        SdioStatus status = _card.Read(Bcm4381Loader.FrameFunction, FrameAddress, rest, sameAddress: true);
-        if (status == SdioStatus.Done)
+        Packets++;
+        if (_packets.Count == MostPacketsKept)
         {
-            return status;
+            _packets.RemoveAt(0);
+            PacketsGivenUp++;
         }
 
-        // An event is asked for again; data is not.
-        Lost(status);
-        return Fail(stop: true, again: (_first[KindAt] & KindBits) == EventKind);
+        _packets.Add(frame.AsSpan(offset, length - offset).ToArray());
+        return SdioStatus.Done;
     }
 
     private void Lost(SdioStatus status)

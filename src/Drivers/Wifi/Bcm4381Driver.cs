@@ -6,9 +6,10 @@ namespace GlieseOS.Drivers.Wifi;
 
 /// <summary>
 /// The driver of the Pixel Watch 3's WiFi chip over Cosmos's driver kit, as far as it goes
-/// yet: it reaches the chip behind its SDIO card and reads what it is, then gives it the
-/// firmware the build holds and asks the firmware what it is and which address it has
-/// (<see cref="Bcm4381"/>). It joins no network. <see cref="Probe"/> runs in thread context.
+/// yet: it reaches the chip behind its SDIO card and reads what it is, gives it the
+/// firmware the build holds, asks the firmware what it is and which address it has, and
+/// has it look once for the networks around (<see cref="Bcm4381"/>). It joins no network.
+/// <see cref="Probe"/> runs in thread context.
 /// </summary>
 [Driver]
 internal sealed class Bcm4381Driver : Driver
@@ -21,7 +22,7 @@ internal sealed class Bcm4381Driver : Driver
     /// <inheritdoc/>
     public override ReadOnlySpan<DeviceMatch> Matches => _matches;
 
-    /// <summary>Reaches the chip, reads what it is and starts its firmware.</summary>
+    /// <summary>Reaches the chip, reads what it is, starts its firmware and looks for networks.</summary>
     /// <param name="binding">The card's node and the kit's facilities for it.</param>
     /// <returns>Bound when it is the watch's chip, whatever its firmware does; failed with the step that did not pass.</returns>
     public override ProbeResult Probe(DeviceBinding binding)
@@ -49,6 +50,13 @@ internal sealed class Bcm4381Driver : Driver
         if (failure is not null)
         {
             host.Stage($"bcm: {failure}");
+            return ProbeResult.Bound;
+        }
+
+        failure = chip.LookForNetworks();
+        if (failure is not null)
+        {
+            host.Stage($"wl: {failure}");
         }
 
         return ProbeResult.Bound;

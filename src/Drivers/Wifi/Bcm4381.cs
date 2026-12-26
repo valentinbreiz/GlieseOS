@@ -8,7 +8,8 @@ namespace GlieseOS.Drivers.Wifi;
 /// <summary>
 /// The watch's WiFi chip, a Broadcom (now Synaptics) 4381: reached through function 1 of its
 /// SDIO card, which is a window on the chip's own bus, asked what it is, then given its
-/// firmware, which is asked in turn what it is and which address it has.
+/// firmware, which is asked in turn what it is and which address it has, and then to look
+/// for networks.
 /// <para>
 /// The chip keeps its clock off until asked: its registers are read once it says the clock
 /// is there. Its first register, at the start of that bus, holds its number.
@@ -17,7 +18,8 @@ namespace GlieseOS.Drivers.Wifi;
 /// The chip has no firmware of its own: its processor runs what the host writes into its
 /// memory each time it is turned on (<see cref="Bcm4381Loader"/>). Once the firmware runs,
 /// it is talked to in frames (<see cref="BcmFrames"/>) that carry questions and orders
-/// (<see cref="BcmControl"/>).
+/// (<see cref="BcmControl"/>), and it looks for networks when told to
+/// (<see cref="BcmStation"/>).
 /// </para>
 /// </summary>
 internal sealed class Bcm4381
@@ -84,6 +86,8 @@ internal sealed class Bcm4381
     private readonly IDriverLog _log;
     private readonly BcmBackplane _bus;
 
+    private BcmConsole? _console;
+
     public Bcm4381(SdioCard card, IDelay delay, IDriverLog log)
     {
         _card = card;
@@ -130,6 +134,12 @@ internal sealed class Bcm4381
 
     /// <summary>The frames exchanged with the firmware; null before it ran.</summary>
     public BcmFrames? Frames { get; private set; }
+
+    /// <summary>The chip as a station, which looks for networks; null before its firmware answered.</summary>
+    public BcmStation? Station { get; private set; }
+
+    /// <summary>Why the firmware's radio did not come up or its scan did not end, null when both did or neither was tried.</summary>
+    public string? RadioFailure { get; private set; }
 
     /// <summary>The address as it is written: six bytes in hexadecimal, colons between.</summary>
     public string AddressText => $"{Address[0]:X2}:{Address[1]:X2}:{Address[2]:X2}:{Address[3]:X2}:{Address[4]:X2}:{Address[5]:X2}";
@@ -293,6 +303,7 @@ internal sealed class Bcm4381
         }
 
         BcmConsole console = new(_bus, loader.MemoryTop);
+        _console = console;
         if (failure is not null)
         {
             // What a firmware that was written left in memory says how far it got; for one
@@ -357,7 +368,32 @@ internal sealed class Bcm4381
         }
 
         _log.Stage($"bcm: frames {frames.Sent} out {frames.Read} in {frames.Bad} bad");
+        Station = new BcmStation(frames, control, _delay, _log);
         return null;
+    }
+
+    /// <summary>
+    /// Brings the firmware's radio up and looks once for the networks around.
+    /// <see cref="StartFirmware"/> returned null before. What stops it is kept in
+    /// <see cref="RadioFailure"/> too, and the networks found are the station's.
+    /// </summary>
+    /// <returns>Null once a scan ended by itself, else the step that did not pass.</returns>
+    public string? LookForNetworks()
+    {
+        BcmStation? station = Station;
+        if (station is null)
+        {
+            return "no firmware running";
+        }
+
+        string? failure = station.Start() ?? station.Scan();
+        RadioFailure = failure;
+        if (failure is not null && _console is not null)
+        {
+            Explain(_console, Frames);
+        }
+
+        return failure;
     }
 
     /// <summary>Reads the chip's blocks, writes the firmware, starts it and waits for it to be ready for frames.</summary>

@@ -13,12 +13,13 @@ namespace GlieseOS;
 /// <summary>
 /// What the WiFi chip's drivers found, written over the face in a build made to try them
 /// (<c>-p:WifiDiagnostics=true</c>). Above the time, why the chip's firmware does not run
-/// when it does not, else the first device with no driver. Under the time, a page of figures
-/// (the chip, its card, the commands sent, and whether the kernel gets interrupts from its
-/// timer, which the network needs), a page on the firmware (what it says it is, its address,
-/// how long it took to start), then the stages the drivers named as they started, the last
-/// ones first, three lines a page: a stage too long for the dial's shortest line goes on
-/// the next.
+/// or why its scan did not end, else the first device with no driver. Under the time, a
+/// page of figures (the chip, its card, the commands sent, and whether the kernel gets
+/// interrupts from its timer, which the network needs), a page on the firmware (what it says
+/// it is, its address, how long it took to start), a page on its radio (the scan, the
+/// events, what the firmware can do), the networks the scan found, the strongest first,
+/// three a page, then the last stages the drivers named as they started, the last ones
+/// first, three lines a page: a stage too long for the dial's shortest line goes on the next.
 /// </summary>
 internal sealed class WifiDiagnostics : FaceDiagnostics
 {
@@ -28,8 +29,13 @@ internal sealed class WifiDiagnostics : FaceDiagnostics
     /// <summary>The most lines one stage is written on.</summary>
     private const int MostLinesAStage = 4;
 
-    /// <summary>The pages of figures before the stages: the chip and its bus, then the firmware.</summary>
-    private const int FigurePages = 2;
+    /// <summary>The pages of figures before the networks: the chip and its bus, the firmware, its radio.</summary>
+    private const int FigurePages = 3;
+
+    /// <summary>The networks a page holds, and the most pages of them and of stages that are shown.</summary>
+    private const int NetworksPerPage = 3;
+    private const int MostNetworkPages = 4;
+    private const int MostStagePages = 6;
 
     /// <summary>How often the timer is asked to call back, to count that it does.</summary>
     private const int TickMilliseconds = 100;
@@ -64,6 +70,10 @@ internal sealed class WifiDiagnostics : FaceDiagnostics
         {
             DrawAbove(screen, $"firmware: {failure}");
         }
+        else if (chip?.RadioFailure is string radio)
+        {
+            DrawAbove(screen, $"radio: {radio}");
+        }
         else
         {
             DrawDevices(screen, BusPath, CardPath);
@@ -71,12 +81,30 @@ internal sealed class WifiDiagnostics : FaceDiagnostics
 
         int under = Under;
         List<string> lines = StageLines();
-        int tracePages = (lines.Count + StagesPerPage - 1) / StagesPerPage;
-        int page = (int)(Milliseconds / PageMilliseconds % (FigurePages + tracePages));
+        BcmStation? station = chip?.Station;
+        int networks = station is null ? 0 : station.Networks.Count;
+        int networkPages = Math.Min(MostNetworkPages, (networks + NetworksPerPage - 1) / NetworksPerPage);
+        int tracePages = Math.Min(MostStagePages, (lines.Count + StagesPerPage - 1) / StagesPerPage);
+        int page = (int)(Milliseconds / PageMilliseconds % (FigurePages + networkPages + tracePages));
+        if (page >= FigurePages && page < FigurePages + networkPages)
+        {
+            page -= FigurePages;
+            DrawLine(screen, $"net {page + 1}/{networkPages} of {networks}", under);
+            for (int i = page * NetworksPerPage; i < networks && i < (page + 1) * NetworksPerPage; i++)
+            {
+                // The name comes last: it is what a line too long for the dial loses.
+                WifiNetwork network = station!.Networks[i];
+                under += LineHeight;
+                DrawLine(screen, $"{network.Signal} {network.Channel} {network.SecurityText} {(network.Name.Length == 0 ? "(hidden)" : network.Name)}", under);
+            }
+
+            return;
+        }
+
         if (page >= FigurePages)
         {
             // The first page of stages holds the last ones named: where a start stopped.
-            page -= FigurePages - 1;
+            page -= FigurePages + networkPages - 1;
             DrawLine(screen, $"wifi {page}/{tracePages}", under);
             int first = Math.Max(0, lines.Count - (page * StagesPerPage));
             int end = lines.Count - ((page - 1) * StagesPerPage);
@@ -93,6 +121,12 @@ internal sealed class WifiDiagnostics : FaceDiagnostics
         if (page == 1)
         {
             DrawFirmware(screen, chip, bus, under);
+            return;
+        }
+
+        if (page == 2)
+        {
+            DrawRadio(screen, chip, under);
             return;
         }
 
@@ -135,6 +169,31 @@ internal sealed class WifiDiagnostics : FaceDiagnostics
         under += LineHeight;
         uint kilohertz = bus is null ? 0 : bus.ClockHertz / 1000;
         DrawLine(screen, $"up {loader.ClockMilliseconds}+{loader.FunctionMilliseconds} ms {kilohertz} kHz", under);
+    }
+
+    /// <summary>The page on the firmware's radio: the scan, the events read, what the firmware keeps to and can do, and the frames that carried a packet.</summary>
+    private void DrawRadio(Canvas screen, Bcm4381? chip, int under)
+    {
+        BcmStation? station = chip?.Station;
+        if (chip is null || station is null)
+        {
+            DrawLine(screen, "no radio tried", under);
+            return;
+        }
+
+        DrawLine(screen, station.Scanned ? $"scan {station.Networks.Count} nets {station.ScanMilliseconds} ms" : $"no scan, {station.Networks.Count} nets", under);
+        under += LineHeight;
+        DrawLine(screen, $"ev {station.Events} scan {station.ScanEvents} bad {station.BadEvents}", under);
+        under += LineHeight;
+        DrawLine(screen, $"v{station.ScanVersion} {station.Country} sup {YesNo(station.Can("idsup"))} sae {YesNo(station.Can("sae"))}", under);
+        under += LineHeight;
+        BcmFrames? frames = chip.Frames;
+        DrawLine(screen, frames is null ? "no frames" : $"pk {frames.Packets} dr {frames.Dropped} ot {station.OtherPackets}", under);
+    }
+
+    private static string YesNo(bool value)
+    {
+        return value ? "yes" : "no";
     }
 
     /// <summary>
