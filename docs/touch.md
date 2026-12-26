@@ -51,7 +51,7 @@ The I2C master was written to do nothing the watch does not forgive: it does not
 
 The drivers start only when the device tree the bootloader hands over says the machine is a Pixel Watch 3. Anywhere else, a virtual machine included, nothing is published and no register is touched: the mouse stays the pointer.
 
-So on the watch Limine must be given a device tree. `Bootloader/trees/pixel-watch-3.dtb` is one, and names the machine and nothing else. It goes beside the kernel, with one more line in the entry of `limine.conf`:
+So on the watch Limine must be given a device tree. `Bootloader/trees/pixel-watch-3.dtb` is one. It names the machine, its interrupt controller and its timer. It goes beside the kernel, with one more line in the entry of `limine.conf`:
 
 ```
 /GlieseOS
