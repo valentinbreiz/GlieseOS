@@ -16,6 +16,10 @@ A tap on the watch face shows the watch's apps: About, Settings and Files. Their
 
 The watch's touch controller has drivers, written on Cosmos's driver kit: the I2C bus of the SW5100 it sits on, and the controller itself, which Cosmos takes as a pointer. They read the finger on a Pixel Watch 3 of 41 mm, the one watch they were tried on, and run against a model of the watch's hardware on Linux and in a virtual machine. [docs/touch.md](docs/touch.md) says how they are made and how to try them.
 
+## WiFi
+
+The watch's WiFi chip has drivers: the SD controller it is soldered on, the chip as an SDIO card, and the chip's firmware, loaded and started each time the kernel starts. On a Pixel Watch 3 of 41 mm the firmware came up, gave its version and its address, its scan found the access point beside the watch, and the watch joined it with WPA2, the exchange of keys done in the kernel. The watch has no address on that network yet, and the network's name and passphrase are told to the build. The firmware is Broadcom's and is not in this repository. [docs/wifi.md](docs/wifi.md) says how the drivers are made, what the watch read and what is missing.
+
 ## Boot chain
 
 A concise sequence of what runs and who loads what when deploying and booting GlieseOS:

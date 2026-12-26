@@ -11,10 +11,13 @@ namespace GlieseOS.Drivers;
 internal sealed class KitHost : IDelay, IDriverLog
 {
     private readonly DeviceBinding _binding;
+    private readonly string _topic;
 
-    public KitHost(DeviceBinding binding)
+    /// <param name="topic">What the driver's stages are about, one of <see cref="DriverTrace"/>'s.</param>
+    public KitHost(DeviceBinding binding, string topic)
     {
         _binding = binding;
+        _topic = topic;
     }
 
     /// <inheritdoc/>
@@ -27,6 +30,6 @@ internal sealed class KitHost : IDelay, IDriverLog
     public void Stage(string text)
     {
         _binding.Log(text);
-        DriverTrace.Add(text);
+        DriverTrace.Add(_topic, text);
     }
 }

@@ -3,8 +3,9 @@ using GlieseOS.Drivers.Qualcomm;
 namespace GlieseOS.Drivers.Bench;
 
 /// <summary>
-/// The registers a bench puts in the place of the memory windows of an I2C bus's node: the
-/// models of the serial engine, of the clock controller and of the pin controller.
+/// The registers a bench puts in the place of the memory windows of a bus's node: the models
+/// of the bus's controller (a serial engine, an SD controller), of the clock controller and
+/// of the pin controller. Both kinds of bus have their windows in that order.
 /// </summary>
 internal sealed class BenchRegisters : IRegisterProvider
 {

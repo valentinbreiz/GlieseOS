@@ -47,7 +47,7 @@ internal sealed class GeniI2cDriver : Driver
 
         // The node's windows are only mapped here: nothing is read before the bus's own
         // start, which sets the clocks first.
-        KitHost host = new(binding);
+        KitHost host = new(binding, DriverTrace.Touch);
         Sw5100I2cBus bus = new(
             KitRegisters.Open(binding, EngineResource, board.Bench),
             KitRegisters.Open(binding, ClocksResource, board.Bench),

@@ -4,26 +4,35 @@ namespace GlieseOS.Drivers;
 
 /// <summary>
 /// The stages the watch's drivers named while they started, kept in memory: Cosmos clears the
-/// panel once the drivers have started, so what they read on the way (clock votes, pins, what
-/// the serial engine says it is) would be gone by the time anyone looks. A build made to try
-/// the drivers shows them on the face. Written from the thread that starts the drivers, read
-/// once they have started.
+/// panel once the drivers have started, so what they read on the way (clocks, pins, what a
+/// controller says it is) would be gone by the time anyone looks. A build made to try some
+/// drivers shows theirs on the face, so the stages are kept by what they are about. Written
+/// from the thread that starts the drivers, read once they have started.
 /// </summary>
 internal static class DriverTrace
 {
-    /// <summary>No start names more stages than this; past it the trace stops growing.</summary>
-    private const int Capacity = 32;
+    /// <summary>What the stages are about: the touchscreen's drivers, and the WiFi chip's.</summary>
+    public const string Touch = "touch";
+    public const string Wifi = "wifi";
 
-    private static readonly List<string> s_lines = [];
+    /// <summary>No start names more stages than this about one thing; past it that trace stops growing.</summary>
+    private const int Capacity = 192;
 
-    /// <summary>The stages named so far, the oldest first.</summary>
-    public static IReadOnlyList<string> Lines => s_lines;
+    private static readonly List<string> s_touch = [];
+    private static readonly List<string> s_wifi = [];
 
-    public static void Add(string text)
+    /// <summary>The stages named so far about <paramref name="topic"/>, the oldest first.</summary>
+    public static IReadOnlyList<string> Of(string topic)
     {
-        if (s_lines.Count < Capacity)
+        return topic == Wifi ? s_wifi : s_touch;
+    }
+
+    public static void Add(string topic, string text)
+    {
+        List<string> lines = topic == Wifi ? s_wifi : s_touch;
+        if (lines.Count < Capacity)
         {
-            s_lines.Add(text);
+            lines.Add(text);
         }
     }
 }

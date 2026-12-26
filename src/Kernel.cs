@@ -16,7 +16,8 @@ namespace GlieseOS;
 /// what is shown changed or the pointer did.
 /// <para>
 /// The pointer is the finger on the watch, whose touchscreen has drivers of its own on
-/// Cosmos's driver kit (src/Drivers), and a mouse on a machine that has one.
+/// Cosmos's driver kit (src/Drivers), and a mouse on a machine that has one. The watch's WiFi
+/// chip has drivers there too, which find it and go no further yet.
 /// </para>
 /// </summary>
 public class Kernel : Sys.Kernel
@@ -41,9 +42,9 @@ public class Kernel : Sys.Kernel
     private int _frames;
     private long _frameTicks;
 
-#if TOUCH_DIAGNOSTICS
-    /// <summary>What the touchscreen's drivers found, written over the face in a build made to try them.</summary>
-    private TouchDiagnostics? _diagnostics;
+#if TOUCH_DIAGNOSTICS || WIFI_DIAGNOSTICS
+    /// <summary>What the drivers being tried found, written over the face in a build made to try them.</summary>
+    private FaceDiagnostics? _diagnostics;
 #endif
 
     public Kernel()
@@ -84,6 +85,11 @@ public class Kernel : Sys.Kernel
             PointerPlacement.UsePanel((canvas.Width - panel) / 2, (canvas.Height - panel) / 2, panel, panel);
 #if TOUCH_DIAGNOSTICS
             _diagnostics = new TouchDiagnostics((canvas.Width - panel) / 2, (canvas.Height - panel) / 2, panel);
+#elif WIFI_DIAGNOSTICS
+            _diagnostics = new WifiDiagnostics((canvas.Width - panel) / 2, (canvas.Height - panel) / 2, panel);
+#endif
+#if WIFI_BENCH
+            Drivers.Bench.WifiBenchDriver.Report();
 #endif
 
             Log.WriteString("[GlieseOS] panel ");
@@ -124,7 +130,7 @@ public class Kernel : Sys.Kernel
                 // interrupt, and nothing says yet that the watch's timer raises one.
                 bool pointerChanged = pointer is not null && pointer.Update();
                 bool shellChanged = shell.Update(DateTime.Now);
-#if TOUCH_DIAGNOSTICS
+#if TOUCH_DIAGNOSTICS || WIFI_DIAGNOSTICS
                 pointerChanged |= _diagnostics is not null && _diagnostics.Changed();
 #endif
                 if (!shellChanged && !pointerChanged)
@@ -136,7 +142,7 @@ public class Kernel : Sys.Kernel
                 // mark of the frame before is gone: the pointer is marked on top of it, last.
                 long started = Stopwatch.GetTimestamp();
                 Gui.Windows.DrawWindows();
-#if TOUCH_DIAGNOSTICS
+#if TOUCH_DIAGNOSTICS || WIFI_DIAGNOSTICS
                 _diagnostics?.Draw(canvas);
 #endif
                 pointer?.Draw(canvas);

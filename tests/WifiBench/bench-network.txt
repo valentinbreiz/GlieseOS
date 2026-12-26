@@ -1,0 +1,2 @@
+ssid=Bench-Home
+passphrase=a bench passphrase

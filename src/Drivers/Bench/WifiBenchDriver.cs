@@ -1,0 +1,136 @@
+using System;
+using System.Collections.Generic;
+using Cosmos.Kernel.HAL.DriverKit;
+using Cosmos.Kernel.HAL.DriverKit.Buses.Platform;
+using Cosmos.Kernel.HAL.DriverKit.Buses.Synthetic;
+using Cosmos.Kernel.System.Diagnostics;
+using GlieseOS.Drivers.Machine;
+using GlieseOS.Drivers.Qualcomm;
+
+namespace GlieseOS.Drivers.Bench;
+
+/// <summary>
+/// The description of a machine that is not one: the bus of the watch's WiFi chip with models
+/// in the place of its registers and of the chip, set to what a watch read of its own
+/// (<see cref="WifiWatchState"/>). It publishes the node the watch's own description
+/// publishes, so the drivers of the bus and of the chip run as on the watch, in a virtual
+/// machine. Only a kernel built with <c>-p:WifiBench=true</c> has it, and only a
+/// device tree that names the bench starts it.
+/// </summary>
+[Driver]
+internal sealed class WifiBenchDriver : Driver
+{
+    /// <summary>What the root of the bench's device tree says it is.</summary>
+    public const string Compatible = "glieseos,wifi-bench";
+
+    /// <summary>
+    /// What the root says of the same bench with a controller that takes the first question,
+    /// holds its answer and says nothing, as the watch's did on four starts of nine, until it
+    /// is reset whole, and whose buffer holds two blocks: the question is then asked every way
+    /// the bus's driver has, the card is found on the third try, and the firmware goes in 32
+    /// blocks a command. That a reset brings the watch's card back is not known: it is the
+    /// last thing the driver tries, so it is the one that runs all the others.
+    /// </summary>
+    public const string LostCompatible = "glieseos,wifi-bench-lost";
+
+    /// <summary>The blocks that controller's buffer holds, and the reads its lines take to move one.</summary>
+    private const int HeldBlocks = 2;
+    private const int ReadsABlock = 4;
+
+    /// <summary>The key of the bench's node on the synthetic bus.</summary>
+    public const string Key = "wifi-bench";
+
+    private static BenchLedger? s_ledger;
+
+    private readonly DeviceMatch[] _matches = [SyntheticMatch.Key(Key)];
+
+    /// <inheritdoc/>
+    public override string Name => nameof(WifiBenchDriver);
+
+    /// <inheritdoc/>
+    public override ReadOnlySpan<DeviceMatch> Matches => _matches;
+
+    /// <summary>
+    /// Writes to the kernel's log how the bench's devices fared and what the models refused,
+    /// for whoever runs the bench to read. Call it once the drivers have started.
+    /// </summary>
+    public static void Report()
+    {
+        List<string> lines = MachineDevices.Describe();
+        for (int i = 0; i < lines.Count; i++)
+        {
+            Write($"node {lines[i]}");
+        }
+
+        IReadOnlyList<string> stages = DriverTrace.Of(DriverTrace.Wifi);
+        for (int i = 0; i < stages.Count; i++)
+        {
+            Write($"stage {stages[i]}");
+        }
+
+        BenchLedger? ledger = s_ledger;
+        if (ledger is null)
+        {
+            Write("not started");
+            return;
+        }
+
+        for (int i = 0; i < ledger.Violations.Count; i++)
+        {
+            Write($"refused {ledger.Violations[i]}");
+        }
+
+        Write($"violations {ledger.Violations.Count}");
+    }
+
+    /// <summary>Publishes the WiFi chip's bus over the models. Thread context.</summary>
+    public override ProbeResult Probe(DeviceBinding binding)
+    {
+        BenchLedger ledger = new();
+        s_ledger = ledger;
+        uint[] dataPins = PixelWatch3Driver.WifiBusDataPins;
+        SdccClockModel clocks = new(ledger);
+        PinControllerModel pins = new(ledger, PinControllerModel.SocPinCount);
+        WifiChipModel chip = new(ledger, pins, PixelWatch3Driver.WifiPowerPin);
+        SdControllerModel controller = new(
+            ledger,
+            clocks,
+            pins,
+            chip,
+            PixelWatch3Driver.WifiBusClockPin,
+            PixelWatch3Driver.WifiBusCommandPin,
+            dataPins,
+            PixelWatch3Driver.WifiBusPinFunction);
+        WifiWatchState.Apply(clocks, pins, controller, chip, dataPins[0]);
+        if (DeviceTreeRoot.IsCompatible(LostCompatible))
+        {
+            // And its buffer holds two blocks, with lines slow enough for both to fill:
+            // what the watch's controller is taken to be since it lost its first command
+            // of several blocks.
+            controller.UnsaidUntilBlockReset = true;
+            controller.BufferBlocks = HeldBlocks;
+            controller.ReadsBetweenBlocks = ReadsABlock;
+        }
+
+        SdhciMsmBoard board = new(
+            PixelWatch3Driver.WifiBusClockPin,
+            PixelWatch3Driver.WifiBusCommandPin,
+            dataPins,
+            PixelWatch3Driver.WifiBusPinFunction,
+            PixelWatch3Driver.WifiPowerPin,
+            PixelWatch3Driver.WifiWakePin,
+            PixelWatch3Driver.WifiHostWakePin,
+            new BenchRegisters(controller, clocks, pins));
+
+        // No memory window: the bus's driver takes its registers from the board's bench.
+        binding.PublishChild(new PlatformIdentity($"sdhci@{PixelWatch3Driver.WifiBusBase:x}", [SdhciMsmDriver.Compatible]), [], [], board);
+        return ProbeResult.Bound;
+    }
+
+    private static void Write(string text)
+    {
+        Log.WriteString("[WifiBench] ");
+        Log.WriteString(text);
+        Log.WriteString("\n");
+    }
+}

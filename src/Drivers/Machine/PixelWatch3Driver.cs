@@ -46,7 +46,27 @@ internal sealed class PixelWatch3Driver : Driver
     public const uint TouchBusClockPin = 11;
     public const uint TouchBusPinFunction = 1;
 
+    /// <summary>The SoC's second SD controller, the bus of the WiFi chip.</summary>
+    public const ulong WifiBusBase = 0x04784000;
+    private const ulong WifiBusLength = 0x1000;
+
+    /// <summary>The pin controller again, up to the last pin of that bus.</summary>
+    private const ulong WifiPinControllerLength = 0x50000;
+
+    /// <summary>The pins of the WiFi chip's bus, and the controller's place among their functions.</summary>
+    public const uint WifiBusClockPin = 79;
+    public const uint WifiBusCommandPin = 78;
+    public const uint WifiBusPinFunction = 1;
+
+    /// <summary>The pin that turns the WiFi chip on, the one that wakes it, and the one it wakes the processor with.</summary>
+    public const uint WifiPowerPin = 33;
+    public const uint WifiWakePin = 42;
+    public const uint WifiHostWakePin = 8;
+
     private readonly DeviceMatch[] _matches = [SyntheticMatch.Key(Key)];
+
+    /// <summary>The pins of the four data lines of the WiFi chip's bus, line 0 first.</summary>
+    public static uint[] WifiBusDataPins => [74, 75, 76, 77];
 
     /// <inheritdoc/>
     public override string Name => nameof(PixelWatch3Driver);
@@ -68,6 +88,16 @@ internal sealed class PixelWatch3Driver : Driver
         GeniI2cBoard board = new(TouchBusDataPin, TouchBusClockPin, TouchBusPinFunction, devices, bench: null);
 
         binding.PublishChild(new PlatformIdentity($"i2c@{TouchBusBase:x}", [GeniI2cDriver.Compatible]), resources, [], board);
+
+        // The resources in the order SdhciMsmDriver reads them: the controller, the clocks, the pins.
+        DeviceResource[] wifiResources =
+        [
+            DeviceResource.MemoryWindow(WifiBusBase, WifiBusLength),
+            DeviceResource.MemoryWindow(ClockControllerBase, ClockControllerLength),
+            DeviceResource.MemoryWindow(PinControllerBase, WifiPinControllerLength),
+        ];
+        SdhciMsmBoard wifi = new(WifiBusClockPin, WifiBusCommandPin, WifiBusDataPins, WifiBusPinFunction, WifiPowerPin, WifiWakePin, WifiHostWakePin, bench: null);
+        binding.PublishChild(new PlatformIdentity($"sdhci@{WifiBusBase:x}", [SdhciMsmDriver.Compatible]), wifiResources, [], wifi);
         return ProbeResult.Bound;
     }
 }

@@ -51,23 +51,65 @@
     <Error Text="Aura.UI was not found at $(AuraUIProject). Clone the Aura.UI repository next to GlieseOS, or pass -p:AuraUIProject=&lt;path to Aura.UI.csproj&gt;." />
   </Target>
 
-  <!-- Two builds made to try the touchscreen's drivers, never for the watch's daily kernel.
-       -p:TouchDiagnostics=true writes what the drivers found over the face.
+  <!-- Builds made to try the watch's drivers, never for the watch's daily kernel.
+       -p:TouchDiagnostics=true writes what the touchscreen's drivers found over the face, and
+       -p:WifiDiagnostics=true what the WiFi chip's did: one or the other.
        -p:TouchBench=true adds a model of the watch's I2C bus and touch controller
-       (src/Drivers/Bench), which the kernel runs its drivers against on a virtual machine
-       whose device tree says it is the bench.
-       tests/ holds the same drivers run on Linux, in a project of its own. -->
+       (src/Drivers/Bench), and -p:WifiBench=true one of its SD controller and WiFi chip,
+       which the kernel runs its drivers against on a virtual machine whose device tree says
+       it is that bench.
+       tests/ holds the same drivers run on Linux, in projects of their own. -->
   <PropertyGroup Condition="'$(TouchDiagnostics)' == 'true'">
     <DefineConstants>$(DefineConstants);TOUCH_DIAGNOSTICS</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(WifiDiagnostics)' == 'true'">
+    <DefineConstants>$(DefineConstants);WIFI_DIAGNOSTICS</DefineConstants>
   </PropertyGroup>
   <PropertyGroup Condition="'$(TouchBench)' == 'true'">
     <DefineConstants>$(DefineConstants);TOUCH_BENCH</DefineConstants>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(WifiBench)' == 'true'">
+    <DefineConstants>$(DefineConstants);WIFI_BENCH</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <Compile Remove="tests\**" />
     <Compile Remove="src\TouchDiagnostics.cs" Condition="'$(TouchDiagnostics)' != 'true'" />
-    <Compile Remove="src\Drivers\Bench\**" Condition="'$(TouchBench)' != 'true'" />
+    <Compile Remove="src\WifiDiagnostics.cs" Condition="'$(WifiDiagnostics)' != 'true'" />
+    <Compile Remove="src\FaceDiagnostics.cs" Condition="'$(TouchDiagnostics)' != 'true' and '$(WifiDiagnostics)' != 'true'" />
+    <Compile Remove="src\Drivers\Bench\**" Condition="'$(TouchBench)' != 'true' and '$(WifiBench)' != 'true'" />
+    <Compile Remove="src\Drivers\Bench\TouchBenchDriver.cs;src\Drivers\Bench\ScriptedTouch.cs" Condition="'$(TouchBench)' != 'true'" />
+    <Compile Remove="src\Drivers\Bench\WifiBenchDriver.cs" Condition="'$(WifiBench)' != 'true'" />
   </ItemGroup>
+
+  <!-- The WiFi chip has no firmware of its own: the kernel gives it one at each start
+       (src/Drivers/Wifi). The firmware is Broadcom's and is not in this repository. A build
+       for a watch is told the folder that holds the three files Wear OS ships,
+       -p:WifiFirmware=<folder with fw_bcmdhd.bin, bcmdhd.cal and bcmdhd_clm.blob>, and embeds
+       them as "GlieseOS/Wifi/<name>". A build that is not told finds the chip and leaves it
+       without firmware. -->
+  <ItemGroup Condition="'$(WifiFirmware)' != ''">
+    <EmbeddedResource Include="$(WifiFirmware)/fw_bcmdhd.bin;$(WifiFirmware)/bcmdhd.cal;$(WifiFirmware)/bcmdhd_clm.blob">
+      <LogicalName>GlieseOS/Wifi/%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+  <Target Name="CheckWifiFirmware" BeforeTargets="BeforeBuild" Condition="'$(WifiFirmware)' != '' and (!Exists('$(WifiFirmware)/fw_bcmdhd.bin') or !Exists('$(WifiFirmware)/bcmdhd.cal') or !Exists('$(WifiFirmware)/bcmdhd_clm.blob'))">
+    <Error Text="No WiFi firmware at $(WifiFirmware): fw_bcmdhd.bin, bcmdhd.cal and bcmdhd_clm.blob are expected there." />
+  </Target>
+
+  <!-- The network a build joins. The watch has nowhere to keep a passphrase and no keyboard
+       to type one, so a build for one watch is told a text file that is not in this
+       repository, -p:WifiNetwork=<file with a line "ssid=" and a line "passphrase=">, and
+       embeds it as "GlieseOS/Wifi/network.txt". Such a kernel holds the passphrase in clear:
+       it is for the watch of whoever owns the network, and is not to be given away. A build
+       that is not told joins no network. -->
+  <ItemGroup Condition="'$(WifiNetwork)' != ''">
+    <EmbeddedResource Include="$(WifiNetwork)">
+      <LogicalName>GlieseOS/Wifi/network.txt</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+  <Target Name="CheckWifiNetwork" BeforeTargets="BeforeBuild" Condition="'$(WifiNetwork)' != '' and !Exists('$(WifiNetwork)')">
+    <Error Text="No network file at $(WifiNetwork): a text file with a line ssid= and a line passphrase= is expected there." />
+  </Target>
 
   <!-- Every file under Resources/ (the font and its license, the skin, the layouts of the
        apps) is embedded as "GlieseOS/<path under Resources, '/'-separated>". -->
