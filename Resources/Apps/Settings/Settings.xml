@@ -4,7 +4,7 @@
      under it. Program.cs fills every page from the system's settings, and changes them as the
      finger does; the dialogs open over the screen when it asks.
      This is PegasiOS's file with what the watch has of its own: the time and the date can be
-     set. -->
+     set, and two switches say what they change on a watch. -->
 <Screen title="Settings" onBack="back">
   <Page id="sections">
     <ListBox id="sections-list" fill="true" onTap="open" />
@@ -15,10 +15,10 @@
     <Swatches id="accents" onChange="accent" />
     <Label id="accent-name" color="dim" />
     <Card>
-      <Row label="Tiles in the accent">
+      <Row label="Apps in the accent">
         <Switch id="accent-tiles" onChange="accent-tiles" />
       </Row>
-      <Row label="Picture on Start">
+      <Row label="Picture on the face">
         <Switch id="wallpaper" onChange="wallpaper" />
       </Row>
     </Card>

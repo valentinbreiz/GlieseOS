@@ -9,11 +9,11 @@ namespace GlieseOS;
 /// in for the system an app's code asks. They are kept in memory, so they last until the
 /// watch restarts, whatever app is opened or left meanwhile.
 /// <para>
-/// These change the watch itself. The accent: the skin's pictures are painted in it, and the
-/// shapes the watch draws take it. The time zone and the way the hours are counted, on every
-/// clock of the watch (<see cref="WatchClock"/>). The network address: the watch takes it on
-/// its network (<see cref="WatchNetwork"/>). The others are kept, and shown again by the app
-/// that sets them.
+/// Each changes the watch itself. The accent: the skin's pictures are painted in it, and the
+/// shapes the watch draws take it. The colors of the apps in their list, and the picture on the
+/// face, which are the phone's tiles and its picture on Start. The time zone and the way the
+/// hours are counted, on every clock of the watch (<see cref="WatchClock"/>). The network
+/// address: the watch takes it on its network (<see cref="WatchNetwork"/>).
 /// </para>
 /// </summary>
 internal static class WatchSettings
@@ -33,9 +33,10 @@ internal static class WatchSettings
     /// <summary>The watch's accent, as its place among the accents.</summary>
     public static int Accent { get; private set; }
 
-    /// <summary>The phone's tiles in the accent, and its picture on Start: the watch has neither, and keeps what is set.</summary>
+    /// <summary>Whether every app of the list is in the accent. They take three colors in turn otherwise.</summary>
     public static bool AccentTiles { get; set; } = true;
 
+    /// <summary>Whether the face shows its picture behind the time.</summary>
     public static bool Wallpaper { get; set; }
 
     /// <summary>The time zone, as its difference with UTC in minutes.</summary>

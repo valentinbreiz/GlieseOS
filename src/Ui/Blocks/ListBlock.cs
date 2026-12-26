@@ -273,7 +273,7 @@ internal sealed class ListBlock : Block
             else if (item.Letter.Length > 0)
             {
                 int squareTop = y + ((item.Height - LetterSquare) / 2);
-                Paint.FillRounded(painter.Canvas, x + IconPadding, squareTop, LetterSquare, LetterSquare, LetterRadius, WatchColors.Accent);
+                Paint.FillRounded(painter.Canvas, x + IconPadding, squareTop, LetterSquare, LetterSquare, LetterRadius, WatchColors.OfApp(i));
                 int letterWidth = WatchText.Measure(item.Letter, WatchText.Body);
                 WatchText.Draw(painter.Canvas, item.Letter, WatchText.Body, WatchColors.Text, x + IconPadding + ((LetterSquare - letterWidth) / 2), squareTop + ((LetterSquare - WatchText.Body.LineHeight) / 2));
                 textLeft = x + IconPadding + LetterSquare + IconGap;

@@ -254,7 +254,7 @@ internal sealed class WatchShell
         _view.Visible = false;
         _face.Visible = true;
         _face.Tick(now);
-        _face.MarkDirty();
+        _face.TakeWallpaper();
         WriteScreen("Face");
     }
 

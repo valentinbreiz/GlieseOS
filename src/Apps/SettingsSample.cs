@@ -8,11 +8,10 @@ namespace GlieseOS.Apps;
 /// <summary>
 /// Stands in for Settings' module (PegasiOS, apps/Settings/Program.cs): it fills the pages of
 /// Settings.xml and answers their events, as that code does. The settings are the watch's
-/// (<see cref="WatchSettings"/>), where the module asks the system. The watch takes each at
-/// once, but the tiles in the accent and the picture on Start, which are kept and change
-/// nothing yet. The time and the date are set by hand here (<see cref="WatchClock"/>), which
-/// the phone's Settings does not do. The page of the network says how the watch is on it at
-/// that moment (<see cref="WatchNetwork"/>), and follows it while it is shown.
+/// (<see cref="WatchSettings"/>), where the module asks the system, and the watch takes each
+/// at once. The time and the date are set by hand here (<see cref="WatchClock"/>), which the
+/// phone's Settings does not do. The page of the network says how the watch is on it at that
+/// moment (<see cref="WatchNetwork"/>), and follows it while it is shown.
 /// </summary>
 internal sealed class SettingsSample : IWatchApp
 {
@@ -350,7 +349,7 @@ internal sealed class SettingsSample : IWatchApp
         string clock = WatchSettings.Clock24 ? "24-hour clock" : "12-hour clock";
         List<ListRow> rows =
         [
-            new ListRow(RowIcon.Personalization, "Personalization", $"{WatchSettings.AccentName(WatchSettings.Accent)}, {(WatchSettings.Wallpaper ? "picture on Start" : "no picture on Start")}", string.Empty),
+            new ListRow(RowIcon.Personalization, "Personalization", $"{WatchSettings.AccentName(WatchSettings.Accent)}, {(WatchSettings.Wallpaper ? "with a picture" : "no picture")}", string.Empty),
             new ListRow(RowIcon.Time, "Date & time", $"{ClockText.Offset(WatchSettings.TimeOffset)}, {clock}", string.Empty),
             new ListRow(RowIcon.Network, "Network", NetworkInShort(WatchNetwork.Status), string.Empty)
         ];
