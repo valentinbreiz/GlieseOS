@@ -63,6 +63,9 @@ internal sealed class WatchFace : Container
     {
         int minute = (now.Hour * 60) + now.Minute;
         bool clock24 = WatchSettings.Clock24;
+
+        // Told each time: the kit shows every child again with the face.
+        _half.Visible = !clock24;
         if (minute == _minute && clock24 == _clock24)
         {
             return;
@@ -72,7 +75,6 @@ internal sealed class WatchFace : Container
         _clock24 = clock24;
         _clock.Text = ClockText.Digits(now.Hour, now.Minute, clock24);
         _half.Text = ClockText.Half(now.Hour);
-        _half.Visible = !clock24;
 
         // Another text can have another width.
         CenterClock();
