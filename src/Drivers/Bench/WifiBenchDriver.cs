@@ -15,16 +15,18 @@ using Cosmos.Kernel.System.Diagnostics;
 using GlieseOS.Drivers.Interrupts;
 #endif
 using GlieseOS.Drivers.Machine;
+using GlieseOS.Drivers.Power;
 using GlieseOS.Drivers.Qualcomm;
+using GlieseOS.Drivers.Spmi;
 
 namespace GlieseOS.Drivers.Bench;
 
 /// <summary>
 /// The description of a machine that is not one: the bus of the watch's WiFi chip with models
 /// in the place of its registers and of the chip, set to what a watch read of its own
-/// (<see cref="WifiWatchState"/>). It publishes the node the watch's own description
-/// publishes, so the drivers of the bus and of the chip run as on the watch, in a virtual
-/// machine. Only a kernel built with <c>-p:WifiBench=true</c> has it, and only a
+/// (<see cref="WifiWatchState"/>), and the bus of its power chip over models as well. It
+/// publishes the nodes the watch's own description publishes, so the drivers of the buses and
+/// of the chips run as on the watch, in a virtual machine. Only a kernel built with <c>-p:WifiBench=true</c> has it, and only a
 /// device tree that names the bench starts it.
 /// </summary>
 [Driver]
@@ -187,6 +189,14 @@ internal sealed class WifiBenchDriver : Driver
 
         // No memory window: the bus's driver takes its registers from the board's bench.
         binding.PublishChild(new PlatformIdentity($"sdhci@{PixelWatch3Driver.WifiBusBase:x}", [SdhciMsmDriver.Compatible]), [], [], board);
+
+        // The bus of the power chip, over its models. The arbiter's is a bench of its own: its
+        // three blocks of registers are in the order of its node's windows.
+        SpmiArbiterBoard power = new(
+            PixelWatch3Driver.PowerBusEnvironment,
+            [new SpmiDevice(PixelWatch3Driver.PowerChip, [Pm5100Driver.Compatible])],
+            new SpmiArbiterModel(ledger, new PowerChipModel(ledger), PixelWatch3Driver.PowerBusEnvironment));
+        binding.PublishChild(new PlatformIdentity($"spmi@{PixelWatch3Driver.PowerBusBase:x}", [SpmiArbiterDriver.Compatible]), [], [], power);
 
 #if INTERRUPT_PROBE
         // The virt machine has frames at that address only with a GICv3: with a GICv2 there

@@ -11,8 +11,10 @@ using GlieseOS.Drivers;
 using GlieseOS.Drivers.Interrupts;
 #endif
 using GlieseOS.Drivers.Machine;
+using GlieseOS.Drivers.Power;
 using GlieseOS.Drivers.Qualcomm;
 using GlieseOS.Drivers.Sdio;
+using GlieseOS.Drivers.Spmi;
 using GlieseOS.Drivers.Touch;
 using GlieseOS.Drivers.Wifi;
 using GlieseOS.Drivers.Wifi.Wpa;
@@ -25,10 +27,10 @@ namespace GlieseOS;
 /// part for each thing it is about, under its name in brackets, a figure or a few a line.
 /// The devices and why one has no driver, the kernel (whether its timer calls back, which
 /// the network needs), the watch's clock beside the machine's with what it times (the alarms,
-/// the timer, the stopwatch), the network, the memory and what the apps and the store said last,
-/// the touchscreen,
-/// the WiFi chip and its firmware, its radio with the networks the scan found, the join, the
-/// frames, the card's bus, in a build that reads the interrupt controller
+/// the timer, the stopwatch), the network, the memory and what the apps and the store said
+/// last, the battery as its power chip says it, the touchscreen, the WiFi chip and its
+/// firmware, its radio with the networks the scan found, the join, the frames, the card's bus,
+/// in a build that reads the interrupt controller
 /// (<c>-p:InterruptProbe=true</c>) what it held, then the stages the drivers named as they
 /// started. The last line is <see cref="End"/>: a report without it was cut on the way.
 /// <para>
@@ -74,6 +76,7 @@ internal static class DiagnosticsReport
         Part(report, "clock", WriteClock);
         Part(report, "network", WriteNetwork);
         Part(report, "apps", WriteApps);
+        Part(report, "battery", WriteBattery);
         Part(report, "touch", WriteTouch);
         Part(report, "wifi chip", WriteChip);
         Part(report, "radio", WriteRadio);
@@ -84,6 +87,7 @@ internal static class DiagnosticsReport
         Part(report, "interrupt controller", WriteController);
         Part(report, "start: interrupt controller", static text => WriteStages(text, DriverTrace.Interrupts));
 #endif
+        Part(report, "start: battery", static text => WriteStages(text, DriverTrace.Battery));
         Part(report, "start: touch", static text => WriteStages(text, DriverTrace.Touch));
         Part(report, "start: wifi", static text => WriteStages(text, DriverTrace.Wifi));
         Line(report, string.Empty);
@@ -179,6 +183,46 @@ internal static class DiagnosticsReport
             int milliseconds => $"{milliseconds} ms",
         };
         Line(report, $"echo from the gateway: {echo}");
+    }
+
+    /// <summary>The battery as it is now: each figure with the registers it came from, for them to be compared with what the bootloader says.</summary>
+    private static void WriteBattery(StringBuilder report)
+    {
+        SpmiArbiter? bus = StateOf<SpmiArbiter>();
+        if (bus is null)
+        {
+            Line(report, "no power chip");
+            return;
+        }
+
+        if (StateOf<Pm5100>() is Pm5100 chip)
+        {
+            Line(report, $"chip: kind {chip.Kind:X}, model {chip.Model:X}, revision {chip.MajorRevision}.{chip.MinorRevision}");
+            BatteryReading battery = chip.Read();
+            Line(report, $"voltage: {battery.Millivolts} mV ({battery.Voltage:X4})");
+            Line(report, $"current: {Milliamperes(battery.Microamperes)} ({(ushort)battery.Current:X4})");
+            Line(report, $"at power on: {battery.MillivoltsAtPowerOn} mV ({battery.VoltageAtPowerOn:X4}), {Milliamperes(battery.MicroamperesAtPowerOn)} ({(ushort)battery.CurrentAtPowerOn:X4})");
+            Line(report, $"gauge: {(battery.GaugeIsOn ? "on" : "off")}, measures {YesNo(battery.GaugeMeasures)}, battery {YesNo(battery.HasBattery)} ({battery.Status1:X2} {battery.Status2:X2} {battery.Status3:X2}, switch {battery.Switch:X2})");
+            Line(report, $"charger: {battery.ChargerState} ({battery.Charger:X2}), plugged in {YesNo(battery.IsPluggedIn)} ({battery.Input:X2}), power path {battery.PowerPath:X2}, temperature {battery.Temperature:X2}");
+            if (battery.Lost.Length != 0)
+            {
+                Line(report, $"not read: {battery.Lost}");
+            }
+        }
+        else
+        {
+            Line(report, "power chip not read");
+        }
+
+        Line(report, $"bus: version {bus.VersionNumber:X}, {bus.Channels} channels, {bus.Peripherals} peripherals");
+        Line(report, $"reads: {bus.Reads}, {bus.Failures} lost{(bus.Failures == 0 ? string.Empty : $", last {bus.LastFailure} at {bus.LastFailedAddress:X4}")}");
+    }
+
+    /// <summary>A current to a tenth of a milliampere, with the way it goes.</summary>
+    private static string Milliamperes(int microamperes)
+    {
+        int tenths = (Math.Abs(microamperes) + 50) / 100;
+        return $"{tenths / 10}.{tenths % 10} mA {(microamperes < 0 ? "into" : "out of")} the battery";
     }
 
     private static void WriteTouch(StringBuilder report)

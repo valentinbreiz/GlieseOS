@@ -90,6 +90,7 @@ internal static class Program
         ClockChecks.Run();
         TimekeepingChecks.Run();
         StoreChecks.Run();
+        BatteryChecks.Run();
 
         Console.WriteLine();
         Console.WriteLine($"{Check.Passed} passed, {Check.Failed} failed");
