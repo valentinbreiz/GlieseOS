@@ -48,8 +48,16 @@ internal sealed class WifiFirmwareModel
     private const uint OpenPort = 121;
     private const uint GetSignal = 127;
 
-    /// <summary>The events of a join, and how one says it went.</summary>
+    /// <summary>
+    /// The events of a join, and how one says it went. Three of them the watch's firmware
+    /// sends of itself, asked for or not: what it asked the access point with, what the
+    /// access point answered with, and lines of its own trace.
+    /// </summary>
     private const uint JoinEnded = 0;
+    private const uint Joining = 1;
+    private const uint Trace = 52;
+    private const uint AskedWith = 87;
+    private const uint AnsweredWith = 88;
     private const uint Authenticated = 3;
     private const uint DeauthenticatedByThem = 6;
     private const uint Associated = 7;
@@ -58,9 +66,13 @@ internal sealed class WifiFirmwareModel
     private const uint TimedOut = 2;
     private const uint NoNetwork = 3;
 
-    /// <summary>The type of the packets the exchange of keys travels in, and the reason an access point gives when that exchange got nowhere.</summary>
+    /// <summary>
+    /// The type of the packets the exchange of keys travels in, and the reason an access
+    /// point gives when that exchange got nowhere: the owner's said 2 to the watch, each
+    /// time its first message went unanswered, where the standard has 15 for it.
+    /// </summary>
     private const ushort KeyPacket = 0x888E;
-    private const uint ExchangeTimedOut = 15;
+    private const uint GaveUp = 2;
 
     /// <summary>How many times an access point sends a message that is not answered before it lets the station go.</summary>
     private const int MostSends = 3;
@@ -79,6 +91,15 @@ internal sealed class WifiFirmwareModel
     private const int EventKind = 1;
     private const int DataKind = 2;
     private const int GroupKind = 3;
+
+    /// <summary>The bit beside the kind that marks the frame of a group that only lists the lengths of the frames in it.</summary>
+    private const int GroupList = 0x80;
+
+    /// <summary>A kind no driver reads: the one the firmware's makers keep for their tests.</summary>
+    private const int TestKind = 15;
+
+    /// <summary>The length of function 2's blocks, which a group is read in.</summary>
+    private const int GroupBlock = 256;
 
     /// <summary>The length of a network in a scan's result before its elements, and of what the newest layout adds to it.</summary>
     private const int NetworkLength = 132;
@@ -112,11 +133,17 @@ internal sealed class WifiFirmwareModel
     private readonly List<byte[]> _scan = [];
     private readonly List<byte[]> _soon = [];
     private readonly List<int> _soonKinds = [];
+    private int _soonGiven;
+    private byte[]? _spoiledGroup;
+    private byte[]? _rightGroup;
+    private int _spoiledAsked;
+    private int _groupsInJoin;
     private readonly byte[] _mask = new byte[MaskLength];
 
     private byte[]? _writing;
     private byte[]? _reading;
     private int _readAt;
+    private int _readAsked;
     private byte[]? _lastGiven;
     private byte[]? _lastReply;
     private byte[]? _held;
@@ -354,6 +381,67 @@ internal sealed class WifiFirmwareModel
 
     public bool DropsAfterKeys { get; set; }
 
+    /// <summary>
+    /// How the things a join has to say reach the host: each number is how many go together,
+    /// in the order they come; past the last, one at a time. Two and more go as a group: a
+    /// frame that lists their lengths, then one frame that holds them all, which is what a
+    /// firmware does with frames that are ready together. The watch's sent what the access
+    /// point answered with and the link that way on three tries of four, with the
+    /// association's event as well on one, and once what it asked with and the
+    /// authentication too: so the third and the fourth go together unless told otherwise.
+    /// </summary>
+    public List<int> GroupSizes { get; } = [1, 1, 2];
+
+    /// <summary>
+    /// How a group is laid out, which the sources leave to the firmware: where the first
+    /// frame starts in it, the multiple each frame's room is filled up to, and whether the
+    /// group says its length filled up to whole blocks.
+    /// </summary>
+    public int GroupOffset { get; set; } = HeaderLength;
+
+    public int GroupAlign { get; set; } = 4;
+
+    public bool GroupSaysWholeBlocks { get; set; }
+
+    /// <summary>
+    /// What is wrong with the groups given, and with how many copies of each before the
+    /// right one comes when the host asks again. 1: no list comes before the group. 2: the
+    /// list has a byte too many. 3: the list names a length shorter than a frame's headers.
+    /// 4: the first length has no room for the group's own headers and a frame's. 5: the
+    /// group is longer than its list says. 6: a frame's two lengths do not agree. 7: a frame
+    /// says it is longer than its room. 8: a frame is of the control kind. 9: a frame's
+    /// content starts past its end. 10: it starts inside the headers. 11: the group's first
+    /// frame starts past the first room. 13: the list names no frame. 14: a frame says it
+    /// is shorter than its own headers. 15: the list's lengths add up to more than a group
+    /// can say of itself. And two things the watch's own kernel lets pass. 12: the last
+    /// frame says it is longer than its room, but no longer than the blocks the group is
+    /// read in. 16: the list gives the first frame the least room a list may, less than
+    /// the frame takes, and the blocks read hold it all the same.
+    /// </summary>
+    public int GroupFault { get; set; }
+
+    /// <summary>How many times the host must ask for a spoiled group again before the right one comes.</summary>
+    public int GroupCopiesSpoiled { get; set; } = int.MaxValue;
+
+    /// <summary>How many groups of a join come right before the ones that have the fault.</summary>
+    public int GroupFaultFrom { get; set; }
+
+    /// <summary>Each group ends with one frame more, of the data kind, that carries nothing.</summary>
+    public bool GroupAddsEmpty { get; set; }
+
+    /// <summary>Things that go alone go as a group all the same: a list of one length, then a group of one frame.</summary>
+    public bool GroupsOfOne { get; set; }
+
+    /// <summary>The longest read of function 2 that found no frame waiting: a host that reads a frame with a length nothing gave it asks for what is not there.</summary>
+    public int LongestReadOfNothing { get; private set; }
+
+    /// <summary>The groups given, the frames in them, and how many times the host asked for one again.</summary>
+    public int GroupsGiven { get; private set; }
+
+    public int FramesInGroups { get; private set; }
+
+    public int GroupsAskedAgain { get; private set; }
+
     /// <summary>How many times the host asks what is signalled before an access point sends again a message that was not answered.</summary>
     public int ReadsBeforeSendingAgain { get; set; } = 150;
 
@@ -428,6 +516,11 @@ internal sealed class WifiFirmwareModel
         _soon.Clear();
         _soonKinds.Clear();
         _soonReads = 0;
+        _soonGiven = 0;
+        _groupsInJoin = 0;
+        _spoiledGroup = null;
+        _rightGroup = null;
+        _spoiledAsked = 0;
         ForgetJoin();
         _element = [];
         KeyManagement = 0;
@@ -474,6 +567,16 @@ internal sealed class WifiFirmwareModel
             if (++_soonReads >= ReadsBetweenResults)
             {
                 _soonReads = 0;
+                int together = Math.Min(_soonGiven < GroupSizes.Count ? GroupSizes[_soonGiven] : 1, _soon.Count);
+                _soonGiven++;
+                if (together > 1 || GroupsOfOne)
+                {
+                    GiveGroup(_soonKinds.GetRange(0, together), _soon.GetRange(0, together));
+                    _soon.RemoveRange(0, together);
+                    _soonKinds.RemoveRange(0, together);
+                    return;
+                }
+
                 byte[] next = _soon[0];
                 int kind = _soonKinds[0];
                 _soon.RemoveAt(0);
@@ -503,7 +606,7 @@ internal sealed class WifiFirmwareModel
             // None of these is a result: an event of another kind when the host asked for it, a packet of the network's, a frame of a kind no driver reads.
             GiveEvent(InterfaceEvent, Success, new byte[8]);
             Give(DataKind, Packet(0x0806, new byte[28]));
-            Give(GroupKind, new byte[16]);
+            Give(TestKind, new byte[16]);
         }
 
         GiveEvent(ScanResult, result.Length == 0 ? Aborted : result[0] == 0 ? Success : Partial, result.Length == 0 ? [] : result.AsSpan(1).ToArray());
@@ -522,8 +625,8 @@ internal sealed class WifiFirmwareModel
         if (++_sends >= MostSends)
         {
             _awaitsAnswer = false;
-            Soon(EventPacket(DeauthenticatedByThem, Success, ExchangeTimedOut, 0, on.Address, []), EventKind);
-            Soon(EventPacket(Link, Success, ExchangeTimedOut, 0, on.Address, []), EventKind);
+            Soon(EventPacket(DeauthenticatedByThem, Success, GaveUp, 0, on.Address, []), EventKind);
+            Soon(EventPacket(Link, Success, GaveUp, 0, on.Address, []), EventKind);
             return;
         }
 
@@ -578,9 +681,14 @@ internal sealed class WifiFirmwareModel
         WriteShared(memory);
         Runs = !Faults;
 
-        // A firmware that starts has a few events on of itself: the one about its interface is among them.
+        // A firmware that starts has a few events on of itself: the one about its interface is
+        // among them, and the three the watch's sent during a join that no driver had asked for.
         Array.Clear(_mask);
-        _mask[InterfaceEvent / 8] |= (byte)(1 << (int)(InterfaceEvent % 8));
+        uint[] ofItself = [InterfaceEvent, Trace, AskedWith, AnsweredWith];
+        for (int i = 0; i < ofItself.Length; i++)
+        {
+            _mask[ofItself[i] / 8] |= (byte)(1 << (int)(ofItself[i] % 8));
+        }
 
         // A chip that woke says so, whether its host asked to be told or not.
         _bus.Signal(ChipWoke);
@@ -658,7 +766,18 @@ internal sealed class WifiFirmwareModel
         }
 
         _reading = null;
-        _toHost.Insert(0, _lastGiven);
+        byte[] again = _lastGiven;
+        if (_spoiledGroup is not null && ReferenceEquals(_lastGiven, _spoiledGroup))
+        {
+            GroupsAskedAgain++;
+            if (++_spoiledAsked >= GroupCopiesSpoiled && _rightGroup is not null)
+            {
+                again = _rightGroup;
+                _spoiledGroup = null;
+            }
+        }
+
+        _toHost.Insert(0, again);
         _bus.MailboxDataFromChipValue |= AgainReady;
         _bus.Signal(WordLeft);
     }
@@ -686,12 +805,15 @@ internal sealed class WifiFirmwareModel
             _reading = _toHost[0];
             _toHost.RemoveAt(0);
             _readAt = 0;
+            _readAsked = 0;
             _lastGiven = _reading;
             FramesGiven++;
         }
 
         if (_reading is null)
         {
+            LongestReadOfNothing = Math.Max(LongestReadOfNothing, length);
+
             // The queue reads empty; an answer that was held back is there the next time.
             if (_held is not null)
             {
@@ -707,8 +829,15 @@ internal sealed class WifiFirmwareModel
         int given = Math.Min(length, _reading.Length - _readAt);
         Array.Copy(_reading, _readAt, bytes, 0, given);
         _readAt += given;
+        _readAsked += length;
         if (_readAt >= _reading.Length)
         {
+            // The watch's own kernel reads a group in whole blocks of function 2, whatever its length.
+            if (_reading.Length > HeaderLength && _reading[5] == GroupKind && _readAsked % GroupBlock != 0)
+            {
+                _ledger.Violation($"wifi firmware: a group of {_reading.Length} bytes read in {_readAsked}, which is not whole blocks");
+            }
+
             _reading = null;
         }
 
@@ -1381,7 +1510,171 @@ internal sealed class WifiFirmwareModel
     /// <summary>Puts a frame in the queue to the host and signals it.</summary>
     private void Give(int kind, byte[] content)
     {
-        int offset = AnswerOffset;
+        _toHost.Add(Frame(kind, content, AnswerOffset));
+        _bus.Signal(FramesWait);
+    }
+
+    /// <summary>
+    /// Puts several frames in the queue to the host as one group: a frame of the group kind
+    /// that lists the room each has, then a frame of that kind that holds them, each a whole
+    /// frame with its own headers. The first room starts with the group's own headers. What
+    /// fills a room up after its frame is not zero, so that a driver that took a room for a
+    /// frame would hand over what no frame carried.
+    /// </summary>
+    private void GiveGroup(List<int> kinds, List<byte[]> contents)
+    {
+        int fault = _groupsInJoin++ >= GroupFaultFrom ? GroupFault : 0;
+        if (GroupAddsEmpty)
+        {
+            kinds.Add(DataKind);
+            contents.Add([]);
+        }
+
+        int count = contents.Count;
+        byte[][] frames = new byte[count][];
+        int[] rooms = new int[count];
+        int total = 0;
+        byte[] list = new byte[fault == 13 ? 0 : (2 * count) + (fault == 2 ? 1 : 0)];
+        byte listCount = _ownCount++;
+        for (int i = 0; i < count; i++)
+        {
+            int kind = fault == 8 && i == count - 1 ? 0 : kinds[i];
+            frames[i] = Frame(kind, contents[i], AnswerOffset);
+            int room = frames[i].Length + (i == 0 ? GroupOffset : 0);
+            room = (room + GroupAlign - 1) / GroupAlign * GroupAlign;
+            rooms[i] = room;
+            total += room;
+            int said = fault == 3 && i == count - 1 ? HeaderLength - 1 : fault == 4 && i == 0 ? (2 * HeaderLength) - 1 : fault == 15 ? 0x8000 : room;
+            if (fault == 16 && i == 0)
+            {
+                said = 2 * HeaderLength;
+            }
+            if (fault != 13)
+            {
+                list[2 * i] = (byte)said;
+                list[(2 * i) + 1] = (byte)(said >> 8);
+            }
+        }
+
+        byte[] group = new byte[total];
+        Array.Fill(group, (byte)0xEE);
+        int at = 0;
+        for (int i = 0; i < count; i++)
+        {
+            byte[] frame = frames[i];
+            if (i == 0 && fault == 7)
+            {
+                Store16(frame, 0, rooms[0] - GroupOffset + 4);
+                Store16(frame, 2, ~(rooms[0] - GroupOffset + 4));
+            }
+
+            if (i == count - 1)
+            {
+                switch (fault)
+                {
+                    case 6:
+                        frame[2] ^= 0x01;
+                        break;
+                    case 12:
+                        Store16(frame, 0, rooms[i] + 4);
+                        Store16(frame, 2, ~(rooms[i] + 4));
+                        break;
+                    case 14:
+                        Store16(frame, 0, HeaderLength - 4);
+                        Store16(frame, 2, ~(HeaderLength - 4));
+                        break;
+                    case 9:
+                        frame[7] = (byte)(frame.Length + 1);
+                        break;
+                    case 10:
+                        frame[7] = HeaderLength - 1;
+                        break;
+                }
+            }
+
+            frame.CopyTo(group, i == 0 ? GroupOffset : at);
+            at += rooms[i];
+        }
+
+        // The group's own headers: its length, the count of its first frame, its kind, where that frame starts.
+        int says = GroupSaysWholeBlocks ? (total + GroupBlock - 1) / GroupBlock * GroupBlock : total;
+        if (fault == 5)
+        {
+            says += 512;
+        }
+
+        Array.Clear(group, 0, HeaderLength);
+        Store16(group, 0, says);
+        Store16(group, 2, ~says);
+        group[4] = frames[0][4];
+        group[5] = GroupKind;
+        group[7] = (byte)(fault == 11 ? rooms[0] - HeaderLength + 1 : GroupOffset);
+        group[9] = _granted;
+
+        // The list goes first, in a frame that would be an ordinary one but for its kind.
+        byte[] listFrame = new byte[HeaderLength + list.Length];
+        Store16(listFrame, 0, listFrame.Length);
+        Store16(listFrame, 2, ~listFrame.Length);
+        listFrame[4] = listCount;
+        listFrame[5] = GroupKind | GroupList;
+        listFrame[7] = HeaderLength;
+        listFrame[9] = _granted;
+        list.CopyTo(listFrame, HeaderLength);
+        if (fault != 1)
+        {
+            _toHost.Add(listFrame);
+        }
+
+        _toHost.Add(group);
+        GroupsGiven++;
+        FramesInGroups += count;
+        if (fault != 0 && fault != 12 && fault != 16)
+        {
+            // The same frames as they should have come, for the host that asks again often enough.
+            _spoiledGroup = group;
+            _spoiledAsked = 0;
+            _rightGroup = RightGroup(frames, rooms, total, kinds);
+        }
+
+        _bus.Signal(FramesWait);
+    }
+
+    /// <summary>The group a spoiled one should have been: the same frames in the same rooms, nothing wrong with any.</summary>
+    private byte[] RightGroup(byte[][] frames, int[] rooms, int total, List<int> kinds)
+    {
+        byte[] group = new byte[total];
+        Array.Fill(group, (byte)0xEE);
+        int at = 0;
+        for (int i = 0; i < frames.Length; i++)
+        {
+            byte[] frame = (byte[])frames[i].Clone();
+            Store16(frame, 0, frame.Length);
+            Store16(frame, 2, ~frame.Length);
+            frame[5] = (byte)kinds[i];
+            frame[7] = (byte)AnswerOffset;
+            frame.CopyTo(group, i == 0 ? GroupOffset : at);
+            at += rooms[i];
+        }
+
+        Array.Clear(group, 0, HeaderLength);
+        Store16(group, 0, total);
+        Store16(group, 2, ~total);
+        group[4] = frames[0][4];
+        group[5] = GroupKind;
+        group[7] = (byte)GroupOffset;
+        group[9] = _granted;
+        return group;
+    }
+
+    private static void Store16(byte[] bytes, int at, int value)
+    {
+        bytes[at] = (byte)value;
+        bytes[at + 1] = (byte)(value >> 8);
+    }
+
+    /// <summary>A frame as it goes to the host: its length twice, its count, its kind, where what it carries starts, and how far the host may count.</summary>
+    private byte[] Frame(int kind, byte[] content, int offset)
+    {
         int length = offset + content.Length;
         byte[] frame = new byte[length];
         int check = ~length;
@@ -1401,8 +1694,7 @@ internal sealed class WifiFirmwareModel
         _granted = (byte)(_hostCount + Window);
         frame[9] = _granted;
         content.CopyTo(frame, offset);
-        _toHost.Add(frame);
-        _bus.Signal(FramesWait);
+        return frame;
     }
 
     /// <summary>A command that is about no variable.</summary>
@@ -1597,6 +1889,8 @@ internal sealed class WifiFirmwareModel
         _soon.Clear();
         _soonKinds.Clear();
         _soonReads = 0;
+        _soonGiven = 0;
+        _groupsInJoin = 0;
         if (SaysNothingOfJoin && (OnlyWrongWith < 0 || address[5] == OnlyWrongWith))
         {
             return 0;
@@ -1617,6 +1911,9 @@ internal sealed class WifiFirmwareModel
             _ledger.Violation($"wifi firmware: a join ordered with the security set to {KeyManagement:X} {Authentication:X} {Ciphers:X} and an element of {_element.Length} bytes");
         }
 
+        // From here on the events come in the order the watch's firmware sent them on the join
+        // that went through: 87 3 88 16 7 1 0 52 52.
+        Soon(EventPacket(AskedWith, Success, 0, 0, found.Address, AskedElement()), EventKind);
         Soon(EventPacket(Authenticated, Success, 0, 0, found.Address, []), EventKind);
         if (wrong && AccessPointRefuses)
         {
@@ -1635,7 +1932,7 @@ internal sealed class WifiFirmwareModel
         _lastMessageTaken = false;
         AccessPoint.Associate(found, Address, AskedElement());
         byte[]? first = withPassphrase && !(wrong && AccessPointSendsNoKeys) ? FromAccessPoint(found, AccessPoint.FirstMessage()) : null;
-        Soon(EventPacket(Associated, Success, 0, 0, found.Address, []), EventKind);
+        Soon(EventPacket(AnsweredWith, Success, 0, 0, found.Address, [1, 8, 0x82, 0x84, 0x8B, 0x96, 0x0C, 0x12, 0x18, 0x24]), EventKind);
         if (KeysBeforeLink)
         {
             Soon(first, DataKind);
@@ -1647,10 +1944,28 @@ internal sealed class WifiFirmwareModel
         }
 
         Soon(EventPacket(Link, Success, 0, 1, found.Address, []), EventKind);
+        if (wrong && DropsAfterLink)
+        {
+            // Two: an access point that no longer knows the station.
+            Soon(EventPacket(DeauthenticatedByThem, Success, 2, 0, found.Address, []), EventKind);
+            Soon(EventPacket(Link, Success, 2, 0, found.Address, []), EventKind);
+        }
+
+        if (wrong && LosesAccessPoint)
+        {
+            // One: the access point's beacons are heard no more.
+            Soon(EventPacket(Link, Success, 1, 0, found.Address, []), EventKind);
+        }
+
+        Soon(EventPacket(Associated, Success, 0, 0, found.Address, []), EventKind);
+        Soon(EventPacket(Joining, Success, 0, 0, found.Address, []), EventKind);
         if (!EndsJoinBeforeLink)
         {
             Soon(EventPacket(JoinEnded, Success, 0, 0, found.Address, []), EventKind);
         }
+
+        Soon(EventPacket(Trace, Success, 0, 0, Address, new byte[24]), EventKind);
+        Soon(EventPacket(Trace, Success, 0, 0, Address, new byte[24]), EventKind);
 
         byte[] someone = [0x02, 0x1A, 0x2B, 0x3C, 0x4D, 0x99];
         for (int i = 0; i < PacketsBeforeKeys; i++)
@@ -1668,19 +1983,6 @@ internal sealed class WifiFirmwareModel
         if (!KeysBeforeLink)
         {
             Soon(first, DataKind);
-        }
-
-        if (wrong && DropsAfterLink)
-        {
-            // Two: an access point that no longer knows the station.
-            Soon(EventPacket(DeauthenticatedByThem, Success, 2, 0, found.Address, []), EventKind);
-            Soon(EventPacket(Link, Success, 2, 0, found.Address, []), EventKind);
-        }
-
-        if (wrong && LosesAccessPoint)
-        {
-            // One: the access point's beacons are heard no more.
-            Soon(EventPacket(Link, Success, 1, 0, found.Address, []), EventKind);
         }
 
         _awaitsAnswer = first is not null;

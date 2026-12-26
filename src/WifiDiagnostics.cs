@@ -21,7 +21,8 @@ namespace GlieseOS;
 /// radio (the scan, the events, what the firmware can do), a page on the join (how far it
 /// got, the events, the exchange of keys, what the network then broadcast), a page on the
 /// bus (what got the card's first question answered, and what the controller read before
-/// anything was written to it), the networks
+/// anything was written to it), a page on the frames (the groups the firmware sent and the
+/// frames in them, what was dropped and of which kind), the networks
 /// the scan found, the strongest first, three a page, then the last stages the drivers
 /// named as they started, the last ones first, three lines a page: a stage too long for
 /// the dial's shortest line goes on the next.
@@ -34,8 +35,8 @@ internal sealed class WifiDiagnostics : FaceDiagnostics
     /// <summary>The most lines one stage is written on.</summary>
     private const int MostLinesAStage = 4;
 
-    /// <summary>The pages of figures before the networks: the chip and its card, the firmware, its radio, the join, the bus.</summary>
-    private const int FigurePages = 5;
+    /// <summary>The pages of figures before the networks: the chip and its card, the firmware, its radio, the join, the bus, the frames.</summary>
+    private const int FigurePages = 6;
 
     /// <summary>The networks a page holds, and the most pages of them and of stages that are shown.</summary>
     private const int NetworksPerPage = 3;
@@ -151,6 +152,12 @@ internal sealed class WifiDiagnostics : FaceDiagnostics
             return;
         }
 
+        if (page == 5)
+        {
+            DrawFrames(screen, chip?.Frames, under);
+            return;
+        }
+
         DrawLine(screen, chip is null ? "chip not read" : $"chip {chip.ChipNumber:X} r{chip.Revision} p{chip.Package} {chip.ClockState:X}", under);
         under += LineHeight;
 
@@ -263,6 +270,29 @@ internal sealed class WifiDiagnostics : FaceDiagnostics
         DrawLine(screen, $"fn {host.VendorSettings2AtStart:X} c2 {host.SecondControlAtStart:X}", under);
         under += LineHeight;
         DrawLine(screen, $"a {bus.Alone} p {bus.Paused}", under);
+    }
+
+    /// <summary>
+    /// The page on the frames: the groups read whole, the frames taken out of them and the
+    /// groups that did not check; the frames dropped, with the kind and the length of the
+    /// first ones; what the last group that did not check had wrong; and how many frames
+    /// the last group read held, in how many bytes.
+    /// </summary>
+    private void DrawFrames(Canvas screen, BcmFrames? frames, int under)
+    {
+        if (frames is null)
+        {
+            DrawLine(screen, "no frames", under);
+            return;
+        }
+
+        DrawLine(screen, $"gl {frames.Groups} fr {frames.GroupFrames} bad {frames.GroupsBad}", under);
+        under += LineHeight;
+        DrawLine(screen, frames.Dropped == 0 ? "dr 0" : $"dr {frames.Dropped} {frames.DroppedSaid}", under);
+        under += LineHeight;
+        DrawLine(screen, frames.GroupFault.Length == 0 ? "no fault" : frames.GroupFault, under);
+        under += LineHeight;
+        DrawLine(screen, frames.Groups == 0 ? "no group" : $"last {frames.LastGroupFrames} in {frames.LastGroupLength}", under);
     }
 
     private static string YesNo(bool value)

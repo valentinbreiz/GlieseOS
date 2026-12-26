@@ -15,9 +15,16 @@ namespace GlieseOS.Drivers.Wifi;
 /// frames are read when it says there are some. A control message is kept for whoever
 /// asked the question. A frame of the event kind or of the data kind carries a network
 /// packet from the firmware, and is kept as one: an event of the firmware's is such a
-/// packet, of a type of its own, and comes in a frame of either kind. A frame of any other
-/// kind is read, so that the queue moves, and dropped. A network packet for the firmware
-/// to send goes out in a frame of the data kind.
+/// packet, of a type of its own, and comes in a frame of either kind. A network packet for
+/// the firmware to send goes out in a frame of the data kind.
+/// </para>
+/// <para>
+/// The firmware puts frames that are ready together into one group: a frame of a kind of
+/// its own that lists a length for each, then one frame of that kind that holds them all,
+/// each with its own headers. The frames of a group are taken as if each had come alone.
+/// The watch's firmware sent the link of a join that way on three tries of four, and a
+/// driver that dropped groups never saw that link. A frame of any other kind is read, so
+/// that the queue moves, and dropped: the kind and the length of the first few are kept.
 /// </para>
 /// </summary>
 internal sealed class BcmFrames
@@ -47,6 +54,24 @@ internal sealed class BcmFrames
     private const byte ControlKind = 0;
     private const byte EventKind = 1;
     private const byte DataKind = 2;
+
+    /// <summary>
+    /// The kind of the two frames of a group, and the bit beside the kind that marks the
+    /// first of them, the list of lengths. Each length is two bytes and counts a frame's
+    /// room in the group, the first one's with the group's own headers.
+    /// </summary>
+    private const byte GroupKind = 3;
+    private const byte GroupList = 0x80;
+    private const int ListEntry = 2;
+
+    /// <summary>How many more times a group that does not check is asked for, as the watch's own kernel asks.</summary>
+    private const int GroupRetries = 3;
+
+    /// <summary>The longest a group can be: it says its own length, as any frame does, in sixteen bits.</summary>
+    private const int LongestGroup = 0xFFFF;
+
+    /// <summary>The first frames dropped whose kind and length are kept.</summary>
+    private const int MostDroppedSaid = 3;
 
     /// <summary>A last count further than this ahead of the host's own is not believed.</summary>
     private const byte FurthestAhead = 0x70;
@@ -108,6 +133,8 @@ internal sealed class BcmFrames
     private bool _awaitingAgain;
     private bool _framesLeft;
     private byte[]? _control;
+    private int[]? _groupLengths;
+    private int _groupFailures;
 
     /// <param name="registers">Where the chip's SDIO block has its registers.</param>
     /// <param name="asked">The signals of that block the host asked for: no other is looked at.</param>
@@ -140,6 +167,24 @@ internal sealed class BcmFrames
     public int Packets { get; private set; }
 
     public int Dropped { get; private set; }
+
+    /// <summary>The byte that holds the kind and the length, both in hexadecimal, of the first frames dropped: "F:40 F:40".</summary>
+    public string DroppedSaid { get; private set; } = string.Empty;
+
+    /// <summary>The groups read whole, the frames taken out of them, and the lists and groups that did not check.</summary>
+    public int Groups { get; private set; }
+
+    public int GroupFrames { get; private set; }
+
+    public int GroupsBad { get; private set; }
+
+    /// <summary>What the last list or group that did not check had wrong; empty when none did.</summary>
+    public string GroupFault { get; private set; } = string.Empty;
+
+    /// <summary>How many frames the last group read held, and how long that group said it was.</summary>
+    public int LastGroupFrames { get; private set; }
+
+    public int LastGroupLength { get; private set; }
 
     /// <summary>The packets given up because nobody took them.</summary>
     public int PacketsGivenUp { get; private set; }
@@ -465,25 +510,50 @@ internal sealed class BcmFrames
 
     /// <summary>
     /// Reads what the first read left of a frame that is no control message. What a frame
-    /// of the event kind or of the data kind carries is kept; anything else is read to take
-    /// it out of the queue.
+    /// of the event kind or of the data kind carries is kept, the two frames of a group are
+    /// taken apart; anything else is read to take it out of the queue.
     /// </summary>
     private SdioStatus ReadOther(int length, int offset)
     {
         int kind = _first[KindAt] & KindBits;
         bool isEvent = kind == EventKind;
+        bool isGroup = kind == GroupKind && (_first[KindAt] & GroupList) == 0;
+        int[]? listed = null;
         int left = length > FirstRead ? length - FirstRead : 0;
-        int more = BlockLength - (left % BlockLength);
-        if (more < BlockLength && left + more + FirstRead < LongestOther)
+        if (isGroup)
         {
-            left += more;
-        }
+            // A group is read with the length its list gave it, in whole blocks, as the
+            // watch's own kernel reads it: what the group says of its own length is only
+            // checked. One that has no list that checked is ended where it is.
+            listed = _groupLengths;
+            _groupLengths = null;
+            if (listed is null)
+            {
+                BadGroup("no list");
+            }
 
-        left = (left + LengthMultiple - 1) & ~(LengthMultiple - 1);
-        if (left + FirstRead > LongestOther)
+            // A group whose list did not check was counted with its list.
+            if (listed is not { Length: > 0 })
+            {
+                return Fail(stop: false, again: false);
+            }
+
+            left = Math.Max(0, Blocks(Total(listed)) - FirstRead);
+        }
+        else
         {
-            Bad++;
-            return Fail(stop: false, again: false);
+            int more = BlockLength - (left % BlockLength);
+            if (more < BlockLength && left + more + FirstRead < LongestOther)
+            {
+                left += more;
+            }
+
+            left = (left + LengthMultiple - 1) & ~(LengthMultiple - 1);
+            if (left + FirstRead > LongestOther)
+            {
+                Bad++;
+                return Fail(stop: false, again: false);
+            }
         }
 
         byte[] frame = _first;
@@ -494,24 +564,45 @@ internal sealed class BcmFrames
             SdioStatus status = _card.Read(Bcm4381Loader.FrameFunction, FrameAddress, frame.AsSpan(FirstRead, left), sameAddress: true);
             if (status != SdioStatus.Done)
             {
-                // An event is asked for again; data is not.
+                // An event is asked for again; data is not. A group that came with a list
+                // that checked is, a few times, as one that does not check.
                 Lost(status);
-                return Fail(stop: true, again: isEvent);
+                return listed is not null ? AskGroupAgain(listed) : Fail(stop: true, again: isEvent);
             }
+        }
+
+        if (kind == GroupKind)
+        {
+            return listed is not null ? TakeGroup(frame, length, offset, listed) : TakeList(frame, length);
         }
 
         if (!isEvent && kind != DataKind)
         {
             Dropped++;
+            if (Dropped <= MostDroppedSaid)
+            {
+                DroppedSaid = $"{DroppedSaid}{(DroppedSaid.Length == 0 ? string.Empty : " ")}{_first[KindAt]:X}:{length:X}";
+            }
+
             return SdioStatus.Done;
         }
 
+        Take(frame, 0, length, offset);
+        return SdioStatus.Done;
+    }
+
+    /// <summary>Keeps what a frame of the event kind or of the data kind carries.</summary>
+    /// <param name="start">Where the frame starts in what was read.</param>
+    /// <param name="length">The frame's own length.</param>
+    /// <param name="offset">Where what it carries starts in it.</param>
+    private void Take(byte[] read, int start, int length, int offset)
+    {
         // A frame with nothing after its header is no packet: the watch's own kernel
         // lets it go before it looks for one in it.
         if (length == offset)
         {
             Empty++;
-            return SdioStatus.Done;
+            return;
         }
 
         Packets++;
@@ -521,8 +612,163 @@ internal sealed class BcmFrames
             PacketsGivenUp++;
         }
 
-        _packets.Add(frame.AsSpan(offset, length - offset).ToArray());
+        _packets.Add(read.AsSpan(start + offset, length - offset).ToArray());
+    }
+
+    /// <summary>
+    /// Keeps the lengths a group's first frame lists, for the frame that follows. A list
+    /// that makes no sense is said and forgotten, and the group it came for goes with it.
+    /// </summary>
+    private SdioStatus TakeList(byte[] frame, int length)
+    {
+        // The list follows the two headers, whatever the frame says of where its content
+        // starts. A new list is a new group: what the one before failed is forgotten. Until
+        // the list checks, its group has no length to be read with.
+        int listed = length - HeaderLength;
+        _groupLengths = [];
+        _groupFailures = 0;
+        if (listed == 0 || listed % ListEntry != 0)
+        {
+            return BadGroup($"list of {listed}");
+        }
+
+        int[] lengths = new int[listed / ListEntry];
+        for (int i = 0; i < lengths.Length; i++)
+        {
+            int at = HeaderLength + (i * ListEntry);
+            lengths[i] = frame[at] | (frame[at + 1] << 8);
+
+            // Each has room for a frame's headers, and the first for the group's own as well.
+            if (lengths[i] < (i == 0 ? 2 * HeaderLength : HeaderLength))
+            {
+                return BadGroup($"list {i}: {lengths[i]}");
+            }
+        }
+
+        if (Total(lengths) > LongestGroup)
+        {
+            return BadGroup($"list adds to {Total(lengths)}");
+        }
+
+        _groupLengths = lengths;
         return SdioStatus.Done;
+    }
+
+    /// <summary>Counts a list or a group that does not check and keeps what it had wrong.</summary>
+    private SdioStatus BadGroup(string fault)
+    {
+        GroupsBad++;
+        GroupFault = fault;
+        return SdioStatus.Done;
+    }
+
+    /// <summary>
+    /// Takes the frames out of a group, each as if it had come alone. Every frame is checked
+    /// before any is taken, as the watch's own kernel checks them: a group with one frame
+    /// wrong is asked for again whole, a few times, then given up.
+    /// </summary>
+    /// <param name="length">The group's own length.</param>
+    /// <param name="offset">Where its first frame starts.</param>
+    /// <param name="lengths">The lengths its list gave, with which it was read.</param>
+    private SdioStatus TakeGroup(byte[] frame, int length, int offset, int[] lengths)
+    {
+        // The group is as long as its list says, to the block: no more is asked of its own
+        // length. The last frame's room, the first one's when it is alone, goes to the end
+        // of the blocks read.
+        int total = Total(lengths);
+        int firstRoom = lengths.Length == 1 ? Blocks(total) : lengths[0];
+        string? fault = null;
+        if (Blocks(length) != Blocks(total))
+        {
+            fault = $"is {length}, list {total}";
+        }
+        else if (offset > firstRoom - HeaderLength)
+        {
+            fault = $"starts {offset} of {firstRoom}";
+        }
+
+        int at = 0;
+        for (int i = 0; i < lengths.Length && fault is null; i++)
+        {
+            // The last frame's room goes to the end of the blocks read, as the watch's own kernel gives it.
+            int start = i == 0 ? offset : at;
+            int room = (i == lengths.Length - 1 ? Blocks(total) : at + lengths[i]) - start;
+            int own = frame[start] | (frame[start + 1] << 8);
+            int check = frame[start + 2] | (frame[start + 3] << 8);
+            int kind = frame[start + KindAt] & KindBits;
+            int content = frame[start + OffsetAt];
+            if (((own ^ check) & 0xFFFF) != 0xFFFF)
+            {
+                fault = $"{i}: {own:X} {check:X}";
+            }
+            else if (own > room || own < HeaderLength)
+            {
+                fault = $"{i}: {own} in {room}";
+            }
+            else if (kind != DataKind && kind != EventKind)
+            {
+                fault = $"{i}: kind {kind}";
+            }
+            else if (content < HeaderLength || content > own)
+            {
+                fault = $"{i}: at {content} of {own}";
+            }
+
+            at += lengths[i];
+        }
+
+        if (fault is not null)
+        {
+            BadGroup(fault);
+            return AskGroupAgain(lengths);
+        }
+
+        at = 0;
+        for (int i = 0; i < lengths.Length; i++)
+        {
+            int start = i == 0 ? offset : at;
+            Take(frame, start, frame[start] | (frame[start + 1] << 8), frame[start + OffsetAt]);
+            at += lengths[i];
+        }
+
+        Groups++;
+        GroupFrames += lengths.Length;
+        LastGroupFrames = lengths.Length;
+        LastGroupLength = length;
+        return SdioStatus.Done;
+    }
+
+    /// <summary>
+    /// Asks the firmware for a group again, a few times for one list, then gives the group
+    /// up. The list is kept meanwhile: the group comes again without it.
+    /// </summary>
+    private SdioStatus AskGroupAgain(int[] lengths)
+    {
+        if (_groupFailures++ < GroupRetries)
+        {
+            _groupLengths = lengths;
+            return Fail(stop: true, again: true);
+        }
+
+        return Fail(stop: true, again: false);
+    }
+
+    /// <summary>What the lengths of a list add up to.</summary>
+    private static int Total(int[] lengths)
+    {
+        int total = 0;
+        for (int i = 0; i < lengths.Length; i++)
+        {
+            total += lengths[i];
+        }
+
+        return total;
+    }
+
+    /// <summary>A length filled up to whole blocks of function 2.</summary>
+    private static int Blocks(int length)
+    {
+        return (length + BlockLength - 1) / BlockLength * BlockLength;
     }
 
     private void Lost(SdioStatus status)

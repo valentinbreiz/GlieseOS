@@ -68,8 +68,8 @@ internal static class ScanChecks
         Check.That(firmware.IsUp, "the model's radio was brought up");
         Check.That((firmware.EventMask[69 / 8] & (1 << (69 % 8))) != 0, "it was told to send a scan's results");
         Check.That((firmware.EventMask[54 / 8] & (1 << (54 % 8))) != 0, "and the event it had on of itself stays on");
-        // The scan's results, what a join has to say of itself, and the one the firmware had on.
-        int[] wanted = [0, 1, 3, 5, 6, 7, 11, 12, 16, 23, 46, 54, 69];
+        // The scan's results, what a join has to say of itself, and the four the firmware had on.
+        int[] wanted = [0, 1, 3, 5, 6, 7, 11, 12, 16, 23, 46, 52, 54, 69, 87, 88];
         string on = string.Empty;
         for (int i = 0; i < firmware.EventMask.Length * 8; i++)
         {
@@ -216,6 +216,8 @@ internal static class ScanChecks
         Check.That(station.Events == 38 && station.ScanEvents == 19, $"an event of another kind is read and passed over: {station.Events} events, {station.ScanEvents} of the scan");
         Check.Equal(19, station.OtherPackets, "a packet of the network's is counted and dropped");
         Check.Equal(19, rig.Wifi.Frames!.Dropped, "a frame of a kind nothing reads is taken out of the queue");
+        Check.Equal("F:1C F:1C F:1C", rig.Wifi.Frames.DroppedSaid, "and the kind and the length of the first three are kept");
+        Check.That(rig.Wifi.Frames.Groups == 0 && rig.Wifi.Frames.GroupsBad == 0, "none is taken for a group");
         Check.Equal(0, station.BadEvents, "none of them is an event that does not check");
         rig.CheckClean();
 

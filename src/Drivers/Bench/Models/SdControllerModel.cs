@@ -186,6 +186,9 @@ internal sealed class SdControllerModel : IRegisters
 
     public int FailArgumentSkips { get; set; }
 
+    /// <summary>How many times the command named fails before it goes through: once, unless told more.</summary>
+    public int FailArgumentTimes { get; set; } = 1;
+
     /// <summary>
     /// The transfer that fails does so at its end, once its blocks have moved, as a write
     /// the card did not check does: the card takes none of it, and the controller says both
@@ -748,7 +751,10 @@ internal sealed class SdControllerModel : IRegisters
         if (FailArgument == _argument && FailArgumentSkips-- <= 0)
         {
             fails = true;
-            FailArgument = null;
+            if (--FailArgumentTimes <= 0)
+            {
+                FailArgument = null;
+            }
         }
 
         if (MostDataBytes > 0 && length * count > MostDataBytes)

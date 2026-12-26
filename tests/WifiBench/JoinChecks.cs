@@ -25,7 +25,7 @@ internal static class JoinChecks
         "wl: joins in layout 1, own version 16.2",
         "key: the network's key",
         "join: channel 11, -48 dBm",
-        "join: 3 7 16+, 16 ms",
+        "join: 87 3 88 16+, 16 ms",
         "key: 1 first, 1 third, 2 sent",
         "key: in, broadcast key 1, port open",
         "net: 6 packets in 3000 ms, 2 arp 3 ip 1 ip6",
@@ -38,13 +38,13 @@ internal static class JoinChecks
         "wl: joins in layout 1, own version 16.2",
         "key: the network's key",
         "join: channel 11, -48 dBm",
-        "join: 3 7 16+, 16 ms",
+        "join: 87 3 88 16+, 16 ms",
         "key: 3 first, 0 third, 3 sent",
-        "join: the access point let the station go (reason 15): is the passphrase the network's?",
+        "join: the access point let the station go (reason 2): is the passphrase the network's?",
         "join: channel 100, -61 dBm",
-        "join: 3 7 16+, 16 ms",
+        "join: 87 3 88 16+, 16 ms",
         "key: 3 first, 0 third, 3 sent",
-        "bcm: frames 48 out 80 in 0 bad",
+        "bcm: frames 48 out 90 in 0 bad",
         "bcm: signals C0 words 40008 lost 0",
         "fw: ran, flags 1 id B0B0CAFE",
         "fw> RTE (SDIO-CDC) 20.27.1.1 (bench) on BCM4381",
@@ -91,7 +91,7 @@ internal static class JoinChecks
     }
 
     /// <summary>The stages named since the scan's last.</summary>
-    private static List<string> Since(WifiRig rig)
+    internal static List<string> Since(WifiRig rig)
     {
         List<string> lines = rig.Log.Lines;
         int at = lines.Count - 1;
@@ -114,7 +114,7 @@ internal static class JoinChecks
     }
 
     /// <summary>Checks a join that went all the way: the firmware is on the access point with the access point's keys.</summary>
-    private static void CheckOn(WifiRig rig, string? failure, byte lastAddressByte, string what)
+    internal static void CheckOn(WifiRig rig, string? failure, byte lastAddressByte, string what)
     {
         BcmStation station = rig.Wifi.Station!;
         WifiFirmwareModel firmware = rig.Chip.Firmware;
@@ -138,7 +138,7 @@ internal static class JoinChecks
         Check.Equal(2, firmware.CiphersWritten, "the ciphers were written before the join and again after the keys, as the watch's own kernel writes them");
         Check.That(firmware.PowerSave == 0 && firmware.RoamingOff == 1 && firmware.HoldsKeys == 1, "it always listens, does not move to another access point by itself, and holds keys back until the last message left");
         Check.That(firmware.JoinsAsked == 1 && firmware.Leaves == 0, "one join was ordered, and no access point left");
-        Check.Equal("3 7 16+ 0", station.JoinEvents, "the events of the join: authenticated, associated, the link up, the join over");
+        Check.Equal("87 3 88 16+ 7 1 0 52 52", station.JoinEvents, "the events of the join, as the watch's firmware sent them: what it asked with, authenticated, what it was answered with, the link up, associated, joining, the join over, two lines of its trace");
         Check.Equal(16u, station.LinkMilliseconds, "how long the link took");
         Check.That(station.JoinLayout == 1 && station.FirmwareOwnVersion == "16.2", "the layout of the order is the one the firmware's own version gives");
 
@@ -195,7 +195,7 @@ internal static class JoinChecks
         CheckOn(rig, failure, 0x58, "the watch is on the network again");
         Check.That(firmware.Leaves == 1 && firmware.JoinsAsked == 2, "the access point was left before the join was ordered again");
         Check.That(firstNumber.Length == 32 && Hex(firstNumber) != Hex(firmware.AccessPoint.StationNonce), "with another number of the station's than the first join's");
-        Check.Equal("3 7 16+ 0", station.JoinEvents, "the link going down, which the firmware says of the access point left, is not taken for the new join's");
+        Check.Equal("87 3 88 16+ 7 1 0 52 52", station.JoinEvents, "the link going down, which the firmware says of the access point left, is not taken for the new join's");
         rig.CheckClean();
     }
 
@@ -480,7 +480,7 @@ internal static class JoinChecks
         rig = Joined(r => r.Chip.Firmware.AccessPointRefuses = true, out failure);
         station = rig.Wifi.Station!;
         Check.Fails(failure, "the join ended with 1", "the firmware says the join failed");
-        Check.Equal("3 7/1/17 0/1/0", station.JoinEvents, "the events say where: authenticated, then refused with the access point's reason");
+        Check.Equal("87 3 7/1/17 0/1/0", station.JoinEvents, "the events say where: authenticated, then refused with the access point's reason");
         Check.That(station.JoinStep == WifiJoinStep.Asked && rig.Chip.Firmware.JoinedTo is null, "no link came");
         rig.CheckClean();
 
@@ -495,7 +495,7 @@ internal static class JoinChecks
         rig = Joined(r => r.Chip.Firmware.LosesAccessPoint = true, out failure);
         station = rig.Wifi.Station!;
         Check.Fails(failure, "the link went down (reason 1)", "the join ends on the link going down, with no goodbye from the access point");
-        Check.Equal("3 7 16+ 0 16-", station.JoinEvents, "the events tell the link that came up from the one that went down");
+        Check.Equal("87 3 88 16+ 16-", station.JoinEvents, "the events tell the link that came up from the one that went down");
         Check.That(station.JoinStep == WifiJoinStep.Linked && rig.Chip.Firmware.KeysGiven.Count == 0, "linked, and no keys given");
         rig.CheckClean();
 
@@ -526,7 +526,7 @@ internal static class JoinChecks
         Check.Equal("021A2B3C4D5000000100000064D0", Hex(rig.Chip.Firmware.LastJoinOrder.AsSpan(64, 14)), "the order names that access point and the channel its beacon is on");
         Check.Equal(1, Program.Count(rig, "join: the access point did not answer"), "the first try's failure is said");
         Check.That(rig.Chip.Firmware.JoinsAsked == 2 && rig.Chip.Firmware.Leaves == 1, "the first was left before the second was asked for");
-        Check.Equal("3 7 16+ 0", station.JoinEvents, "the events kept are the second try's");
+        Check.Equal("87 3 88 16+ 7 1 0 52 52", station.JoinEvents, "the events kept are the second try's");
         rig.CheckClean();
 
         Check.Case("The nearest access point sends no keys, the other does");
@@ -553,7 +553,7 @@ internal static class JoinChecks
             },
             out failure);
         CheckOn(rig, failure, 0x50, "the watch is on the other access point: the first one's link going down, said during the second try, did not end it");
-        Check.Equal("3 7 16+ 0", rig.Wifi.Station!.JoinEvents, "and is not among the second try's events");
+        Check.Equal("87 3 88 16+ 7 1 0 52 52", rig.Wifi.Station!.JoinEvents, "and is not among the second try's events");
         rig.CheckClean();
 
         Check.Case("Four access points of one name");
@@ -582,7 +582,7 @@ internal static class JoinChecks
         Check.Case("The end of the join said before the link");
         rig = Joined(r => r.Chip.Firmware.EndsJoinBeforeLink = true, out failure);
         CheckOn(rig, failure, 0x58, "the watch is on the network");
-        Check.Equal("3 7 0 16+", rig.Wifi.Station!.JoinEvents, "the events in the order they came");
+        Check.Equal("87 3 88 0 16+ 7 1 52 52", rig.Wifi.Station!.JoinEvents, "the events in the order they came");
         rig.CheckClean();
 
         Check.Case("Packets of the network's before the keys");
@@ -663,7 +663,7 @@ internal static class JoinChecks
         WifiRig rig = Joined(null, out string? failure, new WifiKnownNetwork(s_known.Name, Encoding.ASCII.GetBytes("a bench passphrasE")));
         BcmStation station = rig.Wifi.Station!;
         WifiFirmwareModel firmware = rig.Chip.Firmware;
-        Check.Fails(failure, "the access point let the station go (reason 15): is the passphrase the network's?", "the access point never sends its keys and lets the station go, and the question is asked");
+        Check.Fails(failure, "the access point let the station go (reason 2): is the passphrase the network's?", "the access point never sends its keys and lets the station go, and the question is asked");
         Check.That(station.JoinStep == WifiJoinStep.Linked && station.JoinTries == 2, "linked and no further, on both access points");
         Check.That(firmware.KeysGiven.Count == 0 && !firmware.PortIsOpen && !station.PortIsOpen, "no key was given and the port stays shut");
         Check.That(station.Handshake!.Firsts == 3 && station.Handshake.Thirds == 0 && station.KeyMessagesSent == 3, "each of the access point's three first messages was answered");
@@ -685,7 +685,7 @@ internal static class JoinChecks
         Check.Case("An access point whose keys fail their check");
         rig = Joined(r => r.Chip.Firmware.AccessPoint.SpoilsCheck = true, out failure);
         station = rig.Wifi.Station!;
-        Check.Fails(failure, "the access point let the station go (reason 15)", "they are passed over until the access point gives up");
+        Check.Fails(failure, "the access point let the station go (reason 2)", "they are passed over until the access point gives up");
         Check.That(!failure!.Contains("passphrase", StringComparison.Ordinal), "nothing is asked of the passphrase: the access point took the station's check");
         Check.That(station.Handshake!.Thirds == 0 && station.Handshake.PassedOver == 3 && station.Handshake.LastPassedOver == "a check that fails", $"each of the three is counted: {station.Handshake.PassedOver} passed over");
         Check.Equal(0, rig.Chip.Firmware.KeysGiven.Count, "no key is given to the chip");
