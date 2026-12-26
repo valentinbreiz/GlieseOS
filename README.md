@@ -18,7 +18,7 @@ The watch's touch controller has drivers, written on Cosmos's driver kit: the I2
 
 ## WiFi
 
-The watch's WiFi chip has drivers: the SD controller it is soldered on, the chip as an SDIO card, and the chip's firmware, loaded and started each time the kernel starts. On a Pixel Watch 3 of 41 mm the firmware came up, gave its version and its address, its scan found the access point beside the watch, and the watch joined it with WPA2, the exchange of keys done in the kernel. The watch has no address on that network yet, and the network's name and passphrase are told to the build. The firmware is Broadcom's and is not in this repository. [docs/wifi.md](docs/wifi.md) says how the drivers are made, what the watch read and what is missing.
+The watch's WiFi chip has drivers: the SD controller it is soldered on, the chip as an SDIO card, and the chip's firmware, loaded and started each time the kernel starts. On a Pixel Watch 3 of 41 mm the firmware came up, gave its version and its address, its scan found the access point beside the watch, the watch joined it with WPA2, the exchange of keys done in the kernel, and it got its address there. Settings shows the network and can set the address by hand. The network's name and passphrase are told to the build. The address needs changes to Cosmos that are not released yet: with 3.0.105 this tree does not reach the watch face on the watch. The firmware is Broadcom's and is not in this repository. [docs/wifi.md](docs/wifi.md) says how the drivers are made, what the watch read and what is missing.
 
 ## Boot chain
 

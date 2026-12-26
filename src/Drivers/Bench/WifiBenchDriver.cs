@@ -1,9 +1,19 @@
 using System;
 using System.Collections.Generic;
+#if NETWORK_DIAGNOSTICS
+using System.Text;
+using System.Threading;
+#endif
 using Cosmos.Kernel.HAL.DriverKit;
 using Cosmos.Kernel.HAL.DriverKit.Buses.Platform;
 using Cosmos.Kernel.HAL.DriverKit.Buses.Synthetic;
+#if INTERRUPT_PROBE
+using Cosmos.Kernel.HAL.DriverKit.Resources;
+#endif
 using Cosmos.Kernel.System.Diagnostics;
+#if INTERRUPT_PROBE
+using GlieseOS.Drivers.Interrupts;
+#endif
 using GlieseOS.Drivers.Machine;
 using GlieseOS.Drivers.Qualcomm;
 
@@ -40,7 +50,31 @@ internal sealed class WifiBenchDriver : Driver
     /// <summary>The key of the bench's node on the synthetic bus.</summary>
     public const string Key = "wifi-bench";
 
+#if INTERRUPT_PROBE
+    /// <summary>
+    /// The interrupt controller of QEMU's virt machine when it is given a GICv3: its
+    /// distributor, then its processors' frames. This one is no model: the reading of the
+    /// watch's controller runs here against the machine's own.
+    /// </summary>
+    private const ulong VirtDistributorBase = 0x08000000;
+    private const ulong VirtDistributorLength = 0x10000;
+    private const ulong VirtFramesBase = 0x080A0000;
+    private const ulong VirtFramesLength = 0x80000;
+#endif
+
+    /// <summary>The address of the model's network that whoever tries Settings on the bench may set by hand: the router answers it too.</summary>
+    private static readonly byte[] s_addressByHand = [192, 168, 77, 50];
+
     private static BenchLedger? s_ledger;
+
+#if NETWORK_DIAGNOSTICS
+    /// <summary>How long the watch's report is waited for, and between two looks.</summary>
+    private const int ReportMilliseconds = 20000;
+    private const int LookMilliseconds = 50;
+
+    /// <summary>Who reads the watch's report from the model's network, until what it read is written.</summary>
+    private static ModelReader? s_reader;
+#endif
 
     private readonly DeviceMatch[] _matches = [SyntheticMatch.Key(Key)];
 
@@ -83,6 +117,30 @@ internal sealed class WifiBenchDriver : Driver
         Write($"violations {ledger.Violations.Count}");
     }
 
+    /// <summary>
+    /// Writes to the kernel's log what the models refused in all, once the kernel has an
+    /// address on their network, and before it, in a build with the network diagnostics, the
+    /// report a machine of that network read from the watch. Thread context: it is waited for.
+    /// </summary>
+    public static void ReportNetwork()
+    {
+        BenchLedger? ledger = s_ledger;
+        if (ledger is null)
+        {
+            return;
+        }
+
+#if NETWORK_DIAGNOSTICS
+        WriteReport();
+#endif
+        for (int i = 0; i < ledger.Violations.Count; i++)
+        {
+            Write($"on the network, refused {ledger.Violations[i]}");
+        }
+
+        Write($"on the network, refused in all {ledger.Violations.Count}");
+    }
+
     /// <summary>Publishes the WiFi chip's bus over the models. Thread context.</summary>
     public override ProbeResult Probe(DeviceBinding binding)
     {
@@ -92,6 +150,11 @@ internal sealed class WifiBenchDriver : Driver
         SdccClockModel clocks = new(ledger);
         PinControllerModel pins = new(ledger, PinControllerModel.SocPinCount);
         WifiChipModel chip = new(ledger, pins, PixelWatch3Driver.WifiPowerPin);
+        chip.Firmware.Router.AddressByHand = s_addressByHand;
+#if NETWORK_DIAGNOSTICS
+        s_reader = new ModelReader(ledger, DiagnosticsServer.Port);
+        chip.Firmware.Router.Reader = s_reader;
+#endif
         SdControllerModel controller = new(
             ledger,
             clocks,
@@ -124,9 +187,55 @@ internal sealed class WifiBenchDriver : Driver
 
         // No memory window: the bus's driver takes its registers from the board's bench.
         binding.PublishChild(new PlatformIdentity($"sdhci@{PixelWatch3Driver.WifiBusBase:x}", [SdhciMsmDriver.Compatible]), [], [], board);
+
+#if INTERRUPT_PROBE
+        // The virt machine has frames at that address only with a GICv3: with a GICv2 there
+        // is nothing there to read, and nothing is published.
+        if (Cosmos.Kernel.Core.ARM64.Cpu.GIC.IsVersion3)
+        {
+            DeviceResource[] controllerResources =
+            [
+                DeviceResource.MemoryWindow(VirtDistributorBase, VirtDistributorLength),
+                DeviceResource.MemoryWindow(VirtFramesBase, VirtFramesLength),
+            ];
+            binding.PublishChild(new PlatformIdentity($"interrupt-controller@{VirtDistributorBase:x}", [GicV3ProbeDriver.Compatible]), controllerResources, [], access: null);
+        }
+#endif
         return ProbeResult.Bound;
     }
 
+#if NETWORK_DIAGNOSTICS
+    private static void WriteReport()
+    {
+        ModelReader? reader = s_reader;
+        if (reader is null)
+        {
+            return;
+        }
+
+        s_reader = null;
+        for (int waited = 0; waited < ReportMilliseconds && !reader.Ended; waited += LookMilliseconds)
+        {
+            Thread.Sleep(LookMilliseconds);
+        }
+
+        if (!reader.Ended || reader.WasCut)
+        {
+            Write($"report {(reader.WasCut ? "refused or cut" : "not over")}, {reader.Segments} segments");
+            return;
+        }
+
+        byte[] taken = reader.Taken;
+        string[] lines = Encoding.UTF8.GetString(taken).Split('\n');
+        for (int i = 0; i < lines.Length; i++)
+        {
+            Write($"report> {lines[i]}");
+        }
+
+        Write($"report of {taken.Length} bytes in {reader.Segments} segments, the longest {reader.Longest}");
+    }
+
+#endif
     private static void Write(string text)
     {
         Log.WriteString("[WifiBench] ");

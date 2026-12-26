@@ -57,6 +57,9 @@ internal sealed class AppHost
     /// <summary>What the app's code wants called when the minute changes, null for nothing.</summary>
     public Action? MinuteChanged { get; set; }
 
+    /// <summary>What the app's code wants called when the watch's place on its network changes, null for nothing.</summary>
+    public Action? NetworkChanged { get; set; }
+
     /// <summary>How far what is shown is scrolled: the dialog, the page, or the screen.</summary>
     public int Scroll
     {
@@ -213,7 +216,8 @@ internal sealed class AppHost
 
     public void OpenDialog(DialogElement dialog)
     {
-        dialog.Scroll = 0;
+        // One with keys opens on them, at its end: the view goes no further than there is to show.
+        dialog.Scroll = dialog.Field is not null && dialog.Field.Digits ? int.MaxValue : 0;
         Dialog = dialog;
         Touch();
     }

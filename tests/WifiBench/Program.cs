@@ -83,7 +83,10 @@ internal static class Program
         ScanChecks.Run();
         CryptoChecks.Run();
         JoinChecks.Run();
+        NetworkChecks.Run();
         GroupChecks.Run();
+        InterruptChecks.Run();
+        AddressChecks.Run();
 
         Console.WriteLine();
         Console.WriteLine($"{Check.Passed} passed, {Check.Failed} failed");

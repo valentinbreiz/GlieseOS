@@ -1,0 +1,382 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Text;
+using Cosmos.Kernel.HAL.DriverKit;
+using Cosmos.Kernel.System.Diagnostics;
+using Cosmos.Kernel.System.Timers;
+using GlieseOS.Drivers;
+#if INTERRUPT_PROBE
+using GlieseOS.Drivers.Interrupts;
+#endif
+using GlieseOS.Drivers.Machine;
+using GlieseOS.Drivers.Qualcomm;
+using GlieseOS.Drivers.Sdio;
+using GlieseOS.Drivers.Touch;
+using GlieseOS.Drivers.Wifi;
+using GlieseOS.Drivers.Wifi.Wpa;
+
+namespace GlieseOS;
+
+/// <summary>
+/// What the watch's drivers found, as text, for <see cref="DiagnosticsServer"/> to send: a
+/// part for each thing it is about, under its name in brackets, a figure or a few a line.
+/// The devices and why one has no driver, the kernel (whether its timer calls back, which
+/// the network needs), the network, the touchscreen, the WiFi chip and its firmware, its
+/// radio with the networks the scan found, the join, the frames, the card's bus, in a build
+/// that reads the interrupt controller (<c>-p:InterruptProbe=true</c>) what it held, then
+/// the stages the drivers named as they started. The last line is <see cref="End"/>: a
+/// report without it was cut on the way.
+/// <para>
+/// It never holds the network's passphrase, nor a key worked out of it.
+/// </para>
+/// </summary>
+internal static class DiagnosticsReport
+{
+    /// <summary>The last line of a whole report.</summary>
+    public const string End = "end";
+
+    /// <summary>How often the timer is asked to call back, to count that it does.</summary>
+    private const int TickMilliseconds = 100;
+
+    /// <summary>The times the kernel's timer called back since it was asked to: 0 for good on a kernel that gets no interrupt from it.</summary>
+    private static int s_ticks;
+
+    /// <summary>
+    /// When <see cref="Begin"/> was called. The processor's counter alone does not say how long
+    /// the kernel has run: on the watch it goes on across a restart.
+    /// </summary>
+    private static long s_began;
+
+    /// <summary>Counts the time from here on, and has the kernel's timer call back, for the report to say how many times it did.</summary>
+    public static void Begin()
+    {
+        s_began = Stopwatch.GetTimestamp();
+        if (TimerManager.IsEnabled && TimerManager.IsInitialized)
+        {
+            TimerManager.ScheduleRecurring(Tick, TimeSpan.FromMilliseconds(TickMilliseconds));
+        }
+    }
+
+    /// <summary>Writes the report as things are now. The drivers go on meanwhile: two figures may be a moment apart.</summary>
+    public static string Write()
+    {
+        StringBuilder report = new();
+        Line(report, $"GlieseOS, up {(Stopwatch.GetTimestamp() - s_began) / Stopwatch.Frequency} s since its drivers started");
+        Part(report, "devices", WriteDevices);
+        Part(report, "kernel", WriteKernel);
+        Part(report, "network", WriteNetwork);
+        Part(report, "touch", WriteTouch);
+        Part(report, "wifi chip", WriteChip);
+        Part(report, "radio", WriteRadio);
+        Part(report, "join", WriteJoin);
+        Part(report, "frames", WriteFrames);
+        Part(report, "sd bus", WriteBus);
+#if INTERRUPT_PROBE
+        Part(report, "interrupt controller", WriteController);
+        Part(report, "start: interrupt controller", static text => WriteStages(text, DriverTrace.Interrupts));
+#endif
+        Part(report, "start: touch", static text => WriteStages(text, DriverTrace.Touch));
+        Part(report, "start: wifi", static text => WriteStages(text, DriverTrace.Wifi));
+        Line(report, string.Empty);
+        Line(report, End);
+        return report.ToString();
+    }
+
+    /// <summary>Writes a part under its name. One that fails says so, and the others are still written.</summary>
+    private static void Part(StringBuilder report, string name, Action<StringBuilder> write)
+    {
+        Line(report, string.Empty);
+        Line(report, $"[{name}]");
+        try
+        {
+            write(report);
+        }
+        catch (Exception exception)
+        {
+            Line(report, $"not written: {exception.Message}");
+        }
+    }
+
+    private static void WriteDevices(StringBuilder report)
+    {
+        List<string> lines = MachineDevices.Describe();
+        for (int i = 0; i < lines.Count; i++)
+        {
+            Line(report, lines[i]);
+        }
+    }
+
+    private static void WriteKernel(StringBuilder report)
+    {
+        Line(report, $"timer: {s_ticks} calls, one each {TickMilliseconds} ms expected");
+        Line(report, $"driver kit worker: {YesNo(DriverDiagnostics.HasWorker)}");
+        Line(report, $"threads: {SchedulerDiagnostics.ThreadCount}");
+    }
+
+    private static void WriteNetwork(StringBuilder report)
+    {
+        WatchNetworkStatus network = WatchNetwork.Status;
+        string state = network.State switch
+        {
+            WatchNetworkState.NoCard => "no card",
+            WatchNetworkState.Off => "off",
+            WatchNetworkState.Asking => "asking for an address",
+            WatchNetworkState.NoAddress => "no address given",
+            _ => "on",
+        };
+        Line(report, $"state: {state}");
+        Line(report, $"network: {OrNone(network.Network)}");
+        if (network.Problem.Length != 0)
+        {
+            Line(report, $"problem: {network.Problem}");
+        }
+
+        Line(report, $"address: {OrNone(network.Address)}, {(network.Setting.Automatic ? $"from a DHCP server, try {WatchNetwork.Asked}" : "set by hand")}");
+        Line(report, $"mask: {OrNone(network.SubnetMask)}");
+        Line(report, $"gateway: {OrNone(network.Gateway)}");
+        Line(report, $"dns: {OrNone(network.DnsServer)}");
+        Line(report, $"hardware address: {OrNone(network.MacAddress)}");
+        string echo = WatchNetwork.EchoMilliseconds switch
+        {
+            WatchNetwork.EchoNotAsked => "not asked",
+            WatchNetwork.EchoLost => "no answer",
+            int milliseconds => $"{milliseconds} ms",
+        };
+        Line(report, $"echo from the gateway: {echo}");
+    }
+
+    private static void WriteTouch(StringBuilder report)
+    {
+        TouchScreen? touch = TouchScreen.Current;
+        if (touch is null)
+        {
+            Line(report, "no touchscreen");
+        }
+        else
+        {
+            Nt38350 chip = touch.Chip;
+            Line(report, $"firmware: {chip.FirmwareVersion}, {chip.MaxX}x{chip.MaxY}, read by the {(touch.PolledByKernel ? "kernel's loop" : "driver kit")}");
+            Line(report, $"finger: {(touch.Down ? "down" : "up")} at {touch.X},{touch.Y}, last read {touch.LastStatus}");
+            Line(report, $"reports: {touch.Reports} read, {touch.Failures} lost");
+            Line(report, $"function pages: {touch.FunctionPages}, last {touch.LastFunction}/{touch.LastCode}, restarts {touch.Restarts}");
+        }
+
+        GeniI2cMaster? bus = StateOf<GeniI2cMaster>();
+        Line(report, bus is null ? "no bus" : $"bus: {bus.Transfers} transfers, {bus.Failures} lost, last fault {bus.LastFault:X}");
+    }
+
+    private static void WriteChip(StringBuilder report)
+    {
+        Bcm4381? chip = StateOf<Bcm4381>();
+        if (chip is null)
+        {
+            Line(report, "chip not read");
+            return;
+        }
+
+        Line(report, $"chip: {chip.ChipNumber:X} revision {chip.Revision} package {chip.Package}, clock {chip.ClockState:X}");
+        if (chip.FirmwareFailure is string failure)
+        {
+            Line(report, $"firmware failed: {failure}");
+        }
+
+        if (chip.Loader is not Bcm4381Loader loader)
+        {
+            Line(report, "firmware: none tried");
+            return;
+        }
+
+        Line(report, chip.FirmwareRuns ? $"firmware: {chip.FirmwareVersion}, number {chip.FirmwareNumber:X}" : "firmware: not running");
+        Line(report, chip.FirmwareRuns ? $"address: {chip.AddressText}" : "address: none");
+        Line(report, $"memory: {loader.MemoryLength:X}");
+        Line(report, $"start: clock after {loader.ClockMilliseconds} ms, function 2 after {loader.FunctionMilliseconds} ms");
+    }
+
+    private static void WriteRadio(StringBuilder report)
+    {
+        Bcm4381? chip = StateOf<Bcm4381>();
+        if (chip?.RadioFailure is string failure)
+        {
+            Line(report, $"radio failed: {failure}");
+        }
+
+        if (chip?.Station is not BcmStation station)
+        {
+            Line(report, "no radio tried");
+            return;
+        }
+
+        Line(report, $"scan: {(station.Scanned ? $"{station.ScanMilliseconds} ms" : "not over")}, {station.Networks.Count} networks, layout {station.ScanVersion}, country {OrNone(station.Country)}");
+        Line(report, $"events: {station.Events}, {station.ScanEvents} of the scan's, {station.BadEvents} bad");
+        Line(report, $"firmware can: supplicant {YesNo(station.Can("idsup"))}, sae {YesNo(station.Can("sae"))}");
+        for (int i = 0; i < station.Networks.Count; i++)
+        {
+            WifiNetwork network = station.Networks[i];
+            Line(report, $"heard: {network.Signal} dBm, channel {network.Channel}, {network.SecurityText}, {network.AddressText}, {(network.Name.Length == 0 ? "(hidden)" : network.Name)}");
+        }
+    }
+
+    private static void WriteJoin(StringBuilder report)
+    {
+        Bcm4381? chip = StateOf<Bcm4381>();
+        if (chip?.JoinFailure is string failure)
+        {
+            Line(report, $"join failed: {failure}");
+        }
+
+        if (chip?.Station is not BcmStation station || station.JoinStep == WifiJoinStep.NotTried)
+        {
+            Line(report, "no join tried");
+            return;
+        }
+
+        string step = station.JoinStep switch
+        {
+            WifiJoinStep.NotHeard => "network not heard",
+            WifiJoinStep.Refused => "refused",
+            WifiJoinStep.Asked => "no link",
+            WifiJoinStep.Linked => "no keys",
+            WifiJoinStep.Joined => "on",
+            _ => "left",
+        };
+        Line(report, station.JoinTarget is WifiNetwork target ? $"join: {step}, try {station.JoinTries}, channel {target.Channel}, {target.AddressText}" : $"join: {step}");
+        Line(report, $"events: {OrNone(station.JoinEvents)}, link after {station.LinkMilliseconds} ms");
+        Line(report, station.Handshake is WpaHandshake keys ? $"keys: {keys.Firsts} first, {keys.Thirds} third, {station.KeyMessagesSent} sent, {keys.GroupKeys} new broadcast keys, port open {YesNo(station.PortIsOpen)}" : "keys: none asked");
+        Line(report, $"after the keys: {station.PacketsAfterKeys} packets, {station.AddressQuestions} arp, {station.InternetPackets} ip, {station.NewerInternetPackets} ip6, {station.LinkSignal} dBm");
+        Line(report, $"card: {station.PacketsSent} packets sent, {station.PacketsHanded} received, {station.PacketsLost} lost");
+    }
+
+    private static void WriteFrames(StringBuilder report)
+    {
+        if (StateOf<Bcm4381>()?.Frames is not BcmFrames frames)
+        {
+            Line(report, "no frames");
+            return;
+        }
+
+        Line(report, $"frames: {frames.Sent} sent, {frames.Read} read, {frames.Resent} sent again, {frames.Bad} bad");
+        Line(report, $"read: {frames.Packets} packets, {frames.Empty} empty, {frames.Dropped} dropped{(frames.Dropped == 0 ? string.Empty : $", {frames.DroppedSaid}")}");
+        Line(report, $"groups: {frames.Groups}, {frames.GroupFrames} frames in them, {frames.GroupsBad} bad, last {frames.LastGroupFrames} in {frames.LastGroupLength} bytes");
+        if (frames.GroupFault.Length != 0)
+        {
+            Line(report, $"group fault: {frames.GroupFault}");
+        }
+    }
+
+    private static void WriteBus(StringBuilder report)
+    {
+        Sw5100SdioBus? bus = StateOf<Sw5100SdioBus>();
+        if (bus is null)
+        {
+            Line(report, "no card");
+            return;
+        }
+
+        SdioCard card = bus.Card;
+        SdhciMsmHost host = bus.Host;
+        Line(report, $"card: {card.Vendor:X4}:{card.Device:X4}, conditions {card.OperatingConditions:X}, {bus.ClockHertz / 1000} kHz");
+        Line(report, $"commands: {host.Commands}, {host.Failures} lost{(host.Failures == 0 ? string.Empty : $", last {host.LastLoss}")}");
+        Line(report, $"first question: answered {bus.FoundBy}, try {bus.TriesMade}, asked alone {bus.Alone}, after a pause {bus.Paused}");
+        Line(report, $"at start: delay line {host.DelayLineAtStart:X} {host.DelayLineStatusAtStart:X}, vendor {host.VendorSettings2AtStart:X}, control 2 {host.SecondControlAtStart:X}");
+        Line(report, $"wake line: {(bus.HostWakeIsHigh ? "high" : "low")}");
+    }
+
+#if INTERRUPT_PROBE
+    /// <summary>
+    /// The interrupt controller as it was when the drivers started: what the distributor says
+    /// it is, the lines the processors share that are switched on and that wait, the first
+    /// processor's own lines, as the kernel finds them and as the distributor holds them,
+    /// then a line a processor. The timer the kernel armed holds one of the first processor's
+    /// lines up, unless its interrupt is taken.
+    /// </summary>
+    private static void WriteController(StringBuilder report)
+    {
+        GicV3Probe? probe = StateOf<GicV3Probe>();
+        if (probe is null || probe.Frames.Count == 0)
+        {
+            Line(report, "not read");
+            return;
+        }
+
+        Line(report, $"distributor: {probe.Identity:X}, control {probe.ControlAtStart:X}, type {probe.TypeAtStart:X}, {probe.Lines} lines, by {(probe.RoutesByAffinity ? "frame" : "distributor")}");
+        Line(report, $"shared lines: {probe.SharedEnabled} on, first {LineNumber(probe.FirstSharedEnabled)}, {probe.SharedPending} waiting, first {LineNumber(probe.FirstSharedPending)}");
+        Line(report, $"first processor: on {GicV3Probe.LinesOf(probe.LinesEnabled)}, waiting {GicV3Probe.LinesOf(probe.LinesPending)}");
+        Line(report, $"the distributor's: on {probe.DistributorEnabled:X}, waiting {probe.DistributorPending:X}");
+        for (int i = 0; i < probe.Frames.Count; i++)
+        {
+            GicV3Frame frame = probe.Frames[i];
+            Line(report, $"frame {i}: affinity {frame.Affinity:X}, type {frame.Type:X}, waker {frame.Waker:X}, on {frame.Enabled:X}, group {frame.Group:X}, waiting {frame.Pending:X}, taken {frame.Active:X}, priorities {frame.PrioritiesFrom16:X} {frame.PrioritiesFrom28:X}, configuration {frame.Configuration:X}");
+        }
+    }
+
+    /// <summary>A line's number, or a dash for none.</summary>
+    private static string LineNumber(int line)
+    {
+        return line < 0 ? "-" : line.ToString();
+    }
+#endif
+
+    private static void WriteStages(StringBuilder report, string topic)
+    {
+        IReadOnlyList<string> stages = DriverTrace.Of(topic);
+        if (stages.Count == 0)
+        {
+            Line(report, "nothing said");
+        }
+
+        for (int i = 0; i < stages.Count; i++)
+        {
+            Line(report, stages[i]);
+        }
+    }
+
+    /// <summary>The state a driver left on its node, the first of that kind beneath the machine; null when none did.</summary>
+    private static T? StateOf<T>()
+        where T : class
+    {
+        DeviceNode? root = MachineDevices.Root;
+        return root is null ? null : StateOf<T>(root);
+    }
+
+    private static T? StateOf<T>(DeviceNode node)
+        where T : class
+    {
+        if (node.Binding?.DriverState is T state)
+        {
+            return state;
+        }
+
+        for (int i = 0; i < node.Children.Count; i++)
+        {
+            T? found = StateOf<T>(node.Children[i]);
+            if (found is not null)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    private static void Line(StringBuilder report, string text)
+    {
+        report.Append(text).Append('\n');
+    }
+
+    private static string YesNo(bool value)
+    {
+        return value ? "yes" : "no";
+    }
+
+    private static string OrNone(string text)
+    {
+        return text.Length == 0 ? "none" : text;
+    }
+
+    /// <summary>Called by the kernel's timer, from its interrupt.</summary>
+    private static void Tick()
+    {
+        s_ticks++;
+    }
+}

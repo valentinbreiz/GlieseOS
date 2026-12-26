@@ -63,6 +63,16 @@ internal static class BcmPacket
         return (ushort)((packet[TypeAt] << 8) | packet[TypeAt + 1]);
     }
 
+    /// <summary>A whole packet of the network's for the firmware to send, the four bytes first: it goes with the priority of what asks for none.</summary>
+    /// <param name="packet">The packet, from the address it goes to.</param>
+    public static byte[] ToSend(ReadOnlySpan<byte> packet)
+    {
+        byte[] content = new byte[LinkHeaderLength + packet.Length];
+        content[0] = LinkVersion << LinkVersionShift;
+        packet.CopyTo(content.AsSpan(LinkHeaderLength));
+        return content;
+    }
+
     /// <summary>A packet for the firmware to send, the four bytes first.</summary>
     /// <param name="carried">What the packet carries after its type.</param>
     public static byte[] ToSend(ReadOnlySpan<byte> destination, ReadOnlySpan<byte> source, ushort type, byte priority, ReadOnlySpan<byte> carried)

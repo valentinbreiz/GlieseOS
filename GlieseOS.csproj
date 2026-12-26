@@ -5,7 +5,7 @@
     <!-- A mouse stands in for the finger on a machine that has one (src/TouchPointer.cs): the
          virtual machine, started with -device virtio-mouse-device. The watch has none. -->
     <CosmosEnableMouse>true</CosmosEnableMouse>
-    <CosmosEnableNetwork>false</CosmosEnableNetwork>
+    <CosmosEnableNetwork>true</CosmosEnableNetwork>
     <CosmosEnablePci>false</CosmosEnablePci>
     <!-- Off: on ARM64 Cosmos writes its serial log to a PL011 at the address QEMU's virt
          machine has one, and the watch is not that machine. A build for the virtual machine
@@ -52,18 +52,18 @@
   </Target>
 
   <!-- Builds made to try the watch's drivers, never for the watch's daily kernel.
-       -p:TouchDiagnostics=true writes what the touchscreen's drivers found over the face, and
-       -p:WifiDiagnostics=true what the WiFi chip's did: one or the other.
+       -p:NetworkDiagnostics=true has the watch say what its drivers found to whoever connects
+       to it on its network, on port 2323 (src/DiagnosticsServer.cs).
        -p:TouchBench=true adds a model of the watch's I2C bus and touch controller
        (src/Drivers/Bench), and -p:WifiBench=true one of its SD controller and WiFi chip,
        which the kernel runs its drivers against on a virtual machine whose device tree says
        it is that bench.
+       -p:InterruptProbe=true reads the machine's interrupt controller once the drivers have
+       started, writing nothing to it (src/Drivers/Interrupts), and a build with the network
+       diagnostics says what it read.
        tests/ holds the same drivers run on Linux, in projects of their own. -->
-  <PropertyGroup Condition="'$(TouchDiagnostics)' == 'true'">
-    <DefineConstants>$(DefineConstants);TOUCH_DIAGNOSTICS</DefineConstants>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(WifiDiagnostics)' == 'true'">
-    <DefineConstants>$(DefineConstants);WIFI_DIAGNOSTICS</DefineConstants>
+  <PropertyGroup Condition="'$(NetworkDiagnostics)' == 'true'">
+    <DefineConstants>$(DefineConstants);NETWORK_DIAGNOSTICS</DefineConstants>
   </PropertyGroup>
   <PropertyGroup Condition="'$(TouchBench)' == 'true'">
     <DefineConstants>$(DefineConstants);TOUCH_BENCH</DefineConstants>
@@ -71,14 +71,16 @@
   <PropertyGroup Condition="'$(WifiBench)' == 'true'">
     <DefineConstants>$(DefineConstants);WIFI_BENCH</DefineConstants>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(InterruptProbe)' == 'true'">
+    <DefineConstants>$(DefineConstants);INTERRUPT_PROBE</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <Compile Remove="tests\**" />
-    <Compile Remove="src\TouchDiagnostics.cs" Condition="'$(TouchDiagnostics)' != 'true'" />
-    <Compile Remove="src\WifiDiagnostics.cs" Condition="'$(WifiDiagnostics)' != 'true'" />
-    <Compile Remove="src\FaceDiagnostics.cs" Condition="'$(TouchDiagnostics)' != 'true' and '$(WifiDiagnostics)' != 'true'" />
+    <Compile Remove="src\DiagnosticsServer.cs;src\DiagnosticsReport.cs" Condition="'$(NetworkDiagnostics)' != 'true'" />
     <Compile Remove="src\Drivers\Bench\**" Condition="'$(TouchBench)' != 'true' and '$(WifiBench)' != 'true'" />
     <Compile Remove="src\Drivers\Bench\TouchBenchDriver.cs;src\Drivers\Bench\ScriptedTouch.cs" Condition="'$(TouchBench)' != 'true'" />
     <Compile Remove="src\Drivers\Bench\WifiBenchDriver.cs" Condition="'$(WifiBench)' != 'true'" />
+    <Compile Remove="src\Drivers\Interrupts\**" Condition="'$(InterruptProbe)' != 'true'" />
   </ItemGroup>
 
   <!-- The WiFi chip has no firmware of its own: the kernel gives it one at each start

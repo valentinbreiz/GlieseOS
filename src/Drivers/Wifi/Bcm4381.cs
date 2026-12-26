@@ -428,6 +428,21 @@ internal sealed class Bcm4381
         return failure;
     }
 
+    /// <summary>One pass over the network the station is on (<see cref="BcmStation.Serve"/>). What ends it is kept in <see cref="JoinFailure"/> too.</summary>
+    /// <param name="taker">Whom the network's packets are for.</param>
+    /// <returns>Null while the station is on the network, else what ended it.</returns>
+    public string? Serve(PacketTaker taker)
+    {
+        BcmStation? station = Station;
+        if (station is null)
+        {
+            return "no firmware running";
+        }
+
+        JoinFailure = station.Serve(taker);
+        return JoinFailure;
+    }
+
     /// <summary>Reads the chip's blocks, writes the firmware, starts it and waits for it to be ready for frames.</summary>
     /// <param name="written">Whether the firmware was written and the processor started on it.</param>
     private static string? Bring(Bcm4381Loader loader, WifiFirmware firmware, out bool written)

@@ -6,7 +6,7 @@ A tap on the watch face shows the watch's apps: About, Settings and Files. They 
   <img src="images/watch-apps.png" width="860" alt="The watch face, the list of the apps, About, Settings, the accent colors, Files, its commands and a dialog, each on the round panel">
 </p>
 
-Nothing reads a touch on the watch yet, so all of this was only ever used in a virtual machine, where a mouse stands in for the finger.
+On the watch the finger is read by [the touchscreen's drivers](touch.md). In a virtual machine a mouse stands in for it, and what this page says was checked there.
 
 ## What an app is made of
 
@@ -19,7 +19,7 @@ The watch has the first half of that.
 | The layout | `Resources/Apps/<Name>/<Name>.xml`, the file of PegasiOS's `apps/<Name>/`, byte for byte |
 | The code | a class of the kernel, `src/Apps/<Name>Sample.cs`, in place of the module |
 
-The watch has no engine for a module yet. Each sample class does what the app's module does on the phone, with values of its own where the module asks the system: About's rows are a Pixel Watch 3's data sheet and not what the kernel found, and Files shows folders and files that exist in memory only.
+The watch has no engine for a module yet. Each sample class does what the app's module does on the phone, with values of its own where the module asks the system: About's rows on the machine are a Pixel Watch 3's data sheet and not what the kernel found, and Files shows folders and files that exist in memory only. The network is the watch's own, in About as in Settings.
 
 A sample class reaches its screen the way a module does, under the names of PegasiOS's SDK, so that the same code can later run from the module:
 
@@ -43,7 +43,7 @@ A layout has no coordinates. It names elements and the order they come in, and t
 | `Swatches` | a grid of squares | discs, five a row, with a ring on the one chosen |
 | `ListBox` | a frame that scrolls its own rows | its rows are rows of the column, and what the phone writes at the right of a row goes on a second line |
 | `CommandBar`, `Command` | a bar that stays at the bottom of the screen | round buttons at the bar's place in the column, each with its word under it |
-| `Dialog`, `TextField` | a box in the middle of the screen | the whole panel, with a round button that leaves and the button that goes on |
+| `Dialog`, `TextField` | a box in the middle of the screen | the whole panel, with a round button that leaves and the button that goes on. A field that holds an address has keys under it: the digits, the dot, and one that takes a character away, or all of them when the finger stays |
 
 What nears the top or the bottom of the panel fades while the column goes on that way, and a mark on the right edge says how far the column is scrolled.
 
@@ -72,6 +72,14 @@ The accent is applied at once, as on the phone: the skin's pictures are painted 
 <p align="center">
   <img src="images/watch-accent.png" width="860" alt="Pink chosen in Settings, then the watch face, the list of the apps and Files in a selection, all in that accent">
 </p>
+
+The page of the network shows how the watch is on it at that moment: the network's name, or why the watch is on none, and the address, the mask, the gateway and the DNS server in use. It follows what happens while it is open. A DHCP server gives the address, asked again until one does. With the switch off, or once an address was typed, the watch takes the four set by hand, until it restarts; with the switch back on, it lets them go and asks a server again. What is no address is refused, and the watch keeps the one it has. `src/WatchNetwork.cs` does it, on a thread of its own: a screen says what it wants and never waits.
+
+<p align="center">
+  <img src="images/watch-network.png" width="860" alt="The page of the network in a virtual machine, on the bench's made-up network: the address a server gave, the note under the rows, an address typed on the keys, and the page once it was set by hand">
+</p>
+
+Which WiFi network the watch joins is not a setting yet: [the build says it](wifi.md).
 
 The other settings are kept and shown again, and change nothing else yet. The time zone and the 24-hour clock do not move the watch's clock, which shows UTC. The tiles in the accent and the picture on Start are the phone's: the watch has neither.
 
@@ -112,9 +120,8 @@ An app whose code throws is ended, with the reason in the log, and the watch goe
 
 ## What is missing
 
-- A touch driver. Without one, nothing here answers on the watch itself, where the face is all there is to see.
 - The modules. The apps' own code does not run: the sample classes stand in for it.
-- A keyboard. A dialog that asks for a name comes with one in its field, and an address is accepted as it is shown.
+- A keyboard. A dialog that asks for a name comes with one in its field. Only an address can be typed, on keys of its own.
 - `Button`, `Stack`, `TextArea`, `Wasm4` and `GamePad`. A layout that has one is refused by name, and the watch stays on the list of its apps. That leaves out the Store, the Task Manager, the Text Editor and the two games.
 - `onEnd` of a `ListBox`, which has an app add rows as the list nears its end, and `onOpen` of a `Screen`, which gives an app a file to open.
 - A name longer than its row is cut, with an ellipsis.
