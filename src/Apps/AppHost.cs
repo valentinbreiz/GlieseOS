@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using GlieseOS.Layout;
 using GlieseOS.Ui.Blocks;
-using KernelLog = Cosmos.Kernel.System.Diagnostics.Log;
 
 namespace GlieseOS.Apps;
 
@@ -155,11 +154,7 @@ internal sealed class AppHost
     /// <summary>Writes a line of the app's in the kernel's log.</summary>
     public void Log(string text)
     {
-        KernelLog.WriteString("[");
-        KernelLog.WriteString(Name);
-        KernelLog.WriteString("] ");
-        KernelLog.WriteString(text);
-        KernelLog.WriteString("\n");
+        AppLog.Write(Name, text);
     }
 
     /// <summary>Notes that something the screen shows changed.</summary>

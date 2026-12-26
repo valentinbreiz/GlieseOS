@@ -7,9 +7,10 @@ namespace GlieseOS;
 /// The watch's clock: the machine's, which Cosmos reads once when the kernel starts and counts
 /// on from, moved by what the user set by hand, then by the time zone. The machine's is taken
 /// for UTC, and on the watch it is no time at all: its firmware gives the 31st of December
-/// 2018 plus what the processor's counter counted, which goes on across a restart. What is set
-/// by hand is kept in memory and nothing is written to the machine, so the watch has its
-/// machine's time again once it restarts.
+/// 2018 plus what the processor's counter counted, which goes on across a restart. So the
+/// watch asks its network for the time (<see cref="NetworkTime"/>), and moves the kernel's
+/// clock to it. What is set by hand stays over that. All of it is kept in memory and nothing
+/// is written to the machine: the watch asks again once it restarts.
 /// </summary>
 internal static class WatchClock
 {
@@ -18,6 +19,9 @@ internal static class WatchClock
 
     /// <summary>Whether the time or the date was set by hand since the watch started.</summary>
     public static bool IsSetByHand { get; private set; }
+
+    /// <summary>Whether the kernel's clock is the network's since the watch started.</summary>
+    public static bool IsFromNetwork { get; private set; }
 
     /// <summary>The time in UTC.</summary>
     public static DateTime Utc => DateTime.UtcNow.AddTicks(s_correction);
@@ -36,6 +40,19 @@ internal static class WatchClock
     public static void SetDate(DateTime date)
     {
         Set(date.Date.Add(Now.TimeOfDay));
+    }
+
+    /// <summary>Moves the kernel's clock to the time a server gave. A time set by hand is still the one shown.</summary>
+    public static void TakeNetworkTime(DateTime utc)
+    {
+        long moved = MachineClock.Set(utc);
+        if (IsSetByHand)
+        {
+            s_correction -= moved;
+        }
+
+        IsFromNetwork = true;
+        WriteToLog();
     }
 
     /// <summary>Writes the time to the kernel's log, once what the watch shows of it changed.</summary>

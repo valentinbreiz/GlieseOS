@@ -5,6 +5,7 @@ using System.Text;
 using Cosmos.Kernel.HAL.DriverKit;
 using Cosmos.Kernel.System.Diagnostics;
 using Cosmos.Kernel.System.Timers;
+using GlieseOS.Apps;
 using GlieseOS.Drivers;
 #if INTERRUPT_PROBE
 using GlieseOS.Drivers.Interrupts;
@@ -22,7 +23,8 @@ namespace GlieseOS;
 /// What the watch's drivers found, as text, for <see cref="DiagnosticsServer"/> to send: a
 /// part for each thing it is about, under its name in brackets, a figure or a few a line.
 /// The devices and why one has no driver, the kernel (whether its timer calls back, which
-/// the network needs), the watch's clock beside the machine's, the network, the touchscreen,
+/// the network needs), the watch's clock beside the machine's, the network, the memory and what the apps and the
+/// store said last, the touchscreen,
 /// the WiFi chip and its firmware, its radio with the networks the scan found, the join, the
 /// frames, the card's bus, in a build that reads the interrupt controller
 /// (<c>-p:InterruptProbe=true</c>) what it held, then the stages the drivers named as they
@@ -35,6 +37,8 @@ internal static class DiagnosticsReport
 {
     /// <summary>The last line of a whole report.</summary>
     public const string End = "end";
+
+    private const ulong BytesPerMegabyte = 1024 * 1024;
 
     /// <summary>How often the timer is asked to call back, to count that it does.</summary>
     private const int TickMilliseconds = 100;
@@ -67,6 +71,7 @@ internal static class DiagnosticsReport
         Part(report, "kernel", WriteKernel);
         Part(report, "clock", WriteClock);
         Part(report, "network", WriteNetwork);
+        Part(report, "apps", WriteApps);
         Part(report, "touch", WriteTouch);
         Part(report, "wifi chip", WriteChip);
         Part(report, "radio", WriteRadio);
@@ -118,12 +123,23 @@ internal static class DiagnosticsReport
     private static void WriteClock(StringBuilder report)
     {
         Line(report, $"machine: {Moment(DateTime.UtcNow)}");
-        Line(report, $"watch: {Moment(WatchClock.Now)}, {ClockText.Offset(WatchSettings.TimeOffset)}, {(WatchClock.IsSetByHand ? "set by hand" : "the machine's")}");
+        Line(report, $"watch: {Moment(WatchClock.Now)}, {ClockText.Offset(WatchSettings.TimeOffset)}, {(WatchClock.IsSetByHand ? "set by hand" : WatchClock.IsFromNetwork ? "the network's" : "the machine's")}");
     }
 
     private static string Moment(DateTime time)
     {
         return $"{ClockText.TypedDate(time)} {ClockText.Digits(time.Hour, time.Minute, true)}:{ClockText.TwoDigits(time.Second)}";
+    }
+
+    private static void WriteApps(StringBuilder report)
+    {
+        ulong used = (MemoryDiagnostics.TotalPages - MemoryDiagnostics.FreePages) * MemoryDiagnostics.PageSizeBytes;
+        Line(report, $"memory: {used / BytesPerMegabyte} MB used of {MemoryDiagnostics.RamSizeBytes / BytesPerMegabyte}, {MemoryDiagnostics.TotalCollections} collections");
+        string[] lines = AppLog.Lines;
+        for (int i = 0; i < lines.Length; i++)
+        {
+            Line(report, lines[i]);
+        }
     }
 
     private static void WriteNetwork(StringBuilder report)
