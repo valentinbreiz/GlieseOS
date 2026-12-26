@@ -173,11 +173,34 @@ internal sealed class WatchView : Component
             Glide(host, now);
         }
 
-        if (host.Changed)
+        TellEnds(host);
+        Refresh();
+    }
+
+    /// <summary>Places the screen again when something of it changed.</summary>
+    public void Refresh()
+    {
+        AppHost? host = _host;
+        if (host is null || !host.Changed)
         {
-            host.Changed = false;
-            Place(host);
-            MarkDirty();
+            return;
+        }
+
+        host.Changed = false;
+        Place(host);
+        MarkDirty();
+    }
+
+    /// <summary>Tells the app when a list's last rows are less than a panel under the one shown.</summary>
+    private void TellEnds(AppHost host)
+    {
+        for (int i = 0; i < _blocks.Count && host.Dialog is null; i++)
+        {
+            if (_blocks[i] is ListBlock list && _offset + list.Top + list.Height - host.Scroll < _size * 2)
+            {
+                list.TellEnd();
+                return;
+            }
         }
     }
 

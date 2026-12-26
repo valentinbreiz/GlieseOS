@@ -22,12 +22,15 @@ namespace GlieseOS.Layout;
 /// <item>Switch: beside its row's label.</item>
 /// <item>Swatches: discs, five a row.</item>
 /// <item>ListBox: its rows are rows of the column. rows and fill say how high a phone makes
-/// it, which the watch has no use for. onEnd is not raised yet.</item>
+/// it, which the watch has no use for.</item>
+/// <item>Button: in the middle of the column. Stack: what it holds, one under the other,
+/// whichever way a phone puts it.</item>
+/// <item>TextArea: its text, which can be read and not changed.</item>
 /// <item>CommandBar and Command: round buttons at the place the bar has in the file.</item>
 /// <item>Dialog and its TextField: the whole panel, until one of its buttons is tapped.</item>
 /// </list>
-/// Button, Stack, TextArea, Wasm4 and GamePad are not drawn yet: a file that has one is
-/// refused, with the element's name.
+/// Wasm4 and GamePad, the elements of the phone's games, are not drawn: a file that has one
+/// is refused, with the element's name.
 /// </summary>
 internal static class WatchLayout
 {
@@ -47,7 +50,7 @@ internal static class WatchLayout
             throw Error(file, "the root element must be <Screen>.");
         }
 
-        host.SetScreen(Attribute(root, "title") ?? string.Empty, Attribute(root, "onBack"));
+        host.SetScreen(Attribute(root, "title") ?? string.Empty, Attribute(root, "onBack"), Attribute(root, "onOpen"));
         foreach (NanoXMLNode child in root.SubNodes)
         {
             switch (child.Name)
@@ -94,7 +97,7 @@ internal static class WatchLayout
                 block = BuildCard(file, element, host);
                 break;
             case "ListBox":
-                block = new ListBlock(host, Attribute(element, "onChange"), Attribute(element, "onTap"), Attribute(element, "onHold"), Attribute(element, "onMark"));
+                block = new ListBlock(host, Attribute(element, "onChange"), Attribute(element, "onTap"), Attribute(element, "onHold"), Attribute(element, "onMark"), Attribute(element, "onEnd"));
                 break;
             case "Swatches":
                 block = new SwatchesBlock(host, Attribute(element, "onChange"));
@@ -102,6 +105,19 @@ internal static class WatchLayout
             case "CommandBar":
                 block = BuildCommands(file, element, host);
                 break;
+            case "Button":
+                block = new ButtonBlock(host, Attribute(element, "text") ?? string.Empty, Attribute(element, "onClick"));
+                break;
+            case "TextArea":
+                block = new TextAreaBlock(host);
+                break;
+            case "Stack":
+                foreach (NanoXMLNode child in element.SubNodes)
+                {
+                    BuildBlock(file, child, page, host);
+                }
+
+                return;
             default:
                 throw Error(file, $"<{element.Name}> is not an element the watch draws yet.");
         }

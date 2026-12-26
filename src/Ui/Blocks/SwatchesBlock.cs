@@ -50,7 +50,7 @@ internal sealed class SwatchesBlock : Block
         _onChange = onChange;
     }
 
-    public override void SetColors(List<int> colors)
+    public override void SetColors(IReadOnlyList<int> colors)
     {
         _colors.Clear();
         for (int i = 0; i < colors.Count; i++)

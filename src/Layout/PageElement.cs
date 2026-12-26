@@ -9,7 +9,7 @@ namespace GlieseOS.Layout;
 internal sealed class PageElement : WatchElement
 {
     /// <summary>What the top of the screen says while the page is shown, null for the screen's own title.</summary>
-    public string? Title { get; }
+    public string? Title { get; private set; }
 
     /// <summary>How far the page is scrolled.</summary>
     public int Scroll { get; set; }
@@ -17,6 +17,23 @@ internal sealed class PageElement : WatchElement
     public PageElement(AppHost host, string? title) : base(host, "Page")
     {
         Title = title;
+    }
+
+    /// <summary>Sets the page's title.</summary>
+    public override void SetText(string text)
+    {
+        if (text == Title)
+        {
+            return;
+        }
+
+        Title = text;
+        Host.Touch();
+    }
+
+    public override string GetText()
+    {
+        return Title ?? string.Empty;
     }
 
     public override void Show()

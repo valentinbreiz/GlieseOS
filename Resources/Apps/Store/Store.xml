@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Store's screen, in two pages. The first has what the Store is doing or where the apps
+     come from, the apps, and a bar with Refresh. A tap on a row shows the second, the app's
+     own: its name at the top of the screen, a button that installs it, updates it or opens
+     it, what it is, what the repository and the phone say of it, what it can reach of the
+     system, and a bar with Remove while it is installed. Back gives the first page back. The
+     dialogs open over the screen when Program.cs, which fills all of it, asks. -->
+<Screen title="Store" onBack="back">
+  <Page id="store">
+    <Label id="status" />
+    <ListBox id="apps" fill="true" onTap="tap" />
+    <CommandBar>
+      <Command id="refresh" icon="refresh" text="Refresh" onClick="refresh" />
+    </CommandBar>
+  </Page>
+  <Page id="app">
+    <Button id="action" onClick="action" />
+    <Label id="description" wrap="true" />
+    <Card>
+      <Row id="version" label="Version" />
+      <Row id="size" label="Size" />
+      <Row id="author" label="Author" />
+      <Row id="state" label="On this watch" />
+    </Card>
+    <Label id="reach" color="dim" wrap="true" fill="true" />
+    <CommandBar id="app-bar" hidden="true">
+      <Command icon="delete" text="Remove" onClick="remove" />
+    </CommandBar>
+  </Page>
+  <Dialog id="install-dialog" title="Install" accept="Install" onAccept="install-app" />
+  <Dialog id="update-dialog" title="Update" accept="Update" onAccept="install-app" />
+  <Dialog id="remove-dialog" title="Remove" accept="Remove" onAccept="remove-app" />
+  <Dialog id="set-up-dialog" title="Set up the disk"
+          text="Apps are installed on the phone's storage, and this disk has no volume yet. Set up makes one, with the phone's folders in it."
+          accept="Set up" onAccept="set-up-disk" />
+  <Dialog id="notice-dialog" title="Store" cancel="OK" />
+</Screen>

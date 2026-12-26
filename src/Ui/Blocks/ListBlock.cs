@@ -44,10 +44,14 @@ internal sealed class ListBlock : Block
     private readonly string? _onTap;
     private readonly string? _onHold;
     private readonly string? _onMark;
+    private readonly string? _onEnd;
 
     private string _emptyText = string.Empty;
     private int _selectedIndex = NoItem;
     private bool _marking;
+
+    /// <summary>How many rows the list had when the app was last told that its end nears.</summary>
+    private int _endTold;
 
     public override int SelectedIndex
     {
@@ -92,12 +96,14 @@ internal sealed class ListBlock : Block
     /// <param name="onTap">The event raised when a row was tapped.</param>
     /// <param name="onHold">The event raised when a finger stayed on a row.</param>
     /// <param name="onMark">The event raised when a tap turned a row's mark.</param>
-    public ListBlock(AppHost host, string? onChange, string? onTap, string? onHold, string? onMark) : base(host, "ListBox")
+    /// <param name="onEnd">The event raised when the last rows near the panel.</param>
+    public ListBlock(AppHost host, string? onChange, string? onTap, string? onHold, string? onMark, string? onEnd) : base(host, "ListBox")
     {
         _onChange = onChange;
         _onTap = onTap;
         _onHold = onHold;
         _onMark = onMark;
+        _onEnd = onEnd;
     }
 
     /// <summary>What the list says while it has no row.</summary>
@@ -117,9 +123,29 @@ internal sealed class ListBlock : Block
         return _emptyText;
     }
 
-    public override void SetRows(List<ListRow> rows)
+    public override void SetRows(IReadOnlyList<ListRow> rows)
     {
         _items.Clear();
+        _selectedIndex = NoItem;
+        _endTold = 0;
+        AddRows(rows);
+    }
+
+    public override void SetItems(IReadOnlyList<string> items)
+    {
+        List<ListRow> rows = [];
+        for (int i = 0; i < items.Count; i++)
+        {
+            string item = items[i];
+            int tab = item.IndexOf('\t');
+            rows.Add(tab < 0 ? new ListRow(RowIcon.None, item, string.Empty, string.Empty) : new ListRow(RowIcon.None, item.Substring(0, tab), string.Empty, item.Substring(tab + 1)));
+        }
+
+        SetRows(rows);
+    }
+
+    public override void AddRows(IReadOnlyList<ListRow> rows)
+    {
         for (int i = 0; i < rows.Count; i++)
         {
             ListRow row = rows[i];
@@ -127,8 +153,19 @@ internal sealed class ListBlock : Block
             _items.Add(new ListItem(IconOf(row.Icon), row.Title, second));
         }
 
-        _selectedIndex = NoItem;
         Host.Touch();
+    }
+
+    /// <summary>Tells the app that the end of its list nears, once for the rows it has: it may add more.</summary>
+    public void TellEnd()
+    {
+        if (_onEnd is null || _items.Count == 0 || _items.Count == _endTold)
+        {
+            return;
+        }
+
+        _endTold = _items.Count;
+        Host.Raise(_onEnd);
     }
 
     /// <summary>Gives the list a row for each app, with the app's first letter on a square as its picture.</summary>
