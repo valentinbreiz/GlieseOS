@@ -124,7 +124,7 @@ public class Kernel : Sys.Kernel
                 // A pass does not wait for the next one: Cosmos's wait halts the CPU until an
                 // interrupt, and nothing says yet that the watch's timer raises one.
                 bool pointerChanged = pointer is not null && pointer.Update();
-                bool shellChanged = shell.Update(DateTime.Now);
+                bool shellChanged = shell.Update(WatchClock.Now);
                 if (!shellChanged && !pointerChanged)
                 {
                     continue;

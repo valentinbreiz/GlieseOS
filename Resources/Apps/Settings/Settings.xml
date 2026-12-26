@@ -2,7 +2,9 @@
 <!-- Settings' screen, in pages. The first lists the parts of the phone that have settings: a tap
      on one shows its page, and Back gives the list back. Date & time has a page of time zones
      under it. Program.cs fills every page from the system's settings, and changes them as the
-     finger does; the dialogs open over the screen when it asks. -->
+     finger does; the dialogs open over the screen when it asks.
+     This is PegasiOS's file with what the watch has of its own: the time and the date can be
+     set, and two switches say what they change on a watch. -->
 <Screen title="Settings" onBack="back">
   <Page id="sections">
     <ListBox id="sections-list" fill="true" onTap="open" />
@@ -13,18 +15,18 @@
     <Swatches id="accents" onChange="accent" />
     <Label id="accent-name" color="dim" />
     <Card>
-      <Row label="Tiles in the accent">
+      <Row label="Apps in the accent">
         <Switch id="accent-tiles" onChange="accent-tiles" />
       </Row>
-      <Row label="Picture on Start">
+      <Row label="Picture on the face">
         <Switch id="wallpaper" onChange="wallpaper" />
       </Row>
     </Card>
   </Page>
   <Page id="time" title="Date &amp; time">
     <Card>
-      <Row id="now" label="Time" />
-      <Row id="today" label="Date" />
+      <Row id="now" label="Time" onClick="edit-time" />
+      <Row id="today" label="Date" onClick="edit-date" />
     </Card>
     <Card>
       <Row id="zone" label="Time zone" onClick="zones" />
@@ -50,6 +52,13 @@
     </Card>
     <Label id="network-note" color="dim" wrap="true" />
   </Page>
+  <Dialog id="time-dialog" title="Time" text="The hours from 0 to 23, then the minutes." accept="Set" onAccept="set-time">
+    <TextField id="time-field" />
+  </Dialog>
+  <Dialog id="date-dialog" title="Date" text="The day, the month, then the year." accept="Set" onAccept="set-date">
+    <TextField id="date-field" />
+  </Dialog>
+  <Dialog id="time-notice" title="Date &amp; time" cancel="OK" />
   <Dialog id="address-dialog" title="IP address" text="Four numbers from 0 to 255, with a dot between two." accept="Set" onAccept="set-address">
     <TextField id="address-field" />
   </Dialog>

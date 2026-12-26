@@ -3,9 +3,9 @@ using System.Drawing;
 namespace GlieseOS.Ui.Blocks;
 
 /// <summary>
-/// The keys that type an address: the ten digits, the dot, and one that takes the last
-/// character away. Three rows of four, so that they are on the round panel together with the
-/// field above them and the dialog's buttons under them.
+/// The keys that type an address, a time or a date: the ten digits, what separates two
+/// numbers, and one that takes the last character away. Three rows of four, so that they are
+/// on the round panel together with the field above them and the dialog's buttons under them.
 /// </summary>
 internal static class Keypad
 {
@@ -23,17 +23,21 @@ internal static class Keypad
     private const int Radius = 20;
     private const string EraseText = "del";
 
+    /// <summary>The key of what separates two numbers, which depends on what is typed.</summary>
+    private const char Separator = '.';
+
     /// <summary>The keys, a row after the other.</summary>
     private const string Keys = "123<456.7890";
 
     /// <summary>The character of a key.</summary>
-    public static char CharacterOf(int key)
+    /// <param name="separator">What separates two numbers of what is typed.</param>
+    public static char CharacterOf(int key, char separator)
     {
-        return Keys[key];
+        return Keys[key] == Separator ? separator : Keys[key];
     }
 
     /// <summary>Draws the keys, their top at that height of the panel, the one under the finger lit.</summary>
-    public static void Draw(Painter painter, int top, int pressed)
+    public static void Draw(Painter painter, int top, int pressed, char separator)
     {
         for (int key = 0; key < Keys.Length; key++)
         {
@@ -41,8 +45,9 @@ internal static class Keypad
             int y = top + (key / Columns * (KeyHeight + Gap));
             Paint.FillRounded(painter.Canvas, x, y, KeyWidth, KeyHeight, Radius, key == pressed ? WatchColors.SurfacePressed : WatchColors.Surface);
 
-            bool erases = Keys[key] == Erase;
-            string text = erases ? EraseText : Keys[key].ToString();
+            char character = CharacterOf(key, separator);
+            bool erases = character == Erase;
+            string text = erases ? EraseText : character.ToString();
             TextStyle style = erases ? WatchText.Small : WatchText.Body;
             Color color = erases ? WatchColors.DimText : WatchColors.Text;
             WatchText.Draw(painter.Canvas, text, style, color, x + ((KeyWidth - WatchText.Measure(text, style)) / 2), y + ((KeyHeight - style.LineHeight) / 2));

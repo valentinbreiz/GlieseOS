@@ -87,6 +87,7 @@ internal static class Program
         GroupChecks.Run();
         InterruptChecks.Run();
         AddressChecks.Run();
+        ClockChecks.Run();
 
         Console.WriteLine();
         Console.WriteLine($"{Check.Passed} passed, {Check.Failed} failed");

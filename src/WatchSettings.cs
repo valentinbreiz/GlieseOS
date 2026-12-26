@@ -9,10 +9,11 @@ namespace GlieseOS;
 /// in for the system an app's code asks. They are kept in memory, so they last until the
 /// watch restarts, whatever app is opened or left meanwhile.
 /// <para>
-/// Two of them change the watch itself. The accent: the skin's pictures are painted in it, and
-/// the shapes the watch draws take it. The network address: the watch takes it on its network
-/// (<see cref="WatchNetwork"/>). The others are kept, and shown again by the app that sets
-/// them.
+/// Each changes the watch itself. The accent: the skin's pictures are painted in it, and the
+/// shapes the watch draws take it. The colors of the apps in their list, and the picture on the
+/// face, which are the phone's tiles and its picture on Start. The time zone and the way the
+/// hours are counted, on every clock of the watch (<see cref="WatchClock"/>). The network
+/// address: the watch takes it on its network (<see cref="WatchNetwork"/>).
 /// </para>
 /// </summary>
 internal static class WatchSettings
@@ -32,15 +33,17 @@ internal static class WatchSettings
     /// <summary>The watch's accent, as its place among the accents.</summary>
     public static int Accent { get; private set; }
 
-    /// <summary>The phone's tiles in the accent, and its picture on Start: the watch has neither, and keeps what is set.</summary>
+    /// <summary>Whether every app of the list is in the accent. They take three colors in turn otherwise.</summary>
     public static bool AccentTiles { get; set; } = true;
 
+    /// <summary>Whether the face shows its picture behind the time.</summary>
     public static bool Wallpaper { get; set; }
 
     /// <summary>The time zone, as its difference with UTC in minutes.</summary>
-    public static int TimeOffset { get; set; }
+    public static int TimeOffset { get; private set; }
 
-    public static bool Clock24 { get; set; } = true;
+    /// <summary>Whether the clock counts 24 hours. It counts 12, with AM and PM, otherwise.</summary>
+    public static bool Clock24 { get; private set; } = true;
 
     /// <summary>How the watch takes its network address. What it has is <see cref="WatchNetwork.Status"/>'s to say.</summary>
     public static AddressSettings Address { get; private set; } = AddressSettings.Default;
@@ -82,6 +85,20 @@ internal static class WatchSettings
         Log.WriteString("[GlieseOS] accent ");
         Log.WriteString(s_accentNames[index]);
         Log.WriteString("\n");
+    }
+
+    /// <summary>Has every clock of the watch show the time of another time zone.</summary>
+    public static void SetTimeOffset(int minutes)
+    {
+        TimeOffset = minutes;
+        WatchClock.WriteToLog();
+    }
+
+    /// <summary>Has every clock of the watch count 24 hours, or 12.</summary>
+    public static void SetClock24(bool clock24)
+    {
+        Clock24 = clock24;
+        WatchClock.WriteToLog();
     }
 
     /// <summary>Has a DHCP server give the watch its address. The one set by hand is kept for the next time.</summary>

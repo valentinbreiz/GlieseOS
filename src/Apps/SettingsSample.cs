@@ -1,16 +1,17 @@
 using System;
 using System.Collections.Generic;
 using GlieseOS.Layout;
+using GlieseOS.Ui.Blocks;
 
 namespace GlieseOS.Apps;
 
 /// <summary>
 /// Stands in for Settings' module (PegasiOS, apps/Settings/Program.cs): it fills the pages of
 /// Settings.xml and answers their events, as that code does. The settings are the watch's
-/// (<see cref="WatchSettings"/>), where the module asks the system. The accent and the
-/// network address change the watch; the other settings are kept and change nothing else yet
-/// (another time zone does not move the watch's clock). The page of the network says how the
-/// watch is on it at that moment (<see cref="WatchNetwork"/>), and follows it while it is shown.
+/// (<see cref="WatchSettings"/>), where the module asks the system, and the watch takes each
+/// at once. The time and the date are set by hand here (<see cref="WatchClock"/>), which the
+/// phone's Settings does not do. The page of the network says how the watch is on it at that
+/// moment (<see cref="WatchNetwork"/>), and follows it while it is shown.
 /// </summary>
 internal sealed class SettingsSample : IWatchApp
 {
@@ -71,6 +72,8 @@ internal sealed class SettingsSample : IWatchApp
         app.On("zones", OnZones);
         app.On("zone", OnZone);
         app.On("clock24", OnClock24);
+        AddClockField("time", FieldKeys.Time, now => ClockText.Digits(now.Hour, now.Minute, true), OnSetTime);
+        AddClockField("date", FieldKeys.Date, ClockText.TypedDate, OnSetDate);
         app.On("automatic", OnAutomatic);
         AddPart(AddressPart, "address");
         AddPart(MaskPart, "subnet-mask");
@@ -139,8 +142,56 @@ internal sealed class SettingsSample : IWatchApp
 
     private void OnClock24()
     {
-        WatchSettings.Clock24 = Element("clock24").Checked;
+        WatchSettings.SetClock24(Element("clock24").Checked);
         FillTime();
+    }
+
+    /// <summary>Has the row and the dialog of the time or of the date answer: the field opens empty, over what the clock says now.</summary>
+    /// <param name="name">The name of the dialog and of its field, before their ends.</param>
+    /// <param name="write">Writes the clock's time the way it is typed.</param>
+    /// <param name="set">Takes what was typed.</param>
+    private void AddClockField(string name, FieldKeys keys, Func<DateTime, string> write, Action<string> set)
+    {
+        WatchElement field = Element($"{name}-field");
+        field.Keys = keys;
+        _app?.On($"edit-{name}", () =>
+        {
+            field.SetText(string.Empty);
+            field.Hint = write(WatchClock.Now);
+            Element($"{name}-dialog").Show();
+        });
+        _app?.On($"set-{name}", () =>
+        {
+            // Accepted with nothing typed: the clock is right as it is.
+            string typed = field.GetText();
+            if (typed.Length != 0)
+            {
+                set(typed);
+                FillTime();
+            }
+        });
+    }
+
+    private void OnSetTime(string typed)
+    {
+        if (ClockText.TryReadTime(typed, out int minutes))
+        {
+            WatchClock.SetTime(minutes);
+            return;
+        }
+
+        Notice("time-notice", $"'{typed}' is not a time: the hours from 0 to 23, then two digits for the minutes, as 18:42.");
+    }
+
+    private void OnSetDate(string typed)
+    {
+        if (ClockText.TryReadDate(typed, out DateTime date))
+        {
+            WatchClock.SetDate(date);
+            return;
+        }
+
+        Notice("time-notice", $"'{typed}' is not a date: the day, the month, then the year from {ClockText.FirstYear} to {ClockText.LastYear}, as 26/12/2026.");
     }
 
     /// <summary>The time zone's row was tapped: the zones, the watch's own chosen and shown.</summary>
@@ -159,7 +210,7 @@ internal sealed class SettingsSample : IWatchApp
             return;
         }
 
-        WatchSettings.TimeOffset = s_zones[index];
+        WatchSettings.SetTimeOffset(s_zones[index]);
         ShowTime();
     }
 
@@ -182,7 +233,7 @@ internal sealed class SettingsSample : IWatchApp
         if (!Take(wanted))
         {
             Element("automatic").Checked = true;
-            Notice("The watch has no address to keep. Tap IP address to set one by hand.");
+            Notice("notice", "The watch has no address to keep. Tap IP address to set one by hand.");
         }
     }
 
@@ -192,7 +243,7 @@ internal sealed class SettingsSample : IWatchApp
     private void AddPart(int part, string name)
     {
         WatchElement field = Element($"{name}-field");
-        field.Digits = true;
+        field.Keys = FieldKeys.Address;
         _app?.On($"edit-{name}", () =>
         {
             field.SetText(_addresses[part]);
@@ -217,7 +268,7 @@ internal sealed class SettingsSample : IWatchApp
 
         if (!Take(wanted))
         {
-            Notice(Refusal(wanted, part));
+            Notice("notice", Refusal(wanted, part));
         }
     }
 
@@ -234,9 +285,10 @@ internal sealed class SettingsSample : IWatchApp
         return true;
     }
 
-    private void Notice(string text)
+    /// <summary>Opens one of the dialogs that only tell, with what it says.</summary>
+    private void Notice(string id, string text)
     {
-        WatchElement notice = Element("notice");
+        WatchElement notice = Element(id);
         notice.SetText(text);
         notice.Show();
     }
@@ -297,8 +349,8 @@ internal sealed class SettingsSample : IWatchApp
         string clock = WatchSettings.Clock24 ? "24-hour clock" : "12-hour clock";
         List<ListRow> rows =
         [
-            new ListRow(RowIcon.Personalization, "Personalization", $"{WatchSettings.AccentName(WatchSettings.Accent)}, {(WatchSettings.Wallpaper ? "picture on Start" : "no picture on Start")}", string.Empty),
-            new ListRow(RowIcon.Time, "Date & time", $"{Offset(WatchSettings.TimeOffset)}, {clock}", string.Empty),
+            new ListRow(RowIcon.Personalization, "Personalization", $"{WatchSettings.AccentName(WatchSettings.Accent)}, {(WatchSettings.Wallpaper ? "with a picture" : "no picture")}", string.Empty),
+            new ListRow(RowIcon.Time, "Date & time", $"{ClockText.Offset(WatchSettings.TimeOffset)}, {clock}", string.Empty),
             new ListRow(RowIcon.Network, "Network", NetworkInShort(WatchNetwork.Status), string.Empty)
         ];
 
@@ -335,17 +387,17 @@ internal sealed class SettingsSample : IWatchApp
 
     private void FillTime()
     {
-        DateTime now = DateTime.Now.AddMinutes(WatchSettings.TimeOffset);
-        Element("now").SetText(Time(now.Hour, now.Minute, WatchSettings.Clock24));
+        DateTime now = WatchClock.Now;
+        Element("now").SetText(ClockText.Time(now.Hour, now.Minute, WatchSettings.Clock24));
         Element("today").SetText($"{s_days[(int)now.DayOfWeek]} {now.Day} {s_months[now.Month - 1]} {now.Year}");
-        Element("zone").SetText(Offset(WatchSettings.TimeOffset));
+        Element("zone").SetText(ClockText.Offset(WatchSettings.TimeOffset));
         Element("clock24").Checked = WatchSettings.Clock24;
     }
 
     /// <summary>The zones, each with the time it is there now, and the watch's own chosen and shown.</summary>
     private void FillZones()
     {
-        DateTime utc = DateTime.Now;
+        DateTime utc = WatchClock.Utc;
         int minutes = (utc.Hour * 60) + utc.Minute;
 
         List<ListRow> rows = [];
@@ -353,7 +405,7 @@ internal sealed class SettingsSample : IWatchApp
         for (int i = 0; i < s_zones.Length; i++)
         {
             int there = Minutes(minutes + s_zones[i]);
-            rows.Add(new ListRow(RowIcon.None, Offset(s_zones[i]), string.Empty, Time(there / 60, there % 60, WatchSettings.Clock24)));
+            rows.Add(new ListRow(RowIcon.None, ClockText.Offset(s_zones[i]), string.Empty, ClockText.Time(there / 60, there % 60, WatchSettings.Clock24)));
             if (s_zones[i] == WatchSettings.TimeOffset)
             {
                 chosen = i;
@@ -447,40 +499,11 @@ internal sealed class SettingsSample : IWatchApp
         _app?.Log($"page {name}");
     }
 
-    /// <summary>A difference with UTC as people write it: "UTC+01:00", "UTC-03:30", "UTC".</summary>
-    private static string Offset(int minutes)
-    {
-        if (minutes == 0)
-        {
-            return "UTC";
-        }
-
-        int whole = minutes < 0 ? -minutes : minutes;
-        return $"UTC{(minutes < 0 ? '-' : '+')}{TwoDigits(whole / 60)}:{TwoDigits(whole % 60)}";
-    }
-
-    /// <summary>A time of the day as the clock writes it: "09:41", or "9:41 AM".</summary>
-    private static string Time(int hour, int minute, bool clock24)
-    {
-        if (clock24)
-        {
-            return $"{TwoDigits(hour)}:{TwoDigits(minute)}";
-        }
-
-        int twelve = hour % 12;
-        return $"{(twelve == 0 ? 12 : twelve)}:{TwoDigits(minute)} {(hour < 12 ? "AM" : "PM")}";
-    }
-
     /// <summary>Minutes of a day, from 0 to 1439, whatever day the count went into.</summary>
     private static int Minutes(int minutes)
     {
         const int Day = 24 * 60;
         return ((minutes % Day) + Day) % Day;
-    }
-
-    private static string TwoDigits(int value)
-    {
-        return value < 10 ? $"0{value}" : value.ToString();
     }
 
     private static string OrNone(string text)

@@ -22,11 +22,11 @@ namespace GlieseOS;
 /// What the watch's drivers found, as text, for <see cref="DiagnosticsServer"/> to send: a
 /// part for each thing it is about, under its name in brackets, a figure or a few a line.
 /// The devices and why one has no driver, the kernel (whether its timer calls back, which
-/// the network needs), the network, the touchscreen, the WiFi chip and its firmware, its
-/// radio with the networks the scan found, the join, the frames, the card's bus, in a build
-/// that reads the interrupt controller (<c>-p:InterruptProbe=true</c>) what it held, then
-/// the stages the drivers named as they started. The last line is <see cref="End"/>: a
-/// report without it was cut on the way.
+/// the network needs), the watch's clock beside the machine's, the network, the touchscreen,
+/// the WiFi chip and its firmware, its radio with the networks the scan found, the join, the
+/// frames, the card's bus, in a build that reads the interrupt controller
+/// (<c>-p:InterruptProbe=true</c>) what it held, then the stages the drivers named as they
+/// started. The last line is <see cref="End"/>: a report without it was cut on the way.
 /// <para>
 /// It never holds the network's passphrase, nor a key worked out of it.
 /// </para>
@@ -65,6 +65,7 @@ internal static class DiagnosticsReport
         Line(report, $"GlieseOS, up {(Stopwatch.GetTimestamp() - s_began) / Stopwatch.Frequency} s since its drivers started");
         Part(report, "devices", WriteDevices);
         Part(report, "kernel", WriteKernel);
+        Part(report, "clock", WriteClock);
         Part(report, "network", WriteNetwork);
         Part(report, "touch", WriteTouch);
         Part(report, "wifi chip", WriteChip);
@@ -112,6 +113,17 @@ internal static class DiagnosticsReport
         Line(report, $"timer: {s_ticks} calls, one each {TickMilliseconds} ms expected");
         Line(report, $"driver kit worker: {YesNo(DriverDiagnostics.HasWorker)}");
         Line(report, $"threads: {SchedulerDiagnostics.ThreadCount}");
+    }
+
+    private static void WriteClock(StringBuilder report)
+    {
+        Line(report, $"machine: {Moment(DateTime.UtcNow)}");
+        Line(report, $"watch: {Moment(WatchClock.Now)}, {ClockText.Offset(WatchSettings.TimeOffset)}, {(WatchClock.IsSetByHand ? "set by hand" : "the machine's")}");
+    }
+
+    private static string Moment(DateTime time)
+    {
+        return $"{ClockText.TypedDate(time)} {ClockText.Digits(time.Hour, time.Minute, true)}:{ClockText.TwoDigits(time.Second)}";
     }
 
     private static void WriteNetwork(StringBuilder report)

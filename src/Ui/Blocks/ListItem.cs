@@ -14,7 +14,7 @@ internal sealed class ListItem
     public FittedText Second { get; }
 
     /// <summary>
-    /// A letter drawn on a square of the accent in place of a picture, as a tile of PegasiOS's
+    /// A letter drawn on a square of color in place of a picture, as a tile of PegasiOS's
     /// Start has: the row of an app, in the list of the apps. Empty for none.
     /// </summary>
     public string Letter { get; set; } = string.Empty;

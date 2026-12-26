@@ -1,21 +1,25 @@
 using System;
 using System.Drawing;
 using Aura.UI.Touch;
+using Cosmos.Kernel.System.Graphics;
 using GlieseOS.Ui;
 
 namespace GlieseOS;
 
 /// <summary>
 /// The watch's face: a ring in the watch's accent at the edge of the dial, and the time in its
-/// middle. It covers the whole panel, and the dial is the largest circle the panel holds.
+/// middle, with AM or PM under it on a clock of 12 hours. Behind them the dial is black, or
+/// shows a picture when the settings say so. The face covers the whole panel, and the dial is
+/// the largest circle the panel holds.
 /// </summary>
 internal sealed class WatchFace : Container
 {
     /// <summary>How many lines of the watch's text the dial is high: Kernel sizes the font from it.</summary>
     public const int LinesPerDial = 16;
 
-    /// <summary>The time is drawn that many times larger than the text.</summary>
+    /// <summary>The time is drawn that many times larger than the text, and AM or PM that many.</summary>
     private const int ClockScale = 4;
+    private const int HalfScale = 2;
 
     /// <summary>The pixels left between the ring and the edge of the panel.</summary>
     private const int EdgeMargin = 2;
@@ -30,35 +34,62 @@ internal sealed class WatchFace : Container
 
     private readonly ScaledLabel _clock;
 
-    /// <summary>The minute of the day the clock shows, -1 before the first one.</summary>
-    private int _minute = -1;
+    /// <summary>AM or PM, under the time. Not shown on a clock of 24 hours.</summary>
+    private readonly ScaledLabel _half;
 
-    /// <summary>The time shown, as text ("09:41").</summary>
-    public string Time => _clock.Text;
+    /// <summary>The picture behind the time, null until it is first shown, and when it could not be read.</summary>
+    private Wallpaper? _wallpaper;
+    private bool _wallpaperRead;
+    private bool _wallpaperShown;
+
+    /// <summary>The minute of the day the clock shows, -1 before the first one, and how it counts the hours.</summary>
+    private int _minute = -1;
+    private bool _clock24;
 
     public WatchFace(int width, int height) : base(0, 0, width, height)
     {
         _clock = new ScaledLabel("00:00", s_text, ClockScale, 0, 0);
         AddChild(_clock);
+        _half = new ScaledLabel(ClockText.Half(0), s_text, HalfScale, 0, 0)
+        {
+            Visible = false
+        };
+        AddChild(_half);
         CenterClock();
     }
 
-    /// <summary>Writes the time again when its minute changed.</summary>
-    /// <returns>True when the time shown changed.</returns>
-    public bool Tick(DateTime now)
+    /// <summary>Writes the time again when its minute changed, or the way it is written.</summary>
+    public void Tick(DateTime now)
     {
         int minute = (now.Hour * 60) + now.Minute;
-        if (minute == _minute)
+        bool clock24 = WatchSettings.Clock24;
+        if (minute == _minute && clock24 == _clock24)
         {
-            return false;
+            return;
         }
 
         _minute = minute;
-        _clock.Text = $"{TwoDigits(now.Hour)}:{TwoDigits(now.Minute)}";
+        _clock24 = clock24;
+        _clock.Text = ClockText.Digits(now.Hour, now.Minute, clock24);
+        _half.Text = ClockText.Half(now.Hour);
+        _half.Visible = !clock24;
 
         // Another text can have another width.
         CenterClock();
-        return true;
+        MarkDirty();
+    }
+
+    /// <summary>Shows the picture behind the time, or takes it away, as the settings say. Call it when the face comes back.</summary>
+    public void TakeWallpaper()
+    {
+        if (WatchSettings.Wallpaper && !_wallpaperRead)
+        {
+            _wallpaperRead = true;
+            _wallpaper = Wallpaper.Load();
+        }
+
+        _wallpaperShown = WatchSettings.Wallpaper;
+        MarkDirty();
     }
 
     /// <summary>The panel's background and the ring, under the time.</summary>
@@ -67,6 +98,12 @@ internal sealed class WatchFace : Container
         Clear(s_background);
 
         int diameter = Math.Min(Width, Height);
+        if (_wallpaperShown && _wallpaper is not null)
+        {
+            _wallpaper.Draw(GetBuffer());
+            ClearAroundDial(diameter / 2);
+        }
+
         int thickness = Math.Max(MinRingThickness, diameter / RingPerDial);
         Shapes.DrawRing(GetBuffer(), Width / 2, Height / 2, (diameter / 2) - EdgeMargin, thickness, WatchColors.Accent);
     }
@@ -75,10 +112,22 @@ internal sealed class WatchFace : Container
     {
         _clock.X = (Width - _clock.Width) / 2;
         _clock.Y = (Height - _clock.Height) / 2;
+        _half.X = (Width - _half.Width) / 2;
+        _half.Y = _clock.Y + _clock.Height;
     }
 
-    private static string TwoDigits(int value)
+    /// <summary>Puts the background back outside the dial, where the panel of a virtual machine would show the picture's corners.</summary>
+    private void ClearAroundDial(int radius)
     {
-        return value < 10 ? "0" + value : value.ToString();
+        Canvas canvas = GetBuffer();
+        int middle = Width / 2;
+        for (int row = 0; row < Height; row++)
+        {
+            float dy = row + 0.5f - (Height / 2f);
+            float squared = (radius * radius) - (dy * dy);
+            int half = squared <= 0f ? 0 : (int)MathF.Sqrt(squared);
+            canvas.DrawFilledRectangle(s_background, 0, row, middle - half, 1);
+            canvas.DrawFilledRectangle(s_background, middle + half, row, Width - middle - half, 1);
+        }
     }
 }
