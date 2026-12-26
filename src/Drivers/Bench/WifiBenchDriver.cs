@@ -58,6 +58,9 @@ internal sealed class WifiBenchDriver : Driver
     private const ulong VirtFramesLength = 0x80000;
 #endif
 
+    /// <summary>The address of the model's network that whoever tries Settings on the bench may set by hand: the router answers it too.</summary>
+    private static readonly byte[] s_addressByHand = [192, 168, 77, 50];
+
     private static BenchLedger? s_ledger;
 
     private readonly DeviceMatch[] _matches = [SyntheticMatch.Key(Key)];
@@ -127,6 +130,7 @@ internal sealed class WifiBenchDriver : Driver
         SdccClockModel clocks = new(ledger);
         PinControllerModel pins = new(ledger, PinControllerModel.SocPinCount);
         WifiChipModel chip = new(ledger, pins, PixelWatch3Driver.WifiPowerPin);
+        chip.Firmware.Router.AddressByHand = s_addressByHand;
         SdControllerModel controller = new(
             ledger,
             clocks,

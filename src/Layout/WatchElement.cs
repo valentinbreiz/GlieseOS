@@ -46,6 +46,16 @@ internal abstract class WatchElement
         set => throw Missing("enabled state");
     }
 
+    /// <summary>
+    /// Whether a field holds digits and dots only. The watch then has keys for them under it,
+    /// where a phone has its keyboard. PegasiOS's elements have no such property.
+    /// </summary>
+    public virtual bool Digits
+    {
+        get => throw Missing("digits");
+        set => throw Missing("digits");
+    }
+
     protected WatchElement(AppHost host, string kind)
     {
         Host = host;

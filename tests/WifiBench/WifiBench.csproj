@@ -19,6 +19,7 @@
     <Compile Include="..\TouchBench\Check.cs" Link="Shared\%(Filename)%(Extension)" />
     <Compile Include="..\TouchBench\FakeDelay.cs" Link="Shared\%(Filename)%(Extension)" />
     <Compile Include="..\TouchBench\ListLog.cs" Link="Shared\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\AddressSettings.cs" Link="Settings\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\IRegisters.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\IDelay.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\IDriverLog.cs" Link="Drivers\%(Filename)%(Extension)" />

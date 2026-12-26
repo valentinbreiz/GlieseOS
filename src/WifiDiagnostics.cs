@@ -278,7 +278,8 @@ internal sealed class WifiDiagnostics : FaceDiagnostics
     /// <summary>The page on the network: how far the watch got and how many times it asked, its address, the gateway and what an echo from it took, and the packets sent, handed to the kernel and lost.</summary>
     private void DrawNetwork(Canvas screen, BcmStation? station, int under)
     {
-        string state = WatchNetwork.State switch
+        WatchNetworkStatus network = WatchNetwork.Status;
+        string state = network.State switch
         {
             WatchNetworkState.NoCard => "no card",
             WatchNetworkState.Off => "off",
@@ -288,7 +289,7 @@ internal sealed class WifiDiagnostics : FaceDiagnostics
         };
         DrawLine(screen, $"net {state} try {WatchNetwork.Asked}", under);
         under += LineHeight;
-        DrawLine(screen, WatchNetwork.Address.Length == 0 ? "no address" : $"ip {WatchNetwork.Address}", under);
+        DrawLine(screen, network.Address.Length == 0 ? "no address" : $"ip {network.Address}", under);
         under += LineHeight;
         string echo = WatchNetwork.EchoMilliseconds switch
         {
@@ -296,7 +297,7 @@ internal sealed class WifiDiagnostics : FaceDiagnostics
             -1 => "no echo",
             int milliseconds => $"{milliseconds} ms",
         };
-        DrawLine(screen, WatchNetwork.Gateway.Length == 0 ? "no gateway" : $"gw {WatchNetwork.Gateway} {echo}", under);
+        DrawLine(screen, network.Gateway.Length == 0 ? "no gateway" : $"gw {network.Gateway} {echo}", under);
         under += LineHeight;
         DrawLine(screen, station is null ? "no packets" : $"out {station.PacketsSent} in {station.PacketsHanded} lost {station.PacketsLost}", under);
     }

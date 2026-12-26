@@ -2,14 +2,20 @@ namespace GlieseOS.Apps;
 
 /// <summary>
 /// Stands in for About's module (PegasiOS, apps/About/Program.cs): it fills the rows of
-/// About.xml, once. The values are samples: the machine's are a Pixel Watch 3's as its data
-/// sheet gives them, which the kernel does not read from the machine, and the network's are
-/// made up, since the watch has no network yet.
+/// About.xml. The machine's values are samples: a Pixel Watch 3's as its data sheet gives
+/// them, which the kernel does not read from the machine. The network's are the watch's own
+/// (<see cref="WatchNetwork"/>), and follow it while the screen is open.
 /// </summary>
 internal sealed class AboutSample : IWatchApp
 {
+    /// <summary>What a row says of what the watch does not have.</summary>
+    private const string None = "none";
+
+    private AppHost? _app;
+
     public void Start(AppHost app)
     {
+        _app = app;
         app.Find("display").SetText($"{app.PanelSize}x{app.PanelSize}");
         app.Find("cpu").SetText("4 cores online");
         app.Find("memory").SetText("2048 MB");
@@ -17,11 +23,24 @@ internal sealed class AboutSample : IWatchApp
         app.Find("touch").SetText("touchscreen");
         app.Find("kernel").SetText("Cosmos 3.0.105");
 
-        app.Find("network").SetText("wlan0");
-        app.Find("macAddress").SetText("02:00:00:41:9A:07");
-        app.Find("address").SetText("192.168.1.42");
-        app.Find("subnetMask").SetText("255.255.255.0");
-        app.Find("gateway").SetText("192.168.1.1");
-        app.Find("dnsServer").SetText("192.168.1.1");
+        app.NetworkChanged = FillNetwork;
+        FillNetwork();
+    }
+
+    private void FillNetwork()
+    {
+        WatchNetworkStatus network = WatchNetwork.Status;
+        bool connected = network.State is not (WatchNetworkState.NoCard or WatchNetworkState.Off);
+        Fill("network", connected ? network.Network : "not connected");
+        Fill("macAddress", network.MacAddress);
+        Fill("address", network.Address);
+        Fill("subnetMask", network.SubnetMask);
+        Fill("gateway", network.Gateway);
+        Fill("dnsServer", network.DnsServer);
+    }
+
+    private void Fill(string id, string text)
+    {
+        _app?.Find(id).SetText(text.Length == 0 ? None : text);
     }
 }

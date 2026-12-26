@@ -86,6 +86,7 @@ internal static class Program
         NetworkChecks.Run();
         GroupChecks.Run();
         InterruptChecks.Run();
+        AddressChecks.Run();
 
         Console.WriteLine();
         Console.WriteLine($"{Check.Passed} passed, {Check.Failed} failed");

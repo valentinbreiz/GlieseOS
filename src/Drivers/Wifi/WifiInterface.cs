@@ -122,6 +122,8 @@ internal sealed class WifiInterface : INetworkInterface
             return;
         }
 
+        // Before the link is said down: who sees it down then finds why.
+        WifiStatus.Problem = ended;
         _linkUp = false;
         using (_lock.Acquire())
         {

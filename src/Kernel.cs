@@ -133,7 +133,7 @@ public class Kernel : Sys.Kernel
                 bool pointerChanged = pointer is not null && pointer.Update();
                 bool shellChanged = shell.Update(DateTime.Now);
 #if TOUCH_DIAGNOSTICS || WIFI_DIAGNOSTICS
-                pointerChanged |= _diagnostics is not null && _diagnostics.Changed();
+                pointerChanged |= _diagnostics is not null && shell.ShowsFace && _diagnostics.Changed();
 #endif
                 if (!shellChanged && !pointerChanged)
                 {
@@ -145,7 +145,10 @@ public class Kernel : Sys.Kernel
                 long started = Stopwatch.GetTimestamp();
                 Gui.Windows.DrawWindows();
 #if TOUCH_DIAGNOSTICS || WIFI_DIAGNOSTICS
-                _diagnostics?.Draw(canvas);
+                if (shell.ShowsFace)
+                {
+                    _diagnostics?.Draw(canvas);
+                }
 #endif
                 pointer?.Draw(canvas);
                 canvas.Display();

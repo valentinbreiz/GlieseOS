@@ -9,12 +9,12 @@ internal enum WatchNetworkState
     /// <summary>It has one, which is on no network, or no longer.</summary>
     Off,
 
-    /// <summary>An address is being asked for.</summary>
+    /// <summary>It is on one, and an address is being asked for.</summary>
     Asking,
 
     /// <summary>None was given: it is asked for again a little later.</summary>
     NoAddress,
 
-    /// <summary>The watch has an address.</summary>
+    /// <summary>The watch has an address, given or set by hand.</summary>
     On,
 }

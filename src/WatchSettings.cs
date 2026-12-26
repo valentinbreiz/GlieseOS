@@ -9,9 +9,10 @@ namespace GlieseOS;
 /// in for the system an app's code asks. They are kept in memory, so they last until the
 /// watch restarts, whatever app is opened or left meanwhile.
 /// <para>
-/// The accent is the one setting that changes the watch itself: the skin's pictures are
-/// painted in it, and the shapes the watch draws take it. The others are kept, and shown
-/// again by the app that sets them.
+/// Two of them change the watch itself. The accent: the skin's pictures are painted in it, and
+/// the shapes the watch draws take it. The network address: the watch takes it on its network
+/// (<see cref="WatchNetwork"/>). The others are kept, and shown again by the app that sets
+/// them.
 /// </para>
 /// </summary>
 internal static class WatchSettings
@@ -41,11 +42,8 @@ internal static class WatchSettings
 
     public static bool Clock24 { get; set; } = true;
 
-    /// <summary>Whether a server gives the network address.</summary>
-    public static bool AutomaticAddress { get; set; } = true;
-
-    /// <summary>The address, the subnet mask, the gateway and the DNS server.</summary>
-    public static string[] Addresses { get; } = ["192.168.1.42", "255.255.255.0", "192.168.1.1", "192.168.1.1"];
+    /// <summary>How the watch takes its network address. What it has is <see cref="WatchNetwork.Status"/>'s to say.</summary>
+    public static AddressSettings Address { get; private set; } = AddressSettings.Default;
 
     /// <summary>The name of an accent, empty when the watch has none at that place.</summary>
     public static string AccentName(int index)
@@ -84,6 +82,34 @@ internal static class WatchSettings
         Log.WriteString("[GlieseOS] accent ");
         Log.WriteString(s_accentNames[index]);
         Log.WriteString("\n");
+    }
+
+    /// <summary>Has a DHCP server give the watch its address. The one set by hand is kept for the next time.</summary>
+    public static void SetAutomaticAddress()
+    {
+        if (!Address.Automatic)
+        {
+            UseAddress(new AddressSettings(true, Address.Address, Address.SubnetMask, Address.Gateway, Address.DnsServer));
+        }
+    }
+
+    /// <summary>Gives the watch an address by hand.</summary>
+    /// <returns>False when the four are no address the watch can take: nothing changed.</returns>
+    public static bool SetManualAddress(string address, string subnetMask, string gateway, string dnsServer)
+    {
+        if (!AddressSettings.IsValidManual(address, subnetMask, gateway, dnsServer))
+        {
+            return false;
+        }
+
+        UseAddress(new AddressSettings(false, address, subnetMask, gateway, dnsServer));
+        return true;
+    }
+
+    private static void UseAddress(AddressSettings address)
+    {
+        Address = address;
+        WatchNetwork.Use(address);
     }
 
     private static Color ToColor(int rgb)

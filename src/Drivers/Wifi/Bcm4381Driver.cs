@@ -27,7 +27,7 @@ internal sealed class Bcm4381Driver : Driver
     /// <inheritdoc/>
     public override ReadOnlySpan<DeviceMatch> Matches => _matches;
 
-    /// <summary>Reaches the chip, reads what it is, starts its firmware, looks for networks joins the build's and gives the kernel its card.</summary>
+    /// <summary>Reaches the chip, reads what it is, starts its firmware, looks for networks, joins the build's and gives the kernel its card.</summary>
     /// <param name="binding">The card's node and the kit's facilities for it.</param>
     /// <returns>Bound when it is the watch's chip, whatever its firmware does; failed with the step that did not pass.</returns>
     public override ProbeResult Probe(DeviceBinding binding)
@@ -37,6 +37,7 @@ internal sealed class Bcm4381Driver : Driver
         string? failure = chip.Start();
         if (failure is not null)
         {
+            WifiStatus.Problem = failure;
             return ProbeResult.Failed(failure);
         }
 
@@ -47,22 +48,19 @@ internal sealed class Bcm4381Driver : Driver
         WifiFirmware? firmware = WifiFirmwareFiles.Load();
         if (firmware is null)
         {
-            host.Stage("bcm: no firmware in this build");
-            return ProbeResult.Bound;
+            return StopAt(host, "bcm", "no firmware in this build");
         }
 
         failure = chip.StartFirmware(firmware);
         if (failure is not null)
         {
-            host.Stage($"bcm: {failure}");
-            return ProbeResult.Bound;
+            return StopAt(host, "bcm", failure);
         }
 
         failure = chip.LookForNetworks();
         if (failure is not null)
         {
-            host.Stage($"wl: {failure}");
-            return ProbeResult.Bound;
+            return StopAt(host, "wl", failure);
         }
 
         // A build that names no network joins none. One whose file does not read says what it lacks.
@@ -71,27 +69,40 @@ internal sealed class Bcm4381Driver : Driver
         {
             if (why.Length != 0)
             {
-                host.Stage($"join: {why}");
+                return StopAt(host, "join", why);
             }
 
+            WifiStatus.Problem = "this build names no network";
             return ProbeResult.Bound;
         }
 
+        WifiStatus.Network = WifiNetwork.Printable(known.Name);
         failure = chip.Join(known);
         if (failure is not null)
         {
-            host.Stage($"join: {failure}");
-            return ProbeResult.Bound;
+            return StopAt(host, "join", failure);
         }
 
         if (!NetworkManager.IsEnabled)
         {
-            host.Stage("net: network support is compiled out");
-            return ProbeResult.Bound;
+            return StopAt(host, "net", "network support is compiled out");
         }
 
         failure = WifiInterface.Publish(binding, chip, chip.Station!, host);
-        host.Stage(failure is null ? "net: the kernel's card" : $"net: {failure}");
+        if (failure is not null)
+        {
+            return StopAt(host, "net", failure);
+        }
+
+        host.Stage("net: the kernel's card");
+        return ProbeResult.Bound;
+    }
+
+    /// <summary>Says why the chip goes no further, to the log and to the screens that show the network. Its node stays bound.</summary>
+    private static ProbeResult StopAt(KitHost host, string part, string why)
+    {
+        host.Stage($"{part}: {why}");
+        WifiStatus.Problem = why;
         return ProbeResult.Bound;
     }
 }

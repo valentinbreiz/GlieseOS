@@ -1,14 +1,20 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using Cosmos.Kernel.System.Diagnostics;
 using Cosmos.Kernel.System.Network;
+using GlieseOS.Drivers.Wifi;
 
 namespace GlieseOS;
 
 /// <summary>
-/// The watch's place on its network: once a card is on one, an address is asked for with
-/// Cosmos's DHCP client, again and again until one is given. It runs on a thread of its own,
-/// since the client waits for its answers, and the watch goes on meanwhile.
+/// The watch's place on its network: once a card is on one, it takes the address its user set
+/// by hand, or asks for one with Cosmos's DHCP client, again and again until one is given.
+/// <para>
+/// All of it runs on a thread of its own, since the client waits for its answers, and the
+/// watch goes on meanwhile. That thread alone changes how the card is set: a screen says what
+/// it wants (<see cref="Use"/>), and shows what became of it (<see cref="Status"/>).
+/// </para>
 /// </summary>
 internal static class WatchNetwork
 {
@@ -16,18 +22,19 @@ internal static class WatchNetwork
     private const int LookMilliseconds = 500;
     private const int AskAgainMilliseconds = 3000;
 
-    private static volatile WatchNetworkState s_state;
-    private static volatile string s_address = string.Empty;
-    private static volatile string s_gateway = string.Empty;
+    /// <summary>The longest it sleeps at once: another setting is taken that soon.</summary>
+    private const int NapMilliseconds = 100;
+
+    private static volatile WatchNetworkStatus s_status = new();
+    private static volatile AddressSettings s_wanted = AddressSettings.Default;
     private static volatile int s_asked;
 
-    /// <summary>How far the watch got. The other properties are of the state it says.</summary>
-    public static WatchNetworkState State => s_state;
+    /// <summary>The setting the card is set as, and what the status last said was read from. The thread's own.</summary>
+    private static AddressSettings s_taken = AddressSettings.Default;
+    private static IPConfig? s_shown;
 
-    /// <summary>The address the watch was given, and the one of what leads out of its network; empty before.</summary>
-    public static string Address => s_address;
-
-    public static string Gateway => s_gateway;
+    /// <summary>How the watch is on its network now. It is another object each time something of it changed.</summary>
+    public static WatchNetworkStatus Status => s_status;
 
     /// <summary>How many times an address was asked for.</summary>
     public static int Asked => s_asked;
@@ -45,54 +52,117 @@ internal static class WatchNetwork
             return;
         }
 
+        // Said once from here: a screen has the card as it is before the thread first runs.
+        NetworkAdapter card = NetworkManager.Primary;
+        Say(card, WithoutAddress(card));
         new Thread(Run).Start();
+    }
+
+    /// <summary>Has the watch take its address as the setting says. Nothing is waited for: the thread does it, once it has the answer it may be waiting for.</summary>
+    /// <param name="setting">The setting, which <see cref="AddressSettings.IsValidManual"/> accepted when it is set by hand.</param>
+    public static void Use(AddressSettings setting)
+    {
+        s_wanted = setting;
     }
 
     private static void Run()
     {
         while (true)
         {
-            int pause = LookMilliseconds;
+            AddressSettings wanted = s_wanted;
+            int pause;
             try
             {
-                pause = Look();
+                pause = Look(wanted);
             }
             catch (Exception exception)
             {
-                s_state = WatchNetworkState.NoAddress;
+                Say(NetworkManager.Primary, WatchNetworkState.NoAddress);
                 Write($"failed: {exception.Message}");
                 pause = AskAgainMilliseconds;
             }
 
-            Thread.Sleep(pause);
+            for (int slept = 0; slept < pause && ReferenceEquals(wanted, s_wanted); slept += NapMilliseconds)
+            {
+                Thread.Sleep(NapMilliseconds);
+            }
         }
     }
 
-    /// <summary>Looks at the card once, and asks for an address when it is on a network without one.</summary>
+    /// <summary>Looks at the card once, and gives it the address it is to have when it is on a network without it.</summary>
     /// <returns>How long to wait before the next look.</returns>
-    private static int Look()
+    private static int Look(AddressSettings wanted)
     {
         NetworkAdapter card = NetworkManager.Primary;
-        if (!card.IsValid)
+        if (!card.IsValid || !card.LinkUp)
         {
-            s_state = WatchNetworkState.NoCard;
+            Say(card, WithoutAddress(card));
             return LookMilliseconds;
         }
 
-        if (!card.LinkUp)
+        bool taken = !ReferenceEquals(wanted, s_taken) && Take(card, wanted);
+        s_taken = wanted;
+        if (card.IPConfig is null)
         {
-            s_state = WatchNetworkState.Off;
-            return LookMilliseconds;
+            if (!Ask(card))
+            {
+                Say(card, WatchNetworkState.NoAddress);
+                return AskAgainMilliseconds;
+            }
+
+            taken = true;
         }
 
-        if (card.IPConfig is not null)
+        Say(card, WatchNetworkState.On);
+#if WIFI_DIAGNOSTICS
+        if (taken)
         {
-            s_state = WatchNetworkState.On;
-            return LookMilliseconds;
+            Echo(card.IPConfig);
+        }
+#endif
+#if WIFI_BENCH
+        if (taken)
+        {
+            Drivers.Bench.WifiBenchDriver.ReportNetwork();
+        }
+#endif
+        return LookMilliseconds;
+    }
+
+    /// <summary>Sets the card as another setting says: with the address set by hand, or without the one it had been.</summary>
+    /// <returns>Whether the card has another address from here.</returns>
+    private static bool Take(NetworkAdapter card, AddressSettings wanted)
+    {
+        if (wanted.Automatic)
+        {
+            // An address a server gave stays: only one set by hand is let go.
+            if (!s_taken.Automatic)
+            {
+                NetworkStack.RemoveAllConfigIP();
+                ForgetNameservers();
+                Write("the address set by hand is let go");
+            }
+
+            return false;
         }
 
-        s_state = WatchNetworkState.Asking;
+        IPConfig.Enable(card, ToAddress(wanted.Address), ToAddress(wanted.SubnetMask), ToAddress(wanted.Gateway));
+        ForgetNameservers();
+        if (wanted.DnsServer.Length != 0)
+        {
+            DnsConfig.Add(ToAddress(wanted.DnsServer));
+        }
+
+        Write($"address {wanted.Address} mask {wanted.SubnetMask} gateway {OrNone(wanted.Gateway)}, set by hand");
+        return true;
+    }
+
+    /// <summary>Asks a DHCP server for an address.</summary>
+    /// <returns>Whether one was given.</returns>
+    private static bool Ask(NetworkAdapter card)
+    {
         s_asked++;
+        Say(card, WatchNetworkState.Asking);
         int waited;
         using (DhcpClient client = new(card))
         {
@@ -102,30 +172,96 @@ internal static class WatchNetwork
         IPConfig? given = card.IPConfig;
         if (waited < 0 || given is null)
         {
-            s_state = WatchNetworkState.NoAddress;
             Write($"no address, try {s_asked}");
-            return AskAgainMilliseconds;
+            return false;
         }
 
-        s_address = given.Address.ToString() ?? string.Empty;
-        s_gateway = given.DefaultGateway.ToString() ?? string.Empty;
-        s_state = WatchNetworkState.On;
-        Write($"address {s_address} mask {given.SubnetMask} gateway {s_gateway}, try {s_asked}");
-#if WIFI_DIAGNOSTICS
-        Echo(given.DefaultGateway);
-#endif
-#if WIFI_BENCH
-        Drivers.Bench.WifiBenchDriver.ReportNetwork();
-#endif
-        return LookMilliseconds;
+        Write($"address {given.Address} mask {given.SubnetMask} gateway {given.DefaultGateway}, try {s_asked}");
+        return true;
+    }
+
+    /// <summary>How far a card with no address got.</summary>
+    private static WatchNetworkState WithoutAddress(NetworkAdapter card)
+    {
+        if (!card.IsValid)
+        {
+            return WatchNetworkState.NoCard;
+        }
+
+        return card.LinkUp ? WatchNetworkState.Asking : WatchNetworkState.Off;
+    }
+
+    /// <summary>Has <see cref="Status"/> say how the card is, when it does not already.</summary>
+    private static void Say(NetworkAdapter card, WatchNetworkState state)
+    {
+        IPConfig? config = state == WatchNetworkState.On ? card.IPConfig : null;
+        WatchNetworkStatus said = s_status;
+        string network = WifiStatus.Network;
+        if (network.Length == 0)
+        {
+            network = card.Name ?? string.Empty;
+        }
+
+        string problem = WifiStatus.Problem;
+        if (said.State == state && ReferenceEquals(config, s_shown) && ReferenceEquals(said.Setting, s_taken) && said.Network == network && said.Problem == problem)
+        {
+            return;
+        }
+
+        s_shown = config;
+        IReadOnlyList<Address> servers = DnsConfig.Nameservers;
+        s_status = new WatchNetworkStatus
+        {
+            State = state,
+            Network = network,
+            Problem = problem,
+            MacAddress = card.MacAddress?.ToString() ?? string.Empty,
+            Address = Text(config?.Address),
+            SubnetMask = Text(config?.SubnetMask),
+            Gateway = Text(config?.DefaultGateway),
+            DnsServer = Text(config is null || servers.Count == 0 ? null : servers[0]),
+            Setting = s_taken,
+        };
+    }
+
+    /// <summary>Forgets every DNS server: the ones a server's lease gave, or the one set by hand.</summary>
+    private static void ForgetNameservers()
+    {
+        while (DnsConfig.Nameservers.Count != 0)
+        {
+            DnsConfig.Remove(DnsConfig.Nameservers[0]);
+        }
+    }
+
+    /// <summary>An address the setting holds, 0.0.0.0 for one it leaves empty.</summary>
+    private static Address4 ToAddress(string text)
+    {
+        return AddressSettings.TryParse(text, out uint value) ? new Address4(value) : Address4.Zero;
+    }
+
+    /// <summary>An address as it is written, empty for none: a lease that names no gateway leaves it at 0.0.0.0.</summary>
+    private static string Text(Address? address)
+    {
+        return address is null || address.IsZero ? string.Empty : address.ToString() ?? string.Empty;
+    }
+
+    private static string OrNone(string text)
+    {
+        return text.Length == 0 ? "none" : text;
     }
 
 #if WIFI_DIAGNOSTICS
     /// <summary>Asks the gateway for one echo: an address says the broadcasts go through, an echo that what is sent to one does, both ways.</summary>
-    private static void Echo(Address gateway)
+    private static void Echo(IPConfig? config)
     {
+        EchoMilliseconds = -2;
+        if (config is null || config.DefaultGateway.IsZero)
+        {
+            return;
+        }
+
         using IcmpClient client = new();
-        client.Connect(gateway);
+        client.Connect(config.DefaultGateway);
         client.SendEcho();
         EndPoint source = new(Address4.Zero, 0);
         EchoMilliseconds = client.Receive(ref source);

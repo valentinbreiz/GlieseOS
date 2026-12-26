@@ -45,6 +45,12 @@ internal sealed class ModelRouter
 
     public byte[] GivenAddress { get; } = [192, 168, 77, 20];
 
+    /// <summary>
+    /// Another address of its network a station may have, set by hand and not given: null for
+    /// none. The router has no say in it, and answers what comes from it all the same.
+    /// </summary>
+    public byte[]? AddressByHand { get; set; }
+
     /// <summary>How many times it says nothing when asked for an address, and whether it declines the address it offered.</summary>
     public int UnansweredDiscovers { get; set; }
 
@@ -61,6 +67,9 @@ internal sealed class ModelRouter
     public int AddressQuestions { get; private set; }
 
     public int EchoesAnswered { get; private set; }
+
+    /// <summary>Those of them asked for from the address set by hand.</summary>
+    public int EchoesByHand { get; private set; }
 
     public int Unanswered { get; private set; }
 
@@ -152,14 +161,22 @@ internal sealed class ModelRouter
             return null;
         }
 
-        // Only the router's own address on the wire leads to it, and only the address it gave is a station's.
-        if (!packet.Slice(0, 6).SequenceEqual(HardwareAddress) || !carried.Slice(12, 4).SequenceEqual(GivenAddress))
+        // Only the router's own address on the wire leads to it, and only the address it gave
+        // is a station's, or the one set by hand where there is one.
+        ReadOnlySpan<byte> from = carried.Slice(12, 4);
+        bool byHand = AddressByHand is not null && from.SequenceEqual(AddressByHand);
+        if (!packet.Slice(0, 6).SequenceEqual(HardwareAddress) || (!byHand && !from.SequenceEqual(GivenAddress)))
         {
             _ledger.Violation("wifi router: an echo asked for from another address than the one given, or sent to another station");
             return null;
         }
 
         EchoesAnswered++;
+        if (byHand)
+        {
+            EchoesByHand++;
+        }
+
         byte[] echo = body.ToArray();
         echo[0] = 0;
         Write(echo, 2, 0);
