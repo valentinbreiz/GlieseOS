@@ -1,19 +1,18 @@
 using System;
 using System.Collections.Generic;
 using GlieseOS.Layout;
+using GlieseOS.Runtime.Apps;
 using GlieseOS.Ui.Blocks;
-using KernelLog = Cosmos.Kernel.System.Diagnostics.Log;
 
 namespace GlieseOS.Apps;
 
 /// <summary>
 /// An app on the watch: the elements its layout file gives it, and the code that answers
-/// their events. It stands where PegasiOS has an app's screen and its WebAssembly module: the
-/// layout is PegasiOS's own file, and the code reaches it the way an app's does there, by the
-/// ids of its elements and the names of its events (<see cref="Find"/>, <see cref="On"/>,
-/// <see cref="Leave"/>).
+/// their events: a WebAssembly module of PegasiOS's (<see cref="Module"/>), or a class of the
+/// watch, which names what it answers (<see cref="On"/>). Both reach the elements by the ids
+/// the layout gives them.
 /// </summary>
-internal sealed class AppHost
+internal sealed class AppHost : IAppView
 {
     private readonly Dictionary<string, WatchElement> _elements = [];
     private readonly Dictionary<string, Action> _handlers = [];
@@ -27,6 +26,12 @@ internal sealed class AppHost
 
     /// <summary>The event raised when the screen is pulled aside, null when that leaves the app.</summary>
     private string? _onBack;
+
+    /// <summary>The event the layout names for a file the system gives the app to open, null for none.</summary>
+    public string? OnOpen { get; private set; }
+
+    /// <summary>The app's module, null for an app that is a class of the watch.</summary>
+    public WasmApp? Module { get; set; }
 
     /// <summary>How far the screen is scrolled, when its layout has no page.</summary>
     private int _scroll;
@@ -97,9 +102,10 @@ internal sealed class AppHost
         _title = new TitleBlock(this, true);
     }
 
-    /// <summary>What the layout's root says: the screen's title, and the event Back raises.</summary>
-    public void SetScreen(string title, string? onBack)
+    /// <summary>What the layout's root says: the screen's title, the event Back raises, and the one a file to open does.</summary>
+    public void SetScreen(string title, string? onBack = null, string? onOpen = null)
     {
+        OnOpen = onOpen;
         _screenTitle = title;
         _onBack = onBack;
     }
@@ -140,6 +146,12 @@ internal sealed class AppHost
         throw new InvalidOperationException($"The layout of {Name} has no element with the id '{id}'.");
     }
 
+    /// <summary>The element with that id, null when the layout has none: a module that asks for one is stopped.</summary>
+    WatchElement? IAppView.Find(string id)
+    {
+        return _elements.TryGetValue(id, out WatchElement? element) ? element : null;
+    }
+
     /// <summary>Has that code called when the layout raises that event.</summary>
     public void On(string name, Action handler)
     {
@@ -155,11 +167,7 @@ internal sealed class AppHost
     /// <summary>Writes a line of the app's in the kernel's log.</summary>
     public void Log(string text)
     {
-        KernelLog.WriteString("[");
-        KernelLog.WriteString(Name);
-        KernelLog.WriteString("] ");
-        KernelLog.WriteString(text);
-        KernelLog.WriteString("\n");
+        AppLog.Write(Name, text);
     }
 
     /// <summary>Notes that something the screen shows changed.</summary>
@@ -173,6 +181,12 @@ internal sealed class AppHost
     {
         if (name is null)
         {
+            return;
+        }
+
+        if (Module is not null)
+        {
+            Module.Raise(name);
             return;
         }
 
@@ -197,7 +211,7 @@ internal sealed class AppHost
             return;
         }
 
-        if (_onBack is not null && _handlers.ContainsKey(_onBack))
+        if (_onBack is not null && (_handlers.ContainsKey(_onBack) || (Module is not null && Module.HasAction(_onBack))))
         {
             Raise(_onBack);
             return;
@@ -206,9 +220,14 @@ internal sealed class AppHost
         Leave();
     }
 
-    /// <summary>Shows a page in place of the one shown, from its top.</summary>
+    /// <summary>Shows a page in place of the one shown, from its top. The one shown stays where it is.</summary>
     public void ShowPage(PageElement page)
     {
+        if (ReferenceEquals(page, ShownPage))
+        {
+            return;
+        }
+
         page.Scroll = 0;
         ShownPage = page;
         Touch();

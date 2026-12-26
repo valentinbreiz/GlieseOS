@@ -1,18 +1,24 @@
 using System;
 using System.Collections.Generic;
 using GlieseOS.Apps;
+using GlieseOS.Runtime.Apps;
+using GlieseOS.Runtime.Apps.Abi;
 using GlieseOS.Ui.Blocks;
 
 namespace GlieseOS.Layout;
 
 /// <summary>
 /// An element of an app's layout as the app's code sees it: found by its id, changed through
-/// its properties. It has what PegasiOS's own (Apps/AppElement.cs, apps/sdk/Element.cs) has,
-/// under the same names, so that the code of an app says the same thing to a phone and to a
-/// watch. Each kind of element has the properties that make sense for it: another one throws.
+/// its properties, whether that code is a module of a package (Runtime/Apps/WasmApp.cs) or a
+/// class of the watch (<see cref="IWatchApp"/>). It has what PegasiOS's own (apps/sdk/Element.cs)
+/// has. Each kind of element has the properties that make sense for it: another one throws an
+/// <see cref="AppException"/>, which stops a module.
 /// </summary>
 internal abstract class WatchElement
 {
+    /// <summary>The progress of a button that shows none.</summary>
+    public const int NoProgress = -1;
+
     /// <summary>The app whose layout the element is of.</summary>
     public AppHost Host { get; }
 
@@ -65,6 +71,16 @@ internal abstract class WatchElement
         set => throw Missing("hint");
     }
 
+    /// <summary>The longest text <see cref="SetText"/> takes of a module, in bytes of UTF-8.</summary>
+    public virtual int MaxTextBytes => AppReader.MaxLength;
+
+    /// <summary>The text of a text area as a file holds it, which the storage reads and writes without the text passing through the app.</summary>
+    public virtual string FileText
+    {
+        get => throw Missing("text of a file");
+        set => throw Missing("text of a file");
+    }
+
     protected WatchElement(AppHost host, string kind)
     {
         Host = host;
@@ -87,13 +103,34 @@ internal abstract class WatchElement
     }
 
     /// <summary>Gives a list its rows.</summary>
-    public virtual void SetRows(List<ListRow> rows)
+    public virtual void SetRows(IReadOnlyList<ListRow> rows)
     {
         throw Missing("rows");
     }
 
+    /// <summary>Gives a list rows after the ones it has.</summary>
+    public virtual void AddRows(IReadOnlyList<ListRow> rows)
+    {
+        throw Missing("rows");
+    }
+
+    /// <summary>Gives a list its rows as texts: in each, a tab separates the title from the detail.</summary>
+    public virtual void SetItems(IReadOnlyList<string> items)
+    {
+        throw Missing("items");
+    }
+
+    /// <summary>
+    /// Shows on a button how far what it started is, in hundredths: it takes no tap meanwhile.
+    /// <see cref="NoProgress"/> gives the button back.
+    /// </summary>
+    public virtual void SetProgress(int hundredths)
+    {
+        throw Missing("progress");
+    }
+
     /// <summary>Gives a grid of colors its colors, each 0xRRGGBB.</summary>
-    public virtual void SetColors(List<int> colors)
+    public virtual void SetColors(IReadOnlyList<int> colors)
     {
         throw Missing("colors");
     }
@@ -136,6 +173,6 @@ internal abstract class WatchElement
 
     protected Exception Missing(string what)
     {
-        return new InvalidOperationException($"A {Kind} has no {what}.");
+        return new AppException($"A {Kind} has no {what}.");
     }
 }

@@ -39,6 +39,10 @@ public class Kernel : Sys.Kernel
     /// <summary>The mouse that stands in for the finger, null in a kernel built without mouse support.</summary>
     private TouchPointer? _pointer;
 
+    /// <summary>How often the garbage of a package's app is collected, in milliseconds, and when it last was.</summary>
+    private const int CollectPeriod = 5000;
+    private long _collected;
+
     /// <summary>The frames drawn since the minute changed, and the time they took, for the log.</summary>
     private int _frames;
     private long _frameTicks;
@@ -72,7 +76,7 @@ public class Kernel : Sys.Kernel
 
             // The kit's components are created once it has started.
             Gui.Initialize(canvas, WatchFont.Load(lineHeight));
-            _shell = new WatchShell(canvas.Width, canvas.Height, panel);
+            _shell = new WatchShell(canvas, panel);
             _canvas = canvas;
 
             // CosmosEnableMouse in the project says whether the kernel reads a pointer: the
@@ -125,6 +129,15 @@ public class Kernel : Sys.Kernel
                 // interrupt, and nothing says yet that the watch's timer raises one.
                 bool pointerChanged = pointer is not null && pointer.Update();
                 bool shellChanged = shell.Update(WatchClock.Now);
+
+                // A module leaves garbage each time it runs: collected often while one does, and
+                // not under a finger, which would feel it.
+                if (shell.RunsModule && !Gui.Pointer.IsLeftButtonDown && Stopwatch.GetElapsedTime(_collected).TotalMilliseconds >= CollectPeriod)
+                {
+                    MemoryDiagnostics.Collect();
+                    _collected = Stopwatch.GetTimestamp();
+                }
+
                 if (!shellChanged && !pointerChanged)
                 {
                     continue;

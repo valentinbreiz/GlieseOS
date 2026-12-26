@@ -6,7 +6,7 @@ https://github.com/user-attachments/assets/8584ebbb-62d6-49ec-b24a-c1fa0925c170
 
 ## Apps
 
-A tap on the watch face shows the watch's apps: About, Settings and Files. Their screens are the layout files of the same apps of [PegasiOS](https://github.com/valentinbreiz/PegasiOS), drawn for a round panel. [docs/apps.md](docs/apps.md) says how, and how to try them in a virtual machine: nothing reads a touch on the watch yet.
+A tap on the watch face shows the watch's apps: About, Settings and the Store, which installs the apps of [PegasiOS](https://github.com/valentinbreiz/PegasiOS) from its online repository, without its games. They run on the watch as they are, drawn for a round panel. [docs/apps.md](docs/apps.md) says how, and how to try them in a virtual machine.
 
 <p align="center">
   <img src="docs/images/watch-apps.png" width="860" alt="The watch face, the list of the apps, About, Settings, the accent colors, Files, its commands and a dialog, each on the round panel">
@@ -103,5 +103,9 @@ GlieseOS is under the [BSD 3-Clause License](LICENSE).
 The watch's font (`Resources/Fonts/OpenSans-Regular.ttf`) is Open Sans Regular 3.003, copyright 2020 The Open Sans Project Authors, under the [SIL Open Font License 1.1](Resources/Fonts/OFL.txt). It is the file of [googlefonts/opensans](https://github.com/googlefonts/opensans) as published there (`fonts/ttf/`, commit `bd7e376`), and the kernel embeds the license with it.
 
 The skin (`Resources/Themes/`) and the layouts of the apps (`Resources/Apps/`) are those of [PegasiOS](https://github.com/valentinbreiz/PegasiOS), copyright 2026 valentinbreiz, under the BSD 3-Clause license: the files of `src/PegasiOS/Resources/Themes/` and of `apps/<Name>/<Name>.xml` as that repository has them at commit `b82b3d2`, Settings' changed for the watch: the time and the date can be set there, and two switches have other labels. `src/Ui/AccentPainter.cs` is its `src/PegasiOS/Shell/AccentPainter.cs`, with an accent given as two colors.
+
+The code that runs the apps (`src/Runtime/`) and the Store (`Resources/Apps/Store/`) are PegasiOS's too, at the same commit. A module carries parts of the libraries it is built with: [Resources/Apps/NOTICES.txt](Resources/Apps/NOTICES.txt) has their notices.
+
+The kernel links, from nuget.org, [WACS](https://github.com/kelnishi/WACS), under the Apache-2.0 license, and [Cosmos.Network.Http](https://github.com/CosmosOS/Cosmos.Network.Http), under the BSD 3-Clause license: a port of .NET nanoFramework's System.Net.Http, which is under the MIT license, with Mozilla's root certificates in it, under the Mozilla Public License 2.0. It brings [BouncyCastle.Cryptography](https://github.com/bcgit/bc-csharp) for TLS, under the MIT license. `THIRD-PARTY-NOTICES.txt`, in the Cosmos.Network.Http package, has their notices.
 
 The picture the face can show (`Resources/51-pegasi.png`) is a crop of an [ESO image](https://www.eso.org/public/images/eso1517c/), credit ESO/Digitized Sky Survey 2, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): PegasiOS's wallpaper, cut to a square and scaled to 456x456. About shows the credit.

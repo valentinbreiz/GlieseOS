@@ -1,10 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Drawing;
 using Aura.UI;
 using Cosmos.Kernel.System.Diagnostics;
+using Cosmos.Kernel.System.Graphics;
 using GlieseOS.Apps;
 using GlieseOS.Layout;
+using GlieseOS.Runtime.Apps;
+using GlieseOS.Runtime.Packages;
+using GlieseOS.Runtime.Processes;
 using GlieseOS.Ui;
 using GlieseOS.Ui.Blocks;
 
@@ -14,13 +19,14 @@ namespace GlieseOS;
 /// The watch's shell: its face, the list of its apps, and the app that is open.
 /// <list type="bullet">
 /// <item>A tap on the face shows the apps.</item>
-/// <item>A tap on an app opens it. Its screen is the layout file of the same app of PegasiOS,
-/// drawn for the watch (<see cref="WatchLayout"/>).</item>
+/// <item>A tap on an app opens it. Its screen is a layout file of PegasiOS, drawn for the
+/// watch (<see cref="WatchLayout"/>). About and Settings are the watch's own; the Store, and
+/// what it installs, are PegasiOS's packages (<see cref="AppSystem"/>).</item>
 /// <item>A screen pulled aside from the panel's left edge is Back: it goes from a page of an
 /// app to the one above, from an app to the list, and from the list to the face. An app that
 /// is left ends: it starts afresh the next time it is opened.</item>
-/// <item>An app whose code throws, or whose layout the watch does not draw, ends too: the
-/// watch goes back to the list.</item>
+/// <item>A package's app that stops, or that cannot be opened, leaves a screen that says why.
+/// An app of the watch's own whose code throws leaves the list.</item>
 /// </list>
 /// The watch's panel is square. On a screen that is not, a virtual machine's, the shell shows
 /// the panel in its middle, at the size the kernel gives it.
@@ -30,8 +36,17 @@ internal sealed class WatchShell
     /// <summary>The screen of the list of the apps, in the layout files' own words.</summary>
     private const string AppsLayout = "<Screen><ListBox id=\"apps\" fill=\"true\" onTap=\"open\" /></Screen>";
 
-    /// <summary>The apps, in the order of their rows: each has its layout under Resources/Apps/.</summary>
-    private static readonly string[] s_apps = ["About", "Settings", "Files"];
+    /// <summary>The screen that says why an app is not there.</summary>
+    private const string NoticeLayout = "<Screen><Label id=\"notice\" wrap=\"true\" /></Screen>";
+
+    /// <summary>The watch's own apps, in the order of their rows: each has its layout under Resources/Apps/. The packages come after.</summary>
+    private static readonly string[] s_apps = ["About", "Settings"];
+
+    private readonly Canvas _canvas;
+    private readonly AppSystem _system;
+
+    /// <summary>The packages of the list, in the order of their rows.</summary>
+    private readonly List<AppPackage> _packages = [];
 
     private readonly WatchFace _face;
     private readonly WatchView _view;
@@ -44,8 +59,12 @@ internal sealed class WatchShell
     /// <summary>The list of the apps while it is shown, or under the app that is open.</summary>
     private AppHost? _launcher;
 
-    /// <summary>The app that is open, null for none.</summary>
+    /// <summary>The app that is open, null for none, and its process when it is a package's.</summary>
     private AppHost? _app;
+    private RunningProcess? _process;
+
+    /// <summary>When the last pass started, in Stopwatch ticks.</summary>
+    private long _pass;
 
     /// <summary>The row of the app a tap asked for, opened once the list's own code has returned. -1 for none.</summary>
     private int _opening = -1;
@@ -65,16 +84,26 @@ internal sealed class WatchShell
     /// <summary>Whether the last <see cref="Update"/> saw the minute change, or the way the time is written.</summary>
     public bool MinuteChanged { get; private set; }
 
-    /// <param name="screenWidth">The width of the screen the kit composes on.</param>
+    /// <summary>Whether the app that is open is a package's: its module leaves garbage as it runs.</summary>
+    public bool RunsModule => _app?.Module is not null;
+
+    /// <param name="canvas">The screen the kit composes on.</param>
     /// <param name="panel">The width and the height of the watch's panel.</param>
-    public WatchShell(int screenWidth, int screenHeight, int panel)
+    public WatchShell(Canvas canvas, int panel)
     {
+        int screenWidth = canvas.Width;
+        int screenHeight = canvas.Height;
+        _canvas = canvas;
         _panel = panel;
         _left = (screenWidth - panel) / 2;
         _top = (screenHeight - panel) / 2;
 
-        // Under the face and the apps, so that the pointer's mark leaves no trace around the panel.
-        if (panel < screenWidth || panel < screenHeight)
+        // Each frame has to cover the whole screen, or the pointer's mark leaves a trace. Around a
+        // panel smaller than the screen a backdrop does, and shows through outside the circle. The
+        // watch's panel is the screen: nothing is behind it, and what is outside is black.
+        bool framed = panel < screenWidth || panel < screenHeight;
+        Color outside = framed ? Color.Transparent : WatchColors.Background;
+        if (framed)
         {
             _ = new Backdrop(screenWidth, screenHeight, _left + (panel / 2), _top + (panel / 2), panel / 2);
         }
@@ -82,21 +111,30 @@ internal sealed class WatchShell
         WatchSkin.Load();
         WatchText.Use(Gui.Font);
 
-        _face = new WatchFace(panel, panel)
+        _face = new WatchFace(panel, panel, outside)
         {
             X = _left,
             Y = _top
         };
-        _view = new WatchView(_left, _top, panel)
+        _view = new WatchView(_left, _top, panel, outside)
         {
             Visible = false
         };
+        _system = new AppSystem(canvas, ShowFrame);
     }
 
     /// <summary>Reads the time and the finger, and moves what is shown. Call it once a pass.</summary>
     /// <returns>True when a frame has to be drawn.</returns>
     public bool Update(DateTime now)
     {
+        // The kernel's loop does not wait: a pass lasts until the next one.
+        long pass = Stopwatch.GetTimestamp();
+        if (_pass != 0)
+        {
+            _system.Processes.EndPass(pass - _pass);
+        }
+
+        _pass = pass;
         int minute = (now.Hour * 60) + now.Minute;
         MinuteChanged = minute != _minute || WatchSettings.Clock24 != _clock24;
         if (MinuteChanged)
@@ -136,7 +174,7 @@ internal sealed class WatchShell
                 Log.WriteString("[GlieseOS] app failed: ");
                 Log.WriteString(ex.Message);
                 Log.WriteString("\n");
-                _app = null;
+                EndApp();
                 _opening = -1;
                 ShowApps();
             }
@@ -161,10 +199,26 @@ internal sealed class WatchShell
             _app?.NetworkChanged?.Invoke();
         }
 
-        _view.Step(Stopwatch.GetTimestamp() * 1000 / Stopwatch.Frequency);
+        long start = Stopwatch.GetTimestamp();
+        long milliseconds = start * 1000 / Stopwatch.Frequency;
+        _view.Step(milliseconds);
+        _app?.Module?.Tick(milliseconds);
+        _system.Processes.ChargeForeground(Stopwatch.GetTimestamp() - start);
 
+        // What the app's code did or asked for, once it has returned.
         AppHost? shown = _view.Host;
-        if (_opening >= 0)
+        OpenRequest? asked = _system.Packages.TakeOpenRequest();
+        if (_app?.Module?.Fault is string fault)
+        {
+            string name = _app.Name;
+            EndApp();
+            ShowNotice(name, $"Stopped: {fault}");
+        }
+        else if (asked is not null)
+        {
+            Open(asked.Package, asked.File);
+        }
+        else if (_opening >= 0)
         {
             int index = _opening;
             _opening = -1;
@@ -174,7 +228,7 @@ internal sealed class WatchShell
         {
             if (ReferenceEquals(shown, _app))
             {
-                _app = null;
+                EndApp();
                 ShowApps();
             }
             else
@@ -194,6 +248,13 @@ internal sealed class WatchShell
         for (int i = 0; i < s_apps.Length; i++)
         {
             names.Add(s_apps[i]);
+        }
+
+        _packages.Clear();
+        _packages.AddRange(_system.Packages.GetPackages());
+        for (int i = 0; i < _packages.Count; i++)
+        {
+            names.Add(_packages[i].DisplayName);
         }
 
         WatchElement list = launcher.Find("apps");
@@ -216,11 +277,12 @@ internal sealed class WatchShell
         WriteScreen("Apps");
     }
 
-    /// <summary>Opens an app: its layout is read, and its code fills it.</summary>
+    /// <summary>Opens the app of a row of the list: its layout is read, and its code fills it.</summary>
     private void Open(int index)
     {
-        if (index < 0 || index >= s_apps.Length)
+        if (index >= s_apps.Length)
         {
+            Open(_packages[index - s_apps.Length], null);
             return;
         }
 
@@ -236,14 +298,85 @@ internal sealed class WatchShell
         WriteScreen(name);
     }
 
-    /// <summary>The code of an app, which fills its layout: what a module of the app's package would be.</summary>
+    /// <summary>Opens the app of a package, in place of the one that is open.</summary>
+    /// <param name="file">The path of the file it opens, null for none.</param>
+    private void Open(AppPackage package, string? file)
+    {
+        EndApp();
+        if (!package.IsValidated)
+        {
+            // Its code is checked first, which takes a while: a frame says so.
+            ShowNotice(package.DisplayName, "Opening...");
+            ShowFrame();
+        }
+
+        AppHost app = new(package.Name, _panel);
+        RunningProcess process = _system.Processes.Start(package.DisplayName, app.Leave, static () => { });
+        _system.Processes.Foreground = process;
+        _process = process;
+        try
+        {
+            _system.Load(package, app, file);
+        }
+        catch (Exception ex)
+        {
+            EndApp();
+            ShowNotice(package.DisplayName, $"Not opened: {ex.Message}");
+            return;
+        }
+
+        app.SetTime(Time);
+        _app = app;
+        _view.Show(app);
+        WriteScreen(package.Name);
+    }
+
+    /// <summary>Ends the app that is open: its code is not called again.</summary>
+    private void EndApp()
+    {
+        _app = null;
+        if (_process is not null)
+        {
+            _system.Processes.Remove(_process);
+            _process = null;
+        }
+    }
+
+    /// <summary>Shows a screen with a text in place of an app. Back leaves it as it leaves an app.</summary>
+    private void ShowNotice(string title, string text)
+    {
+        AppHost notice = new(title, _panel);
+        WatchLayout.Build("Notice", NoticeLayout, notice);
+        notice.SetScreen(title);
+        notice.Find("notice").SetText(text);
+        notice.SetTime(Time);
+        notice.Log(text);
+
+        _app = notice;
+        _view.Show(notice);
+    }
+
+    /// <summary>
+    /// Puts the app's screen on the panel as it is now. For a function of the system the watch
+    /// waits in, called from the app's code: no finger is read, and nothing of the app runs.
+    /// </summary>
+    private void ShowFrame()
+    {
+        _view.Refresh();
+        if (_view.IsDirty())
+        {
+            Gui.Windows.DrawWindows();
+            _canvas.Display();
+        }
+    }
+
+    /// <summary>The code of an app of the watch's own, which fills its layout as a module does.</summary>
     private static IWatchApp CodeOf(string name)
     {
         return name switch
         {
             "About" => new AboutSample(),
             "Settings" => new SettingsSample(),
-            "Files" => new FilesSample(),
             _ => throw new InvalidOperationException($"The watch has no code for {name}.")
         };
     }

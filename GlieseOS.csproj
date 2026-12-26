@@ -22,13 +22,30 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- The Cosmos release of the packages and of the UI kit: the one of the Sdk attribute above. -->
     <GlieseCosmosVersion>3.0.105</GlieseCosmosVersion>
+    <!-- The kernel cannot generate code, and a library that asks is told so: the interpreter
+         the apps run in looks (PegasiOS's project says the same). -->
+    <DynamicCodeSupport>false</DynamicCodeSupport>
   </PropertyGroup>
+
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.Linq.Expressions.CanEmitObjectArrayDelegate" Value="false" Trim="true" />
+  </ItemGroup>
 
   <!-- The arm64 HAL and native packages come from the SDK, picked by the runtime identifier:
        build with `dotnet build -r linux-arm64`. -->
   <ItemGroup>
     <PackageReference Include="Cosmos.Kernel" Version="$(GlieseCosmosVersion)" />
     <PackageReference Include="Cosmos.Kernel.System" Version="$(GlieseCosmosVersion)" />
+  </ItemGroup>
+
+  <!-- What the apps of PegasiOS's store need (src/Runtime): the WebAssembly interpreter they run
+       in, and the HTTP client they are downloaded with, which has TLS and the roots a server's
+       certificate is checked against. Both are the releases PegasiOS has. -->
+  <ItemGroup>
+    <PackageReference Include="WACS" Version="0.18.1" />
+    <PackageReference Include="Cosmos.Network.Http" Version="3.0.0" />
+    <!-- Its types have the names of .NET's own, which every file would see otherwise. -->
+    <Using Remove="System.Net.Http" />
   </ItemGroup>
 
   <!-- The UI kit the watch face is built on: Aura.UI, which PegasiOS's shell is built on too.

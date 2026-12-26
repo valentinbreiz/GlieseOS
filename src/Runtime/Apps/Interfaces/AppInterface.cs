@@ -1,0 +1,485 @@
+using System;
+using System.Collections.Generic;
+using GlieseOS.Layout;
+using GlieseOS.Apps;
+using GlieseOS.Runtime.Apps.Abi;
+using GlieseOS.Runtime.Wasm;
+
+namespace GlieseOS.Runtime.Apps.Interfaces;
+
+/// <summary>
+/// The "app" interface, which every app has: the functions over its own screen. An app finds
+/// the elements of its layout by their id and changes what they show, names the action it
+/// runs for each event of the layout, asks for timers, and writes to the log.
+/// <para>
+/// One is made for each app that is loaded, and keeps what the app asked for through it: the
+/// elements it found, the action for each event, the timers. An element crosses the border as
+/// a number only this class resolves, and an action as a number of the app's own.
+/// </para>
+/// </summary>
+internal sealed class AppInterface
+{
+    public const string Name = "app";
+
+    /// <summary>How many elements an app can hold at once: more than any layout has.</summary>
+    private const int MaxElements = 256;
+
+    private const int MaxEvents = 64;
+    private const int MaxTimers = 8;
+
+    private readonly IAppView _view;
+    private readonly AppWriter _writer;
+    private readonly Action<string> _log;
+
+    /// <summary>The elements the module found, in the order it found them: its number for one is its place here, from 1.</summary>
+    private readonly List<WatchElement> _elements = [];
+
+    /// <summary>The action the app asked for, for each event of the layout it named.</summary>
+    private readonly Dictionary<string, int> _actions = [];
+
+    private readonly List<AppTimer> _timers = [];
+
+    /// <summary>The timers the app asked for, in the order it did. An action of the app may add one.</summary>
+    public IReadOnlyList<AppTimer> Timers => _timers;
+
+    /// <summary>The path of the file the system gave the app to open last, empty until it gives one.</summary>
+    public string OpenedFile { get; set; } = string.Empty;
+
+    /// <param name="view">The app's layout.</param>
+    /// <param name="writer">Writes what a function returns into the app's memory.</param>
+    /// <param name="log">Writes a line of the app to the kernel's log.</param>
+    public AppInterface(IAppView view, AppWriter writer, Action<string> log)
+    {
+        _view = view;
+        _writer = writer;
+        _log = log;
+    }
+
+    /// <summary>The imports of the interface, for the app it was made for.</summary>
+    public WasmImports CreateImports()
+    {
+        WasmImports imports = new(AppAbi.Interface(Name));
+        imports.AddFunction("find", 2, Find);
+        imports.AddAction("set-text", 3, SetText);
+        imports.AddAction("text", 2, GetText);
+        imports.AddAction("set-items", 3, SetItems);
+        imports.AddAction("set-rows", 3, SetRows);
+        imports.AddAction("add-rows", 3, AddRows);
+        imports.AddAction("show-row", 2, ShowRow);
+        imports.AddAction("set-marking", 2, SetMarking);
+        imports.AddAction("set-mark", 3, SetMark);
+        imports.AddAction("marks", 2, GetMarks);
+        imports.AddAction("show", 1, Show);
+        imports.AddAction("hide", 1, Hide);
+        imports.AddAction("set-enabled", 2, SetEnabled);
+        imports.AddAction("leave", 0, Leave);
+        imports.AddFunction("selected-index", 1, GetSelectedIndex);
+        imports.AddAction("select", 2, Select);
+        imports.AddFunction("checked", 1, GetChecked);
+        imports.AddAction("set-checked", 2, SetChecked);
+        imports.AddAction("set-colors", 3, SetColors);
+        imports.AddAction("on", 3, On);
+        imports.AddAction("every", 2, Every);
+        imports.AddAction("log", 2, Log);
+        imports.AddFunction("buttons", 1, GetButtons);
+        imports.AddAction("opened-file", 1, GetOpenedFile);
+        return imports;
+    }
+
+    /// <summary>The action the app asked for when the layout raises that event.</summary>
+    /// <returns>False when the app asked for none.</returns>
+    public bool TryGetAction(string name, out int action)
+    {
+        return _actions.TryGetValue(name, out action);
+    }
+
+    /// <summary>find(id, length): the number of the element with that id. An id the layout does not have stops the app.</summary>
+    private int Find(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        string id = AppReader.Read(memory, arguments[0], arguments[1], "app.find");
+        WatchElement element = _view.Find(id) ?? throw new WasmException($"app.find: the layout has no element with the id '{id}'.");
+
+        // Found again, an element keeps its number.
+        for (int i = 0; i < _elements.Count; i++)
+        {
+            if (ReferenceEquals(_elements[i], element))
+            {
+                return i + 1;
+            }
+        }
+
+        if (_elements.Count >= MaxElements)
+        {
+            throw new WasmException($"app.find: an app holds {MaxElements} elements at most.");
+        }
+
+        _elements.Add(element);
+        return _elements.Count;
+    }
+
+    /// <summary>set-text(element, text, length).</summary>
+    private int SetText(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        WatchElement element = Element(arguments[0], "app.set-text");
+        string text = AppReader.Read(memory, arguments[1], arguments[2], "app.set-text", element.MaxTextBytes);
+        try
+        {
+            element.SetText(text);
+        }
+        catch (AppException ex)
+        {
+            throw new WasmException($"app.set-text: {ex.Message}");
+        }
+
+        return 0;
+    }
+
+    /// <summary>text(element, result): what the element says or holds. The text's address and its length are written at "result".</summary>
+    private int GetText(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        WatchElement element = Element(arguments[0], "app.text");
+        string text;
+        try
+        {
+            text = element.GetText();
+        }
+        catch (AppException ex)
+        {
+            throw new WasmException($"app.text: {ex.Message}");
+        }
+
+        _writer.WriteText(arguments[1], text, "app.text");
+        return 0;
+    }
+
+    /// <summary>set-items(element, items, count): the rows of a list.</summary>
+    private int SetItems(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        WatchElement element = Element(arguments[0], "app.set-items");
+        string[] items = AppReader.ReadList(memory, arguments[1], arguments[2], "app.set-items");
+        try
+        {
+            element.SetItems(items);
+        }
+        catch (AppException ex)
+        {
+            throw new WasmException($"app.set-items: {ex.Message}");
+        }
+
+        return 0;
+    }
+
+    /// <summary>set-rows(element, rows, count): the rows of a list, each a picture and three texts: its title, its note, its detail.</summary>
+    private int SetRows(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        WatchElement element = Element(arguments[0], "app.set-rows");
+        ListRow[] rows = AppReader.ReadRows(memory, arguments[1], arguments[2], "app.set-rows");
+        try
+        {
+            element.SetRows(rows);
+        }
+        catch (AppException ex)
+        {
+            throw new WasmException($"app.set-rows: {ex.Message}");
+        }
+
+        return 0;
+    }
+
+    /// <summary>add-rows(element, rows, count): rows after the ones a list has.</summary>
+    private int AddRows(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        WatchElement element = Element(arguments[0], "app.add-rows");
+        ListRow[] rows = AppReader.ReadRows(memory, arguments[1], arguments[2], "app.add-rows");
+        try
+        {
+            element.AddRows(rows);
+        }
+        catch (AppException ex)
+        {
+            throw new WasmException($"app.add-rows: {ex.Message}");
+        }
+
+        return 0;
+    }
+
+    /// <summary>show-row(element, index): scrolls a list no further than it takes to show a row whole.</summary>
+    private int ShowRow(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        WatchElement element = Element(arguments[0], "app.show-row");
+        try
+        {
+            element.ShowRow(arguments[1]);
+        }
+        catch (AppException ex)
+        {
+            throw new WasmException($"app.show-row: {ex.Message}");
+        }
+
+        return 0;
+    }
+
+    /// <summary>set-marking(element, marking): starts the marking of a list, or stops it with 0.</summary>
+    private int SetMarking(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        WatchElement element = Element(arguments[0], "app.set-marking");
+        try
+        {
+            element.Marking = arguments[1] != 0;
+        }
+        catch (AppException ex)
+        {
+            throw new WasmException($"app.set-marking: {ex.Message}");
+        }
+
+        return 0;
+    }
+
+    /// <summary>set-mark(element, index, marked): marks a row of a list, or clears its mark with 0. An index of -1 is every row.</summary>
+    private int SetMark(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        WatchElement element = Element(arguments[0], "app.set-mark");
+        try
+        {
+            if (arguments[1] == -1)
+            {
+                element.SetAllMarks(arguments[2] != 0);
+            }
+            else
+            {
+                element.SetMark(arguments[1], arguments[2] != 0);
+            }
+        }
+        catch (AppException ex)
+        {
+            throw new WasmException($"app.set-mark: {ex.Message}");
+        }
+
+        return 0;
+    }
+
+    /// <summary>marks(element, result): the rows of a list that are marked. The list's address and its count are written at "result".</summary>
+    private int GetMarks(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        WatchElement element = Element(arguments[0], "app.marks");
+        IReadOnlyList<int> marks;
+        try
+        {
+            marks = element.GetMarks();
+        }
+        catch (AppException ex)
+        {
+            throw new WasmException($"app.marks: {ex.Message}");
+        }
+
+        _writer.Require(arguments[1], 2 * sizeof(int), "app.marks");
+        int list = _writer.Allocate(sizeof(int), marks.Count * sizeof(int), "app.marks");
+        for (int i = 0; i < marks.Count; i++)
+        {
+            _writer.WriteInt32(list + (i * sizeof(int)), marks[i], "app.marks");
+        }
+
+        _writer.WriteList(arguments[1], list, marks.Count, "app.marks");
+        return 0;
+    }
+
+    /// <summary>show(element): shows a command bar, or opens a dialog.</summary>
+    private int Show(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        SetShown(arguments[0], true, "app.show");
+        return 0;
+    }
+
+    /// <summary>hide(element): hides a command bar, or closes a dialog.</summary>
+    private int Hide(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        SetShown(arguments[0], false, "app.hide");
+        return 0;
+    }
+
+    private void SetShown(int number, bool shown, string function)
+    {
+        WatchElement element = Element(number, function);
+        try
+        {
+            if (shown)
+            {
+                element.Show();
+            }
+            else
+            {
+                element.Hide();
+            }
+        }
+        catch (AppException ex)
+        {
+            throw new WasmException($"{function}: {ex.Message}");
+        }
+    }
+
+    /// <summary>set-enabled(element, enabled): whether a command can be tapped.</summary>
+    private int SetEnabled(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        WatchElement element = Element(arguments[0], "app.set-enabled");
+        try
+        {
+            element.Enabled = arguments[1] != 0;
+        }
+        catch (AppException ex)
+        {
+            throw new WasmException($"app.set-enabled: {ex.Message}");
+        }
+
+        return 0;
+    }
+
+    /// <summary>leave(): leaves the app's screen for the one it was opened from, once the app's code has returned, and ends the app.</summary>
+    private int Leave(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        _view.Leave();
+        return 0;
+    }
+
+    /// <summary>selected-index(element): the row selected in a list, from 0, or -1.</summary>
+    private int GetSelectedIndex(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        WatchElement element = Element(arguments[0], "app.selected-index");
+        try
+        {
+            return element.SelectedIndex;
+        }
+        catch (AppException ex)
+        {
+            throw new WasmException($"app.selected-index: {ex.Message}");
+        }
+    }
+
+    /// <summary>select(element, index): selects a row of a list, or none with -1.</summary>
+    private int Select(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        WatchElement element = Element(arguments[0], "app.select");
+        try
+        {
+            element.SelectedIndex = arguments[1];
+        }
+        catch (AppException ex)
+        {
+            throw new WasmException($"app.select: {ex.Message}");
+        }
+
+        return 0;
+    }
+
+    /// <summary>checked(element): whether a switch is on, 1 or 0.</summary>
+    private int GetChecked(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        WatchElement element = Element(arguments[0], "app.checked");
+        try
+        {
+            return element.Checked ? 1 : 0;
+        }
+        catch (AppException ex)
+        {
+            throw new WasmException($"app.checked: {ex.Message}");
+        }
+    }
+
+    /// <summary>set-checked(element, state): turns a switch on, or off with 0.</summary>
+    private int SetChecked(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        WatchElement element = Element(arguments[0], "app.set-checked");
+        try
+        {
+            element.Checked = arguments[1] != 0;
+        }
+        catch (AppException ex)
+        {
+            throw new WasmException($"app.set-checked: {ex.Message}");
+        }
+
+        return 0;
+    }
+
+    /// <summary>set-colors(element, colors, count): the colors of a grid of colors, each 0xRRGGBB.</summary>
+    private int SetColors(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        WatchElement element = Element(arguments[0], "app.set-colors");
+        int[] colors = AppReader.ReadNumbers(memory, arguments[1], arguments[2], "app.set-colors");
+        try
+        {
+            element.SetColors(colors);
+        }
+        catch (AppException ex)
+        {
+            throw new WasmException($"app.set-colors: {ex.Message}");
+        }
+
+        return 0;
+    }
+
+    /// <summary>on(event, length, action): runs that action of the app each time the layout raises that event.</summary>
+    private int On(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        string name = AppReader.Read(memory, arguments[0], arguments[1], "app.on");
+        if (!_actions.ContainsKey(name) && _actions.Count >= MaxEvents)
+        {
+            throw new WasmException($"app.on: an app answers {MaxEvents} events at most.");
+        }
+
+        _actions[name] = arguments[2];
+        return 0;
+    }
+
+    /// <summary>every(milliseconds, action): runs that action of the app on that period, the first time one period from now.</summary>
+    private int Every(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        int interval = arguments[0];
+        if (interval <= 0)
+        {
+            throw new WasmException($"app.every: a period of {interval} ms.");
+        }
+
+        if (_timers.Count >= MaxTimers)
+        {
+            throw new WasmException($"app.every: an app has {MaxTimers} timers at most.");
+        }
+
+        _timers.Add(new AppTimer(arguments[1], interval));
+        return 0;
+    }
+
+    /// <summary>log(text, length): a line in the kernel's log, after the app's name.</summary>
+    private int Log(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        _log(AppReader.Read(memory, arguments[0], arguments[1], "app.log"));
+        return 0;
+    }
+
+    /// <summary>buttons(element): the buttons of a GamePad, which the watch has not. An app that asks for them stops.</summary>
+    private int GetButtons(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        throw new WasmException("app.buttons: the watch has no gamepad.");
+    }
+
+    /// <summary>opened-file(result): the path of the file the system gave the app to open last. Its address and its length are written at "result".</summary>
+    private int GetOpenedFile(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        // The place of the answer first: the allocator runs for nothing when it is outside.
+        _writer.Require(arguments[0], 8, "app.opened-file");
+        _writer.WriteText(arguments[0], OpenedFile, "app.opened-file");
+        return 0;
+    }
+
+    /// <summary>The element the app has that number for.</summary>
+    /// <param name="function">The function the app called, for the message.</param>
+    /// <exception cref="WasmException">The app was never given that number.</exception>
+    public WatchElement Element(int number, string function)
+    {
+        if (number < 1 || number > _elements.Count)
+        {
+            throw new WasmException($"{function}: {number} is not an element the app found.");
+        }
+
+        return _elements[number - 1];
+    }
+}

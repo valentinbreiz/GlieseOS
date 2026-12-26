@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading;
 using Cosmos.Kernel.System.Diagnostics;
 using Cosmos.Kernel.System.Network;
@@ -22,6 +23,9 @@ internal static class WatchNetwork
     private const int LookMilliseconds = 500;
     private const int AskAgainMilliseconds = 3000;
 
+    /// <summary>How long it waits before it asks for the time again, when no server gave it.</summary>
+    private const int AskTimeAgainMilliseconds = 30000;
+
     /// <summary>The longest it sleeps at once: another setting is taken that soon.</summary>
     private const int NapMilliseconds = 100;
 
@@ -32,6 +36,9 @@ internal static class WatchNetwork
     /// <summary>The setting the card is set as, and what the status last said was read from. The thread's own.</summary>
     private static AddressSettings s_taken = AddressSettings.Default;
     private static IPConfig? s_shown;
+
+    /// <summary>When the time was last asked for, in Stopwatch ticks, 0 before the first time.</summary>
+    private static long s_timeAsked;
 
     /// <summary>How the watch is on its network now. It is another object each time something of it changed.</summary>
     public static WatchNetworkStatus Status => s_status;
@@ -130,7 +137,24 @@ internal static class WatchNetwork
             Drivers.Bench.WifiBenchDriver.ReportNetwork();
         }
 #endif
+        AskTime();
         return LookMilliseconds;
+    }
+
+    /// <summary>Asks the network for the time until it is known: at once, then every so often.</summary>
+    private static void AskTime()
+    {
+        if (WatchClock.IsFromNetwork || (s_timeAsked != 0 && Stopwatch.GetElapsedTime(s_timeAsked).TotalMilliseconds < AskTimeAgainMilliseconds))
+        {
+            return;
+        }
+
+        if (NetworkTime.TryAsk(out DateTime utc))
+        {
+            WatchClock.TakeNetworkTime(utc);
+        }
+
+        s_timeAsked = Stopwatch.GetTimestamp();
     }
 
     /// <summary>Sets the card as another setting says: with the address set by hand, or without the one it had been.</summary>

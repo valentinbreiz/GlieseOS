@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package name="Store" displayName="Store" version="1.0.0" author="PegasiOS"
+         description="The apps of the online repository: installs one on the phone's storage, opens it, updates it or removes it."
+         main="main.wasm" layout="Store.xml">
+  <Uses interface="packages" />
+  <Uses interface="storage" />
+</Package>

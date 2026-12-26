@@ -1,6 +1,6 @@
 # Apps
 
-A tap on the watch face shows the watch's apps: About, Settings and Files. They are the apps of [PegasiOS](https://github.com/valentinbreiz/PegasiOS), the phone system built on the same UI kit. Each one's screen is the phone's own layout file, which the watch draws its own way. Only Settings' was changed, for what [the watch sets](#the-settings) and the phone does not.
+A tap on the watch face shows the watch's apps: About, Settings and the Store, then what the Store installed. They are the apps of [PegasiOS](https://github.com/valentinbreiz/PegasiOS), the phone system built on the same UI kit. Each one's screen is the phone's own layout file, which the watch draws its own way. Two files were changed: Settings', for what [the watch sets](#the-settings) and the phone does not, and one label of the Store's.
 
 <p align="center">
   <img src="images/watch-apps.png" width="860" alt="The watch face, the list of the apps, About, Settings, the accent colors, Files, its commands and a dialog, each on the round panel">
@@ -10,25 +10,31 @@ On the watch the finger is read by [the touchscreen's drivers](touch.md). In a v
 
 ## What an app is made of
 
-On PegasiOS an app is a package: a layout file that describes its screen, and a WebAssembly module that fills the screen and answers its events. The module never draws. It finds the elements of its layout by their `id` and changes what they say.
+An app is a package: a layout file that describes its screen, and a WebAssembly module that fills the screen and answers its events. The module never draws. It finds the elements of its layout by their `id` and changes what they say.
 
-The watch has the first half of that.
-
-| Part | On the watch |
+| App | Its code |
 |---|---|
-| The layout | `Resources/Apps/<Name>/<Name>.xml`, the file of PegasiOS's `apps/<Name>/`, byte for byte but for Settings' |
-| The code | a class of the kernel, `src/Apps/<Name>Sample.cs`, in place of the module |
+| The Store, and all it installs | the package's own module, the very file the phone runs |
+| About, Settings | a class of the kernel, `src/Apps/<Name>Sample.cs`, since they are about the watch |
 
-The watch has no engine for a module yet. Each sample class does what the app's module does on the phone, with values of its own where the module asks the system: About's rows on the machine are a Pixel Watch 3's data sheet and not what the kernel found, and Files shows folders and files that exist in memory only. The network is the watch's own, in About as in Settings.
+`src/Runtime/` runs the modules. It is PegasiOS's own code, taken from its repository at commit `b82b3d2`: the interpreter behind an interface ([WACS](https://github.com/kelnishi/WACS)), the functions of the system a module may import, the packages, the repository. A module has 4 MiB of memory at most, a limit to what one call may run, and reaches nothing its package does not name. One that stops leaves a screen that says why, and the watch goes on.
 
-A sample class reaches its screen the way a module does, under the names of PegasiOS's SDK, so that the same code can later run from the module:
+Four things differ from the phone:
 
-```csharp
-app.Find("memory").SetText("2048 MB");
-app.On("open", OnOpen);
-app.Find("sections-list").SetRows(rows);
-app.Find("delete-dialog").Show();
-```
+- The storage is in memory (`src/Runtime/Storage/MemoryStore.cs`), 32 MB at most. The kernel has no driver for the watch's own storage and touches nothing of it, so the apps that were installed are gone once the watch restarts.
+- The network is the watch's (`src/Runtime/Network/WatchDownloads.cs`).
+- There is no game console. A package that asks for an interface the watch does not have is not listed, which leaves the phone's games out.
+- One app is open at a time. Leaving it ends it.
+
+## The Store
+
+The Store reads `https://aura.valentin.bzh/pegasi`, the repository PegasiOS reads. A tap on an app shows its page, with a button that installs it, updates it or opens it, and Remove at the end. An app that is installed has a row in the list of the watch's apps.
+
+<p align="center">
+  <img src="images/watch-store.png" width="860" alt="The Store's list, the question before an install, the page of Files once it is installed, Files open, and its row in the list of the apps">
+</p>
+
+The download is over HTTPS, and the server's certificate is checked, its dates included. The watch's clock starts in 2018, so the watch first asks a time server for the time (`src/NetworkTime.cs`), as soon as it has an address. Without an answer the Store says that the repository did not answer.
 
 ## How the watch draws a layout
 
@@ -42,6 +48,8 @@ A layout has no coordinates. It names elements and the order they come in, and t
 | `Switch` | at the right of its row | the same |
 | `Swatches` | a grid of squares | discs, five a row, with a ring on the one chosen |
 | `ListBox` | a frame that scrolls its own rows | its rows are rows of the column, and what the phone writes at the right of a row goes on a second line |
+| `Button`, `Stack` | a button, and elements side by side or one under the other | a round-ended button in the middle of the column, which fills while an install goes; what a `Stack` holds is one under the other |
+| `TextArea` | a text the keyboard changes | the text, to read |
 | `CommandBar`, `Command` | a bar that stays at the bottom of the screen | round buttons at the bar's place in the column, each with its word under it |
 | `Dialog`, `TextField` | a box in the middle of the screen | the whole panel, with a round button that leaves and the button that goes on. A field that holds an address, a time or a date has keys under it: the digits, what separates two numbers, and one that takes a character away, or all of them when the finger stays |
 
@@ -67,10 +75,10 @@ An app that is left ends. It starts afresh the next time it is opened.
 
 Settings changes the watch's settings, which `src/WatchSettings.cs` keeps in memory until the watch restarts. Each is applied at once.
 
-The accent, as on the phone: the skin's pictures are painted in it (`src/Ui/AccentPainter.cs`, with the mask PegasiOS's skin comes with), and the shapes the watch draws take it, the ring of the face included.
+The accent, as on the phone: the skin's pictures are painted in it (`src/Ui/AccentPainter.cs`, with the mask PegasiOS's skin comes with), and the shapes the watch draws take it.
 
 <p align="center">
-  <img src="images/watch-accent.png" width="860" alt="Pink chosen in Settings, then the watch face, the list of the apps and Files in a selection, all in that accent">
+  <img src="images/watch-accent.png" width="645" alt="Pink chosen in Settings, then the list of the apps and Files in a selection, all in that accent">
 </p>
 
 The page of the network shows how the watch is on it at that moment: the network's name, or why the watch is on none, and the address, the mask, the gateway and the DNS server in use. It follows what happens while it is open. A DHCP server gives the address, asked again until one does. With the switch off, or once an address was typed, the watch takes the four set by hand, until it restarts; with the switch back on, it lets them go and asks a server again. What is no address is refused, and the watch keeps the one it has. `src/WatchNetwork.cs` does it, on a thread of its own: a screen says what it wants and never waits.
@@ -83,7 +91,7 @@ Which WiFi network the watch joins is not a setting yet: [the build says it](wif
 
 The time and the date are set by a tap on their row of Date & time, on keys that put the colon and the slashes in by themselves: `1842` is 18:42, `942` is 9:42, `26122026` is 26/12/2026. A time that is set starts its minute. What is no time or no date is refused, and the clock stays as it is. The time zone and the 24-hour clock change every clock of the watch: the face, the top of each screen, the list of the zones.
 
-`src/WatchClock.cs` is that clock. The machine's own, which Cosmos reads once at the start, is taken for UTC. On the watch it is no time at all: its firmware gives the 31st of December 2018 plus what the processor's counter counted, which goes on across a restart, so the date has to be set as well as the time. What is set by hand is a difference kept in memory. Nothing is written to the machine, so a watch that restarts has its machine's time again, in UTC, until it is set again.
+`src/WatchClock.cs` is that clock. The machine's own, which Cosmos reads once at the start, is no time at all on the watch: its firmware gives the 31st of December 2018 plus what the processor's counter counted, which goes on across a restart. So the kernel's clock is moved to the time a server of the network gives, in UTC, and the time zone is the one thing left to choose. What is set by hand stays over that. All of it is kept in memory, and nothing is written to the machine.
 
 The two switches of Personalization are the phone's, for what a watch has in place of Start. The apps of the list are in the accent, or in the three colors of the phone's tiles in turn. The face is black, or shows PegasiOS's wallpaper behind the time.
 
@@ -120,16 +128,16 @@ The serial log says what the watch shows and what an app does, and once a minute
 [GlieseOS] screen Settings
 [Settings] page personalization
 [GlieseOS] accent Pink
-[Files] open /Documents: 10
+[Store] install Files: done
 [GlieseOS] frames 237, 6648 us each
 ```
 
-An app whose code throws is ended, with the reason in the log, and the watch goes back to the list of its apps.
+The Store needs a virtual machine with a network card: `-netdev user,id=n0 -device virtio-net-device,netdev=n0`.
 
 ## What is missing
 
-- The modules. The apps' own code does not run: the sample classes stand in for it.
-- A keyboard. A dialog that asks for a name comes with one in its field. Only an address, a time and a date can be typed, on keys of their own.
-- `Button`, `Stack`, `TextArea`, `Wasm4` and `GamePad`. A layout that has one is refused by name, and the watch stays on the list of its apps. That leaves out the Store, the Task Manager, the Text Editor and the two games.
-- `onEnd` of a `ListBox`, which has an app add rows as the list nears its end, and `onOpen` of a `Screen`, which gives an app a file to open.
+- A storage that lasts. What was installed, and every setting, is gone once the watch restarts.
+- A keyboard. Only an address, a time and a date can be typed, on keys of their own. The Text Editor shows a text and writes none, and Files cannot name a folder.
+- `Wasm4` and `GamePad`, the elements of the phone's games.
+- The Store and its apps say "the phone" where they mean the watch: the words are in their modules.
 - A name longer than its row is cut, with an ellipsis.

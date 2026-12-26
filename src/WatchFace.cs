@@ -7,10 +7,9 @@ using GlieseOS.Ui;
 namespace GlieseOS;
 
 /// <summary>
-/// The watch's face: a ring in the watch's accent at the edge of the dial, and the time in its
-/// middle, with AM or PM under it on a clock of 12 hours. Behind them the dial is black, or
-/// shows a picture when the settings say so. The face covers the whole panel, and the dial is
-/// the largest circle the panel holds.
+/// The watch's face: the time in the middle of the dial, with AM or PM under it on a clock of
+/// 12 hours. Behind them the dial is black, or shows a picture when the settings say so. The
+/// face covers the whole panel, and the dial is the largest circle the panel holds.
 /// </summary>
 internal sealed class WatchFace : Container
 {
@@ -21,16 +20,11 @@ internal sealed class WatchFace : Container
     private const int ClockScale = 4;
     private const int HalfScale = 2;
 
-    /// <summary>The pixels left between the ring and the edge of the panel.</summary>
-    private const int EdgeMargin = 2;
-
-    /// <summary>The ring is one part in that many of the dial thick.</summary>
-    private const int RingPerDial = 80;
-
-    private const int MinRingThickness = 3;
-
     private static readonly Color s_background = Color.Black;
     private static readonly Color s_text = Color.White;
+
+    /// <summary>What the panel is outside the dial.</summary>
+    private readonly Color _outside;
 
     private readonly ScaledLabel _clock;
 
@@ -46,8 +40,10 @@ internal sealed class WatchFace : Container
     private int _minute = -1;
     private bool _clock24;
 
-    public WatchFace(int width, int height) : base(0, 0, width, height)
+    /// <param name="outside">What the panel is outside the dial: transparent only when something behind it covers the screen.</param>
+    public WatchFace(int width, int height, Color outside) : base(0, 0, width, height)
     {
+        _outside = outside;
         _clock = new ScaledLabel("00:00", s_text, ClockScale, 0, 0);
         AddChild(_clock);
         _half = new ScaledLabel(ClockText.Half(0), s_text, HalfScale, 0, 0)
@@ -63,6 +59,9 @@ internal sealed class WatchFace : Container
     {
         int minute = (now.Hour * 60) + now.Minute;
         bool clock24 = WatchSettings.Clock24;
+
+        // Told each time: the kit shows every child again with the face.
+        _half.Visible = !clock24;
         if (minute == _minute && clock24 == _clock24)
         {
             return;
@@ -72,7 +71,6 @@ internal sealed class WatchFace : Container
         _clock24 = clock24;
         _clock.Text = ClockText.Digits(now.Hour, now.Minute, clock24);
         _half.Text = ClockText.Half(now.Hour);
-        _half.Visible = !clock24;
 
         // Another text can have another width.
         CenterClock();
@@ -92,20 +90,16 @@ internal sealed class WatchFace : Container
         MarkDirty();
     }
 
-    /// <summary>The panel's background and the ring, under the time.</summary>
+    /// <summary>The dial's background, under the time.</summary>
     protected override void DrawBackground()
     {
         Clear(s_background);
-
-        int diameter = Math.Min(Width, Height);
-        if (_wallpaperShown && _wallpaper is not null)
+        if (_wallpaperShown)
         {
-            _wallpaper.Draw(GetBuffer());
-            ClearAroundDial(diameter / 2);
+            _wallpaper?.Draw(GetBuffer());
         }
 
-        int thickness = Math.Max(MinRingThickness, diameter / RingPerDial);
-        Shapes.DrawRing(GetBuffer(), Width / 2, Height / 2, (diameter / 2) - EdgeMargin, thickness, WatchColors.Accent);
+        ClearAroundDial(Math.Min(Width, Height) / 2);
     }
 
     private void CenterClock()
@@ -116,7 +110,7 @@ internal sealed class WatchFace : Container
         _half.Y = _clock.Y + _clock.Height;
     }
 
-    /// <summary>Puts the background back outside the dial, where the panel of a virtual machine would show the picture's corners.</summary>
+    /// <summary>Clears the panel outside the dial, the picture's corners included.</summary>
     private void ClearAroundDial(int radius)
     {
         Canvas canvas = GetBuffer();
@@ -126,8 +120,8 @@ internal sealed class WatchFace : Container
             float dy = row + 0.5f - (Height / 2f);
             float squared = (radius * radius) - (dy * dy);
             int half = squared <= 0f ? 0 : (int)MathF.Sqrt(squared);
-            canvas.DrawFilledRectangle(s_background, 0, row, middle - half, 1);
-            canvas.DrawFilledRectangle(s_background, middle + half, row, Width - middle - half, 1);
+            canvas.DrawFilledRectangle(_outside, 0, row, middle - half, 1);
+            canvas.DrawFilledRectangle(_outside, middle + half, row, Width - middle - half, 1);
         }
     }
 }
