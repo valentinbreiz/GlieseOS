@@ -5,7 +5,7 @@ The Pixel Watch 3's touch controller has drivers in the kernel, written on the d
 They read the finger on a Pixel Watch 3 of 41 mm, the one watch they were tried on. They were written from the watch's own kernel sources and are also run against a model of its hardware, on Linux and in a virtual machine. The model was written from the same documents, so it shows that the drivers hold together, not that a watch answers the way the model does: the first run on the watch stopped on a clock the model had wrong.
 
 <p align="center">
-  <img src="images/touch-bench.png" width="860" alt="The bench in a virtual machine: the face with what the drivers found, a scripted finger pressing its middle, and the list of the apps that the tap opened">
+  <img src="images/touch-bench.png" width="860" alt="The bench in a virtual machine: the face, a scripted finger pressing its middle, and the list of the apps that the tap opened">
 </p>
 
 ## The hardware
@@ -76,12 +76,12 @@ dotnet run
 **In a virtual machine.** A bench build has the models in the kernel, in the place of the registers:
 
 ```bash
-dotnet build -r linux-arm64 -p:TouchBench=true -p:TouchDiagnostics=true -p:CosmosEnableUART=true
+dotnet build -r linux-arm64 -p:TouchBench=true -p:CosmosEnableUART=true
 ```
 
 Started with `Bootloader/trees/touch-bench.dtb` as its device tree, it runs the three drivers, the pointer and the shell as on the watch. A scripted finger taps the middle of the panel, which opens the list of the apps, then drags across it. The serial log says each step.
 
-**On a watch.** `-p:TouchDiagnostics=true` alone makes a kernel for the watch that writes what the drivers found over the face, since the watch has no serial port: above the time, the first device that has no driver and why; under it, the firmware's version and range, where the finger is and how many reports were read and lost. While nothing reads, the stages the drivers went through as they started take turns with those figures. If the watch stops while the drivers start, the last line on the panel is the stage it stopped at.
+**On a watch.** A kernel built with `-p:NetworkDiagnostics=true` says what the drivers found on the watch's network, once it is on one: [the report](wifi.md#the-report) gives the devices and why one has no driver, the controller's firmware and range, where the finger is, how many reports were read and lost, and the stages the drivers went through as they started. If the watch stops while the drivers start, the last line on the panel is the stage it stopped at.
 
 ## Where the facts come from
 

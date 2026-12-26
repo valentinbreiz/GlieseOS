@@ -75,6 +75,10 @@ The accent is applied at once, as on the phone: the skin's pictures are painted 
 
 The page of the network shows how the watch is on it at that moment: the network's name, or why the watch is on none, and the address, the mask, the gateway and the DNS server in use. It follows what happens while it is open. A DHCP server gives the address, asked again until one does. With the switch off, or once an address was typed, the watch takes the four set by hand, until it restarts; with the switch back on, it lets them go and asks a server again. What is no address is refused, and the watch keeps the one it has. `src/WatchNetwork.cs` does it, on a thread of its own: a screen says what it wants and never waits.
 
+<p align="center">
+  <img src="images/watch-network.png" width="860" alt="The page of the network in a virtual machine, on the bench's made-up network: the address a server gave, the note under the rows, an address typed on the keys, and the page once it was set by hand">
+</p>
+
 Which WiFi network the watch joins is not a setting yet: [the build says it](wifi.md).
 
 The other settings are kept and shown again, and change nothing else yet. The time zone and the 24-hour clock do not move the watch's clock, which shows UTC. The tiles in the accent and the picture on Start are the phone's: the watch has neither.

@@ -72,7 +72,7 @@ A lost command does not end the start. The card is asked for up to three times, 
 
 ## What the watch read
 
-A diagnostics build writes what the drivers found over the face. The figures below are those of the start that first read groups, on Cosmos 3.0.105, before the watch had interrupts or an address. It showed `5 devices bound` (the machine, the touch bus and its controller, the SD controller, the card) and six pages of figures:
+The figures below are those a diagnostics build of that time wrote over the watch's face, a page at a time and shortened to fit. They are of the start that first read groups, on Cosmos 3.0.105, before the watch had interrupts or an address. It showed `5 devices bound` (the machine, the touch bus and its controller, the SD controller, the card) and six pages of figures:
 
 ```
 chip 4381 r1 p2 68
@@ -140,7 +140,7 @@ The first question to the card was lost on that start and answered when it was a
 
 The line that starts with `irq` is about the kernel, not the chip: its timer called back 0 times, the kit has no worker and the kernel one thread. The drivers up to the join need no interrupt. The address does, and that start had none.
 
-A later start, on a Cosmos with the changes below, showed `irq 1420 worker` and `on 18`: the timer calls back, on line 18, and the kit has its worker. On the last start the watch was on its network with an address, and another machine there pinged it: three answers of three.
+A later start, on a Cosmos with the changes below, showed `irq 1420 worker` and `on 18`: the timer calls back, on line 18, and the kit has its worker. On the last start the watch was on its network with an address, and another machine there pinged it: three answers of three. The start after that sent [its report](#the-report) to that machine over TCP, whole 21 times of 21, with no packet lost.
 
 ## What Cosmos needs
 
@@ -192,16 +192,30 @@ dotnet run
 **In a virtual machine.** A bench build has the models in the kernel, in the place of the registers:
 
 ```bash
-dotnet build -r linux-arm64 -p:WifiBench=true -p:WifiDiagnostics=true -p:CosmosEnableUART=true
+dotnet build -r linux-arm64 -p:WifiBench=true -p:NetworkDiagnostics=true -p:CosmosEnableUART=true
 ```
 
-Started with `Bootloader/trees/wifi-bench.dtb` as its device tree, it runs the two drivers as on the watch, the scan included: the model's firmware reports made-up networks, of which the scan keeps fifteen. The serial log says how each node fared, each stage the drivers named and what the models refused. With `Bootloader/trees/wifi-bench-lost.dtb`, the controller says nothing of the first question until it is reset whole, the last thing the drivers try, and its buffer holds two blocks. Built with `-p:WifiFirmware=<folder>` as well, the kernel loads the real files into the model. Without it the drivers find the chip and leave it without firmware. Built with `-p:WifiNetwork=tests/WifiBench/bench-network.txt` too, it joins the bench's own network, whose access point is a model as well, with a router behind it that gives an address and answers an echo. The part after the join needs the Cosmos above when the machine's interrupt controller is like the watch's (`-M virt,gic-version=3,its=off`).
+Started with `Bootloader/trees/wifi-bench.dtb` as its device tree, it runs the two drivers as on the watch, the scan included: the model's firmware reports made-up networks, of which the scan keeps fifteen. The serial log says how each node fared, each stage the drivers named and what the models refused. With `Bootloader/trees/wifi-bench-lost.dtb`, the controller says nothing of the first question until it is reset whole, the last thing the drivers try, and its buffer holds two blocks. Built with `-p:WifiFirmware=<folder>` as well, the kernel loads the real files into the model. Without it the drivers find the chip and leave it without firmware. Built with `-p:WifiNetwork=tests/WifiBench/bench-network.txt` too, it joins the bench's own network, whose access point is a model as well, with a router behind it that gives an address, answers an echo, then reads [the watch's report](#the-report) over TCP, which the serial log shows. The part after the join needs the Cosmos above when the machine's interrupt controller is like the watch's (`-M virt,gic-version=3,its=off`).
 
-**On a watch.** `-p:WifiDiagnostics=true -p:WifiFirmware=<folder>` makes a kernel for the watch that loads the firmware and writes what the drivers found over the face: above the time, the SD controller or the card when it has no driver, and why, or why a join failed; under it the figures above, then the networks found, the strongest first, then the last stages of the start, the last ones first, three a page. It takes the place of the touch drivers' diagnostics, which `-p:TouchDiagnostics=true` shows.
+**On a watch.** `-p:NetworkDiagnostics=true -p:WifiFirmware=<folder>` makes a kernel for the watch that loads the firmware and says what the drivers found [on the network](#the-report). It has to join one for that, with `-p:WifiNetwork` below.
 
 The folder holds `fw_bcmdhd.bin`, `bcmdhd.cal` and `bcmdhd_clm.blob`, as the watch's Wear OS has them under `/vendor/firmware/`. Google's factory image of the same build has them in its `vendor.img`. They are Broadcom's: they are not in this repository, and a kernel built with them carries them.
 
 With `-p:WifiNetwork=<file>` as well, the kernel joins a network at its start. The file is text, with a line `ssid=` and a line `passphrase=`. A kernel built so holds the passphrase in clear: it is for the watch of whoever owns the network, and the file stays out of the repository. A build that is not told joins nothing.
+
+### The report
+
+The watch has no serial port. A kernel built with `-p:NetworkDiagnostics=true` listens on port 2323, and sends a report of what its drivers found to whoever connects, as text, then closes the connection:
+
+```bash
+nc <the watch's address> 2323
+```
+
+Settings shows the address. The report has a part for the devices and why one has no driver, the kernel's timer and threads, the network, the [touchscreen](touch.md), the chip and its firmware, the scan with the networks heard, the join, the frames, the card's bus, and the stages the drivers named as they started. Its last line is `end`: without it the report was cut. It is made when a connection comes, so another connection reads newer figures. The watch reads nothing of what it is sent.
+
+Anyone on the network can read it. It holds the names of the networks heard and no passphrase. A build that is not told listens on nothing.
+
+A watch that is on no network cannot say it there: Settings shows why it is not. If it stops while the drivers start, the last line on the panel is the stage it stopped at.
 
 ## Where the facts come from
 
