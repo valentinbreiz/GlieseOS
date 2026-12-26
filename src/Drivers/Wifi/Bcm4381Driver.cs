@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using Cosmos.Kernel.HAL.DriverKit;
+using Cosmos.Kernel.System.Network;
 using GlieseOS.Drivers.Sdio;
 
 namespace GlieseOS.Drivers.Wifi;
@@ -10,7 +11,9 @@ namespace GlieseOS.Drivers.Wifi;
 /// yet: it reaches the chip behind its SDIO card and reads what it is, gives it the
 /// firmware the build holds, asks the firmware what it is and which address it has, has it
 /// look once for the networks around, and joins the one the build names when it names one
-/// (<see cref="Bcm4381"/>). Nothing is given an address on that network yet.
+/// (<see cref="Bcm4381"/>). The chip is then the kernel's network card
+/// (<see cref="WifiInterface"/>); who asks for an address on that network is not the
+/// driver's to say.
 /// <see cref="Probe"/> runs in thread context.
 /// </summary>
 [Driver]
@@ -24,7 +27,7 @@ internal sealed class Bcm4381Driver : Driver
     /// <inheritdoc/>
     public override ReadOnlySpan<DeviceMatch> Matches => _matches;
 
-    /// <summary>Reaches the chip, reads what it is, starts its firmware, looks for networks and joins the build's.</summary>
+    /// <summary>Reaches the chip, reads what it is, starts its firmware, looks for networks joins the build's and gives the kernel its card.</summary>
     /// <param name="binding">The card's node and the kit's facilities for it.</param>
     /// <returns>Bound when it is the watch's chip, whatever its firmware does; failed with the step that did not pass.</returns>
     public override ProbeResult Probe(DeviceBinding binding)
@@ -78,8 +81,17 @@ internal sealed class Bcm4381Driver : Driver
         if (failure is not null)
         {
             host.Stage($"join: {failure}");
+            return ProbeResult.Bound;
         }
 
+        if (!NetworkManager.IsEnabled)
+        {
+            host.Stage("net: network support is compiled out");
+            return ProbeResult.Bound;
+        }
+
+        failure = WifiInterface.Publish(binding, chip, chip.Station!, host);
+        host.Stage(failure is null ? "net: the kernel's card" : $"net: {failure}");
         return ProbeResult.Bound;
     }
 }

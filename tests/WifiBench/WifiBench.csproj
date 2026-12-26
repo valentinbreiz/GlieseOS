@@ -49,15 +49,18 @@
     <Compile Include="..\..\src\Drivers\Wifi\BcmScan.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Wifi\BcmSettings.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Wifi\BcmStation.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Wifi\PacketTaker.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Wifi\WifiFirmware.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Wifi\WifiJoinStep.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Wifi\WifiKnownNetwork.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Wifi\WifiNetwork.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Wifi\WifiNetworkFile.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Wifi\WifiOutgoing.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Wifi\Wpa\*.cs" Link="Drivers\Wpa\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\BenchLedger.cs" Link="Models\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\ModelAccessPoint.cs" Link="Models\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\ModelNetwork.cs" Link="Models\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Bench\Models\ModelRouter.cs" Link="Models\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\PinControllerModel.cs" Link="Models\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\SdccClockModel.cs" Link="Models\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\SdControllerModel.cs" Link="Models\%(Filename)%(Extension)" />

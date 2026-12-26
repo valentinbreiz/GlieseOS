@@ -25,7 +25,8 @@ namespace GlieseOS;
 /// got, the events, the exchange of keys, what the network then broadcast), a page on the
 /// bus (what got the card's first question answered, and what the controller read before
 /// anything was written to it), a page on the frames (the groups the firmware sent and the
-/// frames in them, what was dropped and of which kind), in a build that reads the interrupt
+/// frames in them, what was dropped and of which kind), a page on the network (the address
+/// the watch was given, what the gateway answered, the packets), in a build that reads the interrupt
 /// controller (<c>-p:InterruptProbe=true</c>) five pages on what it held, the networks
 /// the scan found, the strongest first, three a page, then the last stages the drivers
 /// named as they started, the last ones first, three lines a page: a stage too long for
@@ -46,8 +47,8 @@ internal sealed class WifiDiagnostics : FaceDiagnostics
     private const int ControllerPages = 0;
 #endif
 
-    /// <summary>The pages of figures before the networks: the chip and its card, the firmware, its radio, the join, the bus, the frames, then the interrupt controller's.</summary>
-    private const int DriverPages = 6;
+    /// <summary>The pages of figures before the networks: the chip and its card, the firmware, its radio, the join, the bus, the frames, the network, then the interrupt controller's.</summary>
+    private const int DriverPages = 7;
     private const int FigurePages = DriverPages + ControllerPages;
 
     /// <summary>The networks a page holds, and the most pages of them and of stages that are shown.</summary>
@@ -170,6 +171,12 @@ internal sealed class WifiDiagnostics : FaceDiagnostics
             return;
         }
 
+        if (page == 6)
+        {
+            DrawNetwork(screen, chip?.Station, under);
+            return;
+        }
+
 #if INTERRUPT_PROBE
         if (page >= DriverPages)
         {
@@ -266,6 +273,32 @@ internal sealed class WifiDiagnostics : FaceDiagnostics
         DrawLine(screen, keys is null ? "no keys asked" : $"key {keys.Firsts}/{keys.Thirds} out {station.KeyMessagesSent} port {YesNo(station.PortIsOpen)}", under);
         under += LineHeight;
         DrawLine(screen, $"rx {station.PacketsAfterKeys} arp {station.AddressQuestions} ip {station.InternetPackets} {station.LinkSignal}", under);
+    }
+
+    /// <summary>The page on the network: how far the watch got and how many times it asked, its address, the gateway and what an echo from it took, and the packets sent, handed to the kernel and lost.</summary>
+    private void DrawNetwork(Canvas screen, BcmStation? station, int under)
+    {
+        string state = WatchNetwork.State switch
+        {
+            WatchNetworkState.NoCard => "no card",
+            WatchNetworkState.Off => "off",
+            WatchNetworkState.Asking => "asking",
+            WatchNetworkState.NoAddress => "no address",
+            _ => "on",
+        };
+        DrawLine(screen, $"net {state} try {WatchNetwork.Asked}", under);
+        under += LineHeight;
+        DrawLine(screen, WatchNetwork.Address.Length == 0 ? "no address" : $"ip {WatchNetwork.Address}", under);
+        under += LineHeight;
+        string echo = WatchNetwork.EchoMilliseconds switch
+        {
+            -2 => "not asked",
+            -1 => "no echo",
+            int milliseconds => $"{milliseconds} ms",
+        };
+        DrawLine(screen, WatchNetwork.Gateway.Length == 0 ? "no gateway" : $"gw {WatchNetwork.Gateway} {echo}", under);
+        under += LineHeight;
+        DrawLine(screen, station is null ? "no packets" : $"out {station.PacketsSent} in {station.PacketsHanded} lost {station.PacketsLost}", under);
     }
 
     /// <summary>

@@ -101,6 +101,23 @@ internal sealed class WifiBenchDriver : Driver
         Write($"violations {ledger.Violations.Count}");
     }
 
+    /// <summary>Writes to the kernel's log what the models refused in all, once the kernel has an address on their network.</summary>
+    public static void ReportNetwork()
+    {
+        BenchLedger? ledger = s_ledger;
+        if (ledger is null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < ledger.Violations.Count; i++)
+        {
+            Write($"on the network, refused {ledger.Violations[i]}");
+        }
+
+        Write($"on the network, refused in all {ledger.Violations.Count}");
+    }
+
     /// <summary>Publishes the WiFi chip's bus over the models. Thread context.</summary>
     public override ProbeResult Probe(DeviceBinding binding)
     {

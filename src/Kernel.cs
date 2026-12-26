@@ -17,7 +17,8 @@ namespace GlieseOS;
 /// <para>
 /// The pointer is the finger on the watch, whose touchscreen has drivers of its own on
 /// Cosmos's driver kit (src/Drivers), and a mouse on a machine that has one. The watch's WiFi
-/// chip has drivers there too, which find it and go no further yet.
+/// chip has drivers there too, which join the network the build names; a thread then asks
+/// for an address on it (<see cref="WatchNetwork"/>).
 /// </para>
 /// </summary>
 public class Kernel : Sys.Kernel
@@ -91,6 +92,7 @@ public class Kernel : Sys.Kernel
 #if WIFI_BENCH
             Drivers.Bench.WifiBenchDriver.Report();
 #endif
+            WatchNetwork.Start();
 
             Log.WriteString("[GlieseOS] panel ");
             Log.WriteNumber(canvas.Width);

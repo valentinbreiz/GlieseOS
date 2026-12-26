@@ -5,7 +5,7 @@
     <!-- A mouse stands in for the finger on a machine that has one (src/TouchPointer.cs): the
          virtual machine, started with -device virtio-mouse-device. The watch has none. -->
     <CosmosEnableMouse>true</CosmosEnableMouse>
-    <CosmosEnableNetwork>false</CosmosEnableNetwork>
+    <CosmosEnableNetwork>true</CosmosEnableNetwork>
     <CosmosEnablePci>false</CosmosEnablePci>
     <!-- Off: on ARM64 Cosmos writes its serial log to a PL011 at the address QEMU's virt
          machine has one, and the watch is not that machine. A build for the virtual machine

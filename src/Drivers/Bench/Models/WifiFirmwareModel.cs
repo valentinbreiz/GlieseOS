@@ -13,7 +13,8 @@ namespace GlieseOS.Drivers.Bench;
 /// hears (<see cref="ModelNetwork"/>), and how a join goes. Once it is on an access point,
 /// it carries the messages of the exchange of keys to it and back
 /// (<see cref="ModelAccessPoint"/>), takes the keys, and then gives the host what the
-/// network broadcasts when those keys are the access point's.
+/// network broadcasts when those keys are the access point's. From then on it carries the
+/// host's packets to a router and back (<see cref="ModelRouter"/>).
 /// <para>
 /// It is not the firmware: it runs no code of it. It starts when the memory holds what a
 /// firmware needs to (the word at address 0 that the memory starts with, and settings under
@@ -170,6 +171,7 @@ internal sealed class WifiFirmwareModel
     {
         _ledger = ledger;
         _bus = bus;
+        Router = new ModelRouter(ledger);
         AccessPoint = new ModelAccessPoint(ledger);
     }
 
@@ -924,7 +926,60 @@ internal sealed class WifiFirmwareModel
         Control(data.AsSpan(offset, length - offset));
     }
 
-    /// <summary>A network packet from the host: only the messages of the exchange of keys, to the access point the firmware is on, are known here.</summary>
+    /// <summary>What is behind its access points.</summary>
+    public ModelRouter Router { get; }
+
+    /// <summary>The network's packets it took from the host, and the key of what is broadcast changed under way: how many times the host gave one that is the access point's.</summary>
+    public int NetworkPackets { get; private set; }
+
+    public int BroadcastKeysChanged { get; private set; }
+
+    /// <summary>A packet of the network's reaches the host.</summary>
+    /// <param name="packet">The packet, from the address it goes to.</param>
+    public void FromNetwork(ReadOnlySpan<byte> packet)
+    {
+        Soon(Packet((ushort)((packet[12] << 8) | packet[13]), packet.Slice(14).ToArray(), packet.Slice(6, 6).ToArray(), packet.Slice(0, 6).ToArray()), DataKind);
+    }
+
+    /// <summary>The access point changes the key of what it broadcasts, and says so to the station.</summary>
+    /// <param name="message">The message in the place of the access point's own; null for that one.</param>
+    public void ChangeBroadcastKey(byte[]? message = null)
+    {
+        Soon(FromAccessPoint(JoinedTo!, message ?? AccessPoint.GroupMessage()), DataKind);
+    }
+
+    /// <summary>The access point lets the station go.</summary>
+    public void LetGo()
+    {
+        Soon(EventPacket(DeauthenticatedByThem, Success, 2, 0, JoinedTo!.Address, []), EventKind);
+        Soon(EventPacket(Link, Success, 2, 0, JoinedTo.Address, []), EventKind);
+    }
+
+    /// <summary>A packet of the station's for the network, which only a station with its keys in and its port open sends.</summary>
+    private void TakeNetworkPacket(ReadOnlySpan<byte> packet, byte priority)
+    {
+        NetworkPackets++;
+        if (!PortIsOpen || !KeysAreRight || priority != 0 || packet.Length > 1514 || !packet.Slice(6, 6).SequenceEqual(Address))
+        {
+            _ledger.Violation($"wifi firmware: a packet of {packet.Length} bytes for the network with priority {priority}, before the port is open, too long or from another station");
+            return;
+        }
+
+        byte[]? answer = Router.Take(packet);
+        if (answer is not null)
+        {
+            FromNetwork(answer);
+        }
+
+        // It says in its frames how many more it takes: with nothing else to say when the
+        // host has sent all it may, it sends one with nothing after its header.
+        if ((byte)(_granted - _hostCount) <= 1)
+        {
+            Give(DataKind, []);
+        }
+    }
+
+    /// <summary>A network packet from the host: a message of the exchange of keys to the access point the firmware is on, or a packet for the network behind it.</summary>
     private void TakePacket(ReadOnlySpan<byte> content)
     {
         PacketsTaken++;
@@ -937,7 +992,13 @@ internal sealed class WifiFirmwareModel
 
         ReadOnlySpan<byte> packet = content.Slice(4);
         int type = (packet[12] << 8) | packet[13];
-        if (on is null || type != KeyPacket || !packet.Slice(0, 6).SequenceEqual(on.Address) || !packet.Slice(6, 6).SequenceEqual(Address))
+        if (on is not null && type != KeyPacket)
+        {
+            TakeNetworkPacket(packet, content[1]);
+            return;
+        }
+
+        if (on is null || !packet.Slice(0, 6).SequenceEqual(on.Address) || !packet.Slice(6, 6).SequenceEqual(Address))
         {
             _ledger.Violation($"wifi firmware: a packet of type {type:X} sent {(on is null ? "with no access point" : "that is not from the station to its access point")}");
             return;
@@ -2084,6 +2145,11 @@ internal sealed class WifiFirmwareModel
             byte[] sequence = AccessPoint.GroupSequence;
             uint high = ((uint)sequence[5] << 24) | ((uint)sequence[4] << 16) | ((uint)sequence[3] << 8) | sequence[2];
             _groupIn = index == (uint)AccessPoint.GroupIndex && bytes.SequenceEqual(AccessPoint.GroupKey) && Load(key, 140) == high && key[144] == sequence[0] && key[145] == sequence[1];
+        }
+
+        if (forAll && _trafficSent && _groupIn)
+        {
+            BroadcastKeysChanged++;
         }
 
         if (_pairwiseIn && _groupIn && !_trafficSent)
