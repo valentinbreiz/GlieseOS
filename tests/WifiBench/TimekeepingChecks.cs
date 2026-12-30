@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
+using Aura.UI.Touch;
 using GlieseOS.Timekeeping;
-using GlieseOS.Ui.Blocks;
 
 namespace GlieseOS.Tests;
 

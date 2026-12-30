@@ -1,5 +1,6 @@
 using System.Collections.Generic;
-using GlieseOS.Layout;
+using Aura.UI.Touch;
+using Aura.UI.Touch.Layout;
 using GlieseOS.Timekeeping;
 
 namespace GlieseOS.Apps.Clock;
@@ -96,7 +97,7 @@ internal sealed class ClockApp : IWatchApp
         _shown = null;
         _summaries.Clear();
         FillParts();
-        _app?.Find("parts").Show();
+        _app?.Find("parts").SetShown(true);
         _app?.Log("page parts");
     }
 
@@ -128,7 +129,7 @@ internal sealed class ClockApp : IWatchApp
             rows.Add(new ListRow(RowIcon.None, _parts[i].Title, _summaries[i], string.Empty));
         }
 
-        WatchElement? list = _app?.Find("parts-list");
+        LayoutElement? list = _app?.Find("parts-list");
         list?.SetRows(rows);
     }
 }

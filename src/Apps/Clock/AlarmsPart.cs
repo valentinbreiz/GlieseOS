@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using GlieseOS.Layout;
+using Aura.UI.Touch;
+using Aura.UI.Touch.Layout;
 using GlieseOS.Timekeeping;
-using GlieseOS.Ui.Blocks;
 
 namespace GlieseOS.Apps.Clock;
 
@@ -14,8 +14,6 @@ internal sealed class AlarmsPart : ClockPart
     /// <summary>What the field of a new alarm shows while nothing is typed.</summary>
     private const string TimeHint = "07:00";
 
-    private readonly AppHost _app;
-
     /// <summary>The alarm whose page is shown, null on the list.</summary>
     private Alarm? _alarm;
     private bool _onDays;
@@ -24,18 +22,15 @@ internal sealed class AlarmsPart : ClockPart
 
     public AlarmsPart(AppHost app) : base(app)
     {
-        _app = app;
         Element("alarm-field").Keys = FieldKeys.Time;
         app.On("add-alarm", () => AskTime(null));
         app.On("edit-alarm", () => AskTime(_alarm));
         app.On("set-alarm", OnTime);
-        app.On("open-alarm", OnOpen);
-        app.On("turn-row", OnTurnRow);
         app.On("turn-alarm", OnTurn);
         app.On("delete-alarm", OnDelete);
         app.On("deleted-alarm", OnDeleted);
         app.On("edit-days", ShowDays);
-        app.On("every-day", () => SetDays(Element("every-day").Checked ? AlarmDays.EveryDay : AlarmDays.None));
+        app.On("every-day", () => SetDays(Element("every-day").IsChecked ? AlarmDays.EveryDay : AlarmDays.None));
         for (int i = 0; i < DaysInWeek; i++)
         {
             AlarmDays day = Alarm.DayAt(i);
@@ -98,11 +93,14 @@ internal sealed class AlarmsPart : ClockPart
         for (int i = 0; i < alarms.Count; i++)
         {
             Alarm alarm = alarms[i];
-            SwitchElement control = new(_app, alarm.On, "turn-row");
-            rows.Add(new CardRow(_app, SnoozedText(alarm) ?? alarm.DaysText(), Timekeeper.TimeOf(alarm), control, "open-alarm"));
+            Switch control = new(alarm.On)
+            {
+                Changed = OnTurnRow
+            };
+            rows.Add(new CardRow(SnoozedText(alarm) ?? alarm.DaysText(), Timekeeper.TimeOf(alarm), control, OnOpen));
         }
 
-        ((CardBlock)Element("alarms-card")).SetRows(rows);
+        Element("alarms-card").SetCardRows(rows);
         Element("alarms-none").SetText(alarms.Count == 0 ? "No alarm yet." : string.Empty);
     }
 
@@ -143,7 +141,7 @@ internal sealed class AlarmsPart : ClockPart
     {
         Element("alarm-time").SetText(Timekeeper.TimeOf(alarm));
         Element("alarm-days").SetText(alarm.DaysText());
-        Element("alarm-on").Checked = alarm.On;
+        Element("alarm-on").IsChecked = alarm.On;
 
         DateTime now = WatchClock.Now;
         string note = SnoozedText(alarm) is string snoozed ? $"{snoozed}." : "It is off.";
@@ -161,7 +159,7 @@ internal sealed class AlarmsPart : ClockPart
     {
         if (_alarm is not null)
         {
-            Turn(_alarm, Element("alarm-on").Checked);
+            Turn(_alarm, Element("alarm-on").IsChecked);
             FillAlarm(_alarm);
         }
     }
@@ -177,10 +175,10 @@ internal sealed class AlarmsPart : ClockPart
     private void AskTime(Alarm? alarm)
     {
         _alarm = alarm;
-        WatchElement field = Element("alarm-field");
+        LayoutElement field = Element("alarm-field");
         field.SetText(string.Empty);
         field.Hint = alarm is null ? TimeHint : ClockText.Digits(alarm.Minutes / 60, alarm.Minutes % 60, true);
-        Element("alarm-dialog").Show();
+        Element("alarm-dialog").SetShown(true);
     }
 
     private void OnTime()
@@ -222,7 +220,7 @@ internal sealed class AlarmsPart : ClockPart
         if (_alarm is not null)
         {
             Element("delete-dialog").SetText($"The alarm of {Timekeeper.TimeOf(_alarm)}.");
-            Element("delete-dialog").Show();
+            Element("delete-dialog").SetShown(true);
         }
     }
 
@@ -259,10 +257,10 @@ internal sealed class AlarmsPart : ClockPart
     private void FillDays()
     {
         AlarmDays days = _alarm?.Days ?? AlarmDays.None;
-        Element("every-day").Checked = days == AlarmDays.EveryDay;
+        Element("every-day").IsChecked = days == AlarmDays.EveryDay;
         for (int i = 0; i < DaysInWeek; i++)
         {
-            Element($"day-{i}").Checked = (days & Alarm.DayAt(i)) != 0;
+            Element($"day-{i}").IsChecked = (days & Alarm.DayAt(i)) != 0;
         }
     }
 

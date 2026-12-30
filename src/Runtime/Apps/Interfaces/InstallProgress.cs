@@ -1,7 +1,6 @@
 using System;
 using System.Diagnostics;
-
-using GlieseOS.Layout;
+using Aura.UI.Touch.Layout;
 
 namespace GlieseOS.Runtime.Apps.Interfaces;
 
@@ -22,25 +21,25 @@ internal sealed class InstallProgress
 
     private const int Whole = 100;
 
-    private readonly WatchElement _button;
+    private readonly LayoutElement _button;
     private readonly Action _showFrame;
 
     /// <summary>What the button shows, in hundredths. It only grows.</summary>
-    private int _shown = WatchElement.NoProgress;
+    private int _shown = LayoutElement.NoProgress;
 
     /// <summary>When the last frame was shown, in Stopwatch ticks.</summary>
     private long _lastFrame;
 
     /// <param name="button">The element that shows the progress.</param>
     /// <param name="showFrame">Puts the screen on the panel as it is now.</param>
-    public InstallProgress(WatchElement button, Action showFrame)
+    public InstallProgress(LayoutElement button, Action showFrame)
     {
         _button = button;
         _showFrame = showFrame;
     }
 
     /// <summary>The install is that far, in hundredths.</summary>
-    /// <exception cref="AppException">The element is not one that shows a progress.</exception>
+    /// <exception cref="LayoutException">The element is not one that shows a progress.</exception>
     public void Report(int hundredths)
     {
         if (hundredths <= _shown)
@@ -51,7 +50,7 @@ internal sealed class InstallProgress
         // The first frame and the last are always shown: that it started, and that it is done.
         long now = Stopwatch.GetTimestamp();
         bool due = (now - _lastFrame) * 1000 / Stopwatch.Frequency >= FramePeriod;
-        if (_shown != WatchElement.NoProgress && hundredths < Whole && !due)
+        if (_shown != LayoutElement.NoProgress && hundredths < Whole && !due)
         {
             return;
         }
@@ -67,10 +66,10 @@ internal sealed class InstallProgress
     /// <summary>The install is over: the button is a button again.</summary>
     public void End()
     {
-        if (_shown != WatchElement.NoProgress)
+        if (_shown != LayoutElement.NoProgress)
         {
-            _shown = WatchElement.NoProgress;
-            _button.SetProgress(WatchElement.NoProgress);
+            _shown = LayoutElement.NoProgress;
+            _button.SetProgress(LayoutElement.NoProgress);
         }
     }
 }

@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
-using GlieseOS.Layout;
+using Aura.UI.Touch;
 using GlieseOS.Timekeeping;
-using GlieseOS.Ui.Blocks;
 
 namespace GlieseOS.Apps.Clock;
 
@@ -10,8 +9,6 @@ namespace GlieseOS.Apps.Clock;
 internal sealed class WorldPart : ClockPart
 {
     private const int MinutesInHour = 60;
-
-    private readonly AppHost _app;
 
     /// <summary>The cities of the page that adds one, in the order of its rows.</summary>
     private List<WorldCity> _others = [];
@@ -24,10 +21,8 @@ internal sealed class WorldPart : ClockPart
 
     public WorldPart(AppHost app) : base(app)
     {
-        _app = app;
         app.On("add-city", OnAdd);
         app.On("choose-city", OnChoose);
-        app.On("ask-city", OnAsk);
         app.On("removed-city", OnRemoved);
     }
 
@@ -74,10 +69,10 @@ internal sealed class WorldPart : ClockPart
         for (int i = 0; i < cities.Count; i++)
         {
             string time = TimeIn(cities[i], out string day);
-            rows.Add(new CardRow(_app, $"{cities[i].Name}, {Difference(cities[i])}", $"{time}{day}", null, "ask-city"));
+            rows.Add(new CardRow($"{cities[i].Name}, {Difference(cities[i])}", $"{time}{day}", null, OnAsk));
         }
 
-        ((CardBlock)Element("cities-card")).SetRows(rows);
+        Element("cities-card").SetCardRows(rows);
         Element("world-note").SetText($"The watch is on {ClockText.Offset(WatchSettings.TimeOffset)}, the time zone of Settings.");
     }
 
@@ -122,7 +117,7 @@ internal sealed class WorldPart : ClockPart
         {
             _asked = cities[index];
             Element("city-dialog").SetText($"{_asked.Name}, from the cities shown.");
-            Element("city-dialog").Show();
+            Element("city-dialog").SetShown(true);
         }
     }
 

@@ -1,6 +1,6 @@
-using System.Drawing;
+using System;
+using Aura.UI.Touch;
 using Cosmos.Kernel.System.Diagnostics;
-using GlieseOS.Ui;
 
 namespace GlieseOS;
 
@@ -18,19 +18,7 @@ namespace GlieseOS;
 /// </summary>
 internal static class WatchSettings
 {
-    // PegasiOS's accents (src/PegasiOS/Settings/Accent.cs), in its order: the name of each, its
-    // color and the color it lights up to under the finger, as 0xRRGGBB. The skin is drawn in
-    // the first.
-    private static readonly string[] s_accentNames = ["Blue", "Teal", "Green", "Lime", "Amber", "Orange", "Red", "Pink", "Purple", "Slate"];
-
-    private static readonly int[] s_accentColors = [0x2F8FE8, 0x1E9FA8, 0x2EA87E, 0x6FA83A, 0xD9A21B, 0xD97A2B, 0xD25252, 0xD6559A, 0x8A5CD6, 0x5B6B8A];
-
-    private static readonly int[] s_accentPressedColors = [0x7CC4FF, 0x78C5CB, 0x82CBB2, 0xA9CB89, 0xE8C776, 0xE8AF80, 0xE49797, 0xE699C2, 0xB99DE6, 0x9DA6B9];
-
-    /// <summary>How many accents the watch can take.</summary>
-    public static int AccentCount => s_accentNames.Length;
-
-    /// <summary>The watch's accent, as its place among the accents.</summary>
+    /// <summary>The watch's accent, as its place in <see cref="Aura.UI.Touch.Accent.Palette"/>.</summary>
     public static int Accent { get; private set; }
 
     /// <summary>Whether every app of the list is in the accent. They take three colors in turn otherwise.</summary>
@@ -48,42 +36,33 @@ internal static class WatchSettings
     /// <summary>How the watch takes its network address. What it has is <see cref="WatchNetwork.Status"/>'s to say.</summary>
     public static AddressSettings Address { get; private set; } = AddressSettings.Default;
 
-    /// <summary>The name of an accent, empty when the watch has none at that place.</summary>
-    public static string AccentName(int index)
-    {
-        return index >= 0 && index < s_accentNames.Length ? s_accentNames[index] : string.Empty;
-    }
-
-    /// <summary>The color of an accent, as 0xRRGGBB.</summary>
-    public static int AccentColor(int index)
-    {
-        return s_accentColors[index];
-    }
-
     /// <summary>
     /// Gives the watch another accent: the skin is painted in it, and what is drawn from now
     /// on has it. The watch keeps the accent it had when the skin could not be painted.
     /// </summary>
     public static void SetAccent(int index)
     {
-        if (index < 0 || index >= s_accentNames.Length || index == Accent)
+        if (index < 0 || index >= Aura.UI.Touch.Accent.Palette.Length || index == Accent)
         {
             return;
         }
 
-        int rgb = s_accentColors[index];
-        int pressedRgb = s_accentPressedColors[index];
-        if (!WatchSkin.UseAccent(rgb, pressedRgb))
+        Aura.UI.Touch.Accent accent = Aura.UI.Touch.Accent.Palette[index];
+        try
         {
+            TouchSkin.UseAccent(accent);
+        }
+        catch (Exception ex)
+        {
+            Log.WriteString("[GlieseOS] accent failed: ");
+            Log.WriteString(ex.Message);
+            Log.WriteString("\n");
             return;
         }
 
         Accent = index;
-        WatchColors.Accent = ToColor(rgb);
-        WatchColors.AccentLight = ToColor(pressedRgb);
-
         Log.WriteString("[GlieseOS] accent ");
-        Log.WriteString(s_accentNames[index]);
+        Log.WriteString(accent.Name);
         Log.WriteString("\n");
     }
 
@@ -134,10 +113,5 @@ internal static class WatchSettings
     {
         Address = address;
         WatchNetwork.Use(address);
-    }
-
-    private static Color ToColor(int rgb)
-    {
-        return Color.FromArgb(0xFF, (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
     }
 }

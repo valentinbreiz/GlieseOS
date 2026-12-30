@@ -5,13 +5,17 @@
        It compiles the files of the kernel that talk to hardware through IRegisters, and the
        models of src/Drivers/Bench/Models they need. What needs Cosmos's driver kit (the
        Driver classes) is not here: the kernel's own bench build runs it in a virtual machine.
-       The checks, the time and the log are the touch bench's. -->
+       The checks, the time and the log are the touch bench's. What the keys of a field type is
+       the UI kit's, checked here with the texts the watch reads from it. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <RootNamespace>GlieseOS.Tests</RootNamespace>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!-- The sources of the UI kit, whose clone is next to this repository as for the kernel. A clone
+         somewhere else: -p:AuraUISources=<path to src/Aura.UI>. -->
+    <AuraUISources Condition="'$(AuraUISources)' == ''">$(MSBuildThisFileDirectory)../../../Aura.UI/src/Aura.UI</AuraUISources>
   </PropertyGroup>
 
   <ItemGroup>
@@ -22,8 +26,8 @@
     <Compile Include="..\..\src\AddressSettings.cs" Link="Settings\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\ClockText.cs" Link="Settings\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\WatchBatteryStatus.cs" Link="Settings\%(Filename)%(Extension)" />
-    <Compile Include="..\..\src\Ui\Blocks\FieldKeys.cs" Link="Settings\%(Filename)%(Extension)" />
-    <Compile Include="..\..\src\Ui\Blocks\KeyedText.cs" Link="Settings\%(Filename)%(Extension)" />
+    <Compile Include="$(AuraUISources)/Touch/FieldKeys.cs" Link="Settings\%(Filename)%(Extension)" />
+    <Compile Include="$(AuraUISources)/Touch/KeyedText.cs" Link="Settings\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Runtime\Storage\*.cs" Link="Storage\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Timekeeping\*.cs" Exclude="..\..\src\Timekeeping\Timekeeper.cs" Link="Timekeeping\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Fractals\*.cs" Exclude="..\..\src\Fractals\FractalShow.cs" Link="Fractals\%(Filename)%(Extension)" />

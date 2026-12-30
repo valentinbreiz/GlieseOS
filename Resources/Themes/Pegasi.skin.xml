@@ -150,7 +150,7 @@
       <region source="controls" hplacement="right" vplacement="bottom" x="491" y="139" w="19" h="19" />
     </frame>
 
-    <!-- NavigationButton: what lights up under the finger, and the two glyphs -->
+    <!-- NavigationBar: what lights up under the finger, and the glyphs of its two buttons -->
     <frame name="button.navigation.pressed">
       <region source="controls" hplacement="left" vplacement="top" x="156" y="212" w="17" h="17" />
       <region source="controls" hplacement="stretch" vplacement="top" x="173" y="212" w="2" h="17" />

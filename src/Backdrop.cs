@@ -1,7 +1,8 @@
 using System.Drawing;
+using Aura.UI;
 using Aura.UI.Components;
 
-namespace GlieseOS.Ui;
+namespace GlieseOS;
 
 /// <summary>
 /// What is around the watch's panel on a screen larger than it, a virtual machine's for one:
@@ -36,6 +37,6 @@ internal sealed class Backdrop : Component
     public override void Draw()
     {
         Clear(Color.Black);
-        Shapes.DrawRing(GetBuffer(), _centerX, _centerY, _radius + LineGap + LineThickness, LineThickness, s_line);
+        SoftShapes.DrawRing(GetBuffer(), _centerX, _centerY, _radius + LineGap + LineThickness, LineThickness, s_line);
     }
 }

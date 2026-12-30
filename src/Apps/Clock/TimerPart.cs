@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using GlieseOS.Layout;
+using Aura.UI.Touch;
+using Aura.UI.Touch.Layout;
 using GlieseOS.Timekeeping;
-using GlieseOS.Ui.Blocks;
 
 namespace GlieseOS.Apps.Clock;
 
@@ -78,11 +78,11 @@ internal sealed class TimerPart : ClockPart
         CountdownTimer timer = Timekeeper.Timer;
         _state = timer.State;
         bool idle = _state == TimerState.Idle;
-        Set("timer-other", idle);
-        Set("timer-lengths", idle);
-        Set("timer-go", !idle);
-        Set("timer-more", !idle);
-        Set("timer-cancel", !idle);
+        Element("timer-other").SetShown(idle);
+        Element("timer-lengths").SetShown(idle);
+        Element("timer-go").SetShown(!idle);
+        Element("timer-more").SetShown(!idle);
+        Element("timer-cancel").SetShown(!idle);
         Element("timer-go").SetText(_state == TimerState.Paused ? "Resume" : "Pause");
         Element("timer-note").SetText(idle ? string.Empty : $"of {DurationText.InWords(timer.Length / Millisecond)}");
         FillLeft();
@@ -93,21 +93,9 @@ internal sealed class TimerPart : ClockPart
         Element("timer-left").SetText(_state == TimerState.Idle ? string.Empty : DurationText.Left(Timekeeper.Timer.Left(Timekeeper.Milliseconds)));
     }
 
-    private void Set(string id, bool shown)
-    {
-        if (shown)
-        {
-            Element(id).Show();
-        }
-        else
-        {
-            Element(id).Hide();
-        }
-    }
-
     private void OnLength()
     {
-        WatchElement lengths = Element("timer-lengths");
+        LayoutElement lengths = Element("timer-lengths");
         int index = lengths.SelectedIndex;
         lengths.SelectedIndex = -1;
         if (index >= 0 && index < s_lengths.Length)
@@ -118,10 +106,10 @@ internal sealed class TimerPart : ClockPart
 
     private void OnEdit()
     {
-        WatchElement field = Element("timer-field");
+        LayoutElement field = Element("timer-field");
         field.SetText(string.Empty);
         field.Hint = "0:00";
-        Element("timer-dialog").Show();
+        Element("timer-dialog").SetShown(true);
     }
 
     private void OnTyped()
@@ -147,7 +135,7 @@ internal sealed class TimerPart : ClockPart
         Log($"timer of {DurationText.InWords(seconds)} started");
 
         // The page is shown from its top, where the time is: the length tapped can be far down its list.
-        ((PageElement)Element("timer")).Scroll = 0;
+        Element("timer").ScrollToTop();
         Open();
     }
 

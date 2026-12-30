@@ -3,17 +3,16 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using Aura.UI;
+using Aura.UI.Touch;
+using Aura.UI.Touch.Layout;
 using Cosmos.Kernel.System.Diagnostics;
 using Cosmos.Kernel.System.Graphics;
 using GlieseOS.Apps;
 using GlieseOS.Apps.Clock;
-using GlieseOS.Layout;
 using GlieseOS.Runtime.Apps;
 using GlieseOS.Runtime.Packages;
 using GlieseOS.Runtime.Processes;
 using GlieseOS.Timekeeping;
-using GlieseOS.Ui;
-using GlieseOS.Ui.Blocks;
 
 namespace GlieseOS;
 
@@ -22,7 +21,7 @@ namespace GlieseOS;
 /// <list type="bullet">
 /// <item>A tap on the face shows the apps.</item>
 /// <item>A tap on an app opens it. Its screen is a layout file of PegasiOS, drawn for the
-/// watch (<see cref="WatchLayout"/>). Clock, About and Settings are the watch's own; the Store,
+/// watch (<see cref="TouchColumn"/>). Clock, About and Settings are the watch's own; the Store,
 /// and what it installs, are PegasiOS's packages (<see cref="AppSystem"/>).</item>
 /// <item>A screen pulled aside from the panel's left edge is Back: it goes from a page of an
 /// app to the one above, from an app to the list, and from the list to the face. An app that
@@ -38,13 +37,16 @@ namespace GlieseOS;
 internal sealed class WatchShell
 {
     /// <summary>The screen of the list of the apps, in the layout files' own words.</summary>
-    private const string AppsLayout = "<Screen><ListBox id=\"apps\" fill=\"true\" onTap=\"open\" /></Screen>";
+    private const string AppsLayout = "<Screen title=\"\"><ListBox id=\"apps\" fill=\"true\" onTap=\"open\" /></Screen>";
 
     /// <summary>The screen that says why an app is not there.</summary>
-    private const string NoticeLayout = "<Screen><Label id=\"notice\" wrap=\"true\" /></Screen>";
+    private const string NoticeLayout = "<Screen title=\"\"><Label id=\"notice\" wrap=\"true\" /></Screen>";
 
     /// <summary>The watch's own apps, in the order of their rows: each has its layout under Resources/Apps/. The packages come after.</summary>
     private static readonly string[] s_apps = ["Clock", "About", "Settings"];
+
+    /// <summary>The accents the apps take in turn in their list, when they are not in the watch's: those of the phone's tiles.</summary>
+    private static readonly Accent[] s_tiles = [Accent.Palette[0], Accent.Palette[2], Accent.Palette[5]];
 
     private readonly Canvas _canvas;
     private readonly AppSystem _system;
@@ -53,7 +55,10 @@ internal sealed class WatchShell
     private readonly List<AppPackage> _packages = [];
 
     private readonly WatchFace _face;
-    private readonly WatchView _view;
+    private readonly TouchColumn _view;
+
+    /// <summary>What the panel shows while the face is not: the list, an app, or what rings.</summary>
+    private AppHost? _shown;
 
     /// <summary>The panel's width and height, and where its top left corner is on the screen.</summary>
     private readonly int _panel;
@@ -109,25 +114,24 @@ internal sealed class WatchShell
         _left = (screenWidth - panel) / 2;
         _top = (screenHeight - panel) / 2;
 
+        WatchSkin.Load();
+
         // Each frame has to cover the whole screen, or the pointer's mark leaves a trace. Around a
         // panel smaller than the screen a backdrop does, and shows through outside the circle. The
         // watch's panel is the screen: nothing is behind it, and what is outside is black.
         bool framed = panel < screenWidth || panel < screenHeight;
-        Color outside = framed ? Color.Transparent : WatchColors.Background;
+        Color outside = framed ? Color.Transparent : TouchSkin.Palette.Background;
         if (framed)
         {
             _ = new Backdrop(screenWidth, screenHeight, _left + (panel / 2), _top + (panel / 2), panel / 2);
         }
 
-        WatchSkin.Load();
-        WatchText.Use(Gui.Font);
-
-        _face = new WatchFace(panel, panel, outside)
+        _face = new WatchFace(panel, outside)
         {
             X = _left,
             Y = _top
         };
-        _view = new WatchView(_left, _top, panel, outside)
+        _view = new TouchColumn(_left, _top, panel, outside)
         {
             Visible = false
         };
@@ -153,9 +157,9 @@ internal sealed class WatchShell
             _minute = minute;
             _clock24 = WatchSettings.Clock24;
             Time = ClockText.Time(now.Hour, now.Minute, _clock24);
-            _launcher?.SetTime(Time);
-            _app?.SetTime(Time);
-            _ring?.Host.SetTime(Time);
+            _launcher?.Screen.Time = Time;
+            _app?.Screen.Time = Time;
+            _ring?.Host.Screen.Time = Time;
         }
 
         Timekeeper.Update(now);
@@ -213,11 +217,10 @@ internal sealed class WatchShell
     private void ShowRing(Ring ring)
     {
         _ring = new RingScreen(ring, _panel);
-        _ring.Host.SetTime(Time);
         _pressedFace = false;
         _face.Visible = false;
         _view.Visible = true;
-        _view.Show(_ring.Host);
+        Show(_ring.Host);
         WriteScreen("Ringing");
     }
 
@@ -225,7 +228,7 @@ internal sealed class WatchShell
     private void StepRing(RingScreen ring, DateTime now)
     {
         ring.Pass();
-        _view.Step(Timekeeper.Milliseconds);
+        _view.Step();
         if (!ring.IsOver)
         {
             return;
@@ -243,7 +246,7 @@ internal sealed class WatchShell
         else if ((_app ?? _launcher) is AppHost under)
         {
             _app?.MinuteChanged?.Invoke();
-            _view.Show(under);
+            Show(under);
             WriteScreen(under.Name);
         }
     }
@@ -272,13 +275,13 @@ internal sealed class WatchShell
 
         long start = Stopwatch.GetTimestamp();
         long milliseconds = start * 1000 / Stopwatch.Frequency;
-        _view.Step(milliseconds);
+        _view.Step();
         _app?.Passed?.Invoke();
         _app?.Module?.Tick(milliseconds);
         _system.Processes.ChargeForeground(Stopwatch.GetTimestamp() - start);
 
         // What the app's code did or asked for, once it has returned.
-        AppHost? shown = _view.Host;
+        AppHost? shown = _shown;
         OpenRequest? asked = _system.Packages.TakeOpenRequest();
         if (_app?.Module?.Fault is string fault)
         {
@@ -296,7 +299,7 @@ internal sealed class WatchShell
             _opening = -1;
             Open(index);
         }
-        else if (shown is not null && shown.Leaving)
+        else if (shown is not null && shown.Screen.LeaveRequested)
         {
             if (ReferenceEquals(shown, _app))
             {
@@ -313,39 +316,31 @@ internal sealed class WatchShell
     /// <summary>Shows the list of the apps, made anew: an app that was open is ended.</summary>
     private void ShowApps()
     {
-        AppHost launcher = new("Apps", _panel);
-        WatchLayout.Build("Apps", AppsLayout, launcher);
-
-        List<string> names = [];
+        AppHost launcher = new("Apps", _panel, "Apps", AppsLayout);
+        List<ListRow> rows = [];
         for (int i = 0; i < s_apps.Length; i++)
         {
-            names.Add(s_apps[i]);
+            rows.Add(RowOf(s_apps[i], rows.Count));
         }
 
         _packages.Clear();
         _packages.AddRange(_system.Packages.GetPackages());
         for (int i = 0; i < _packages.Count; i++)
         {
-            names.Add(_packages[i].DisplayName);
+            rows.Add(RowOf(_packages[i].DisplayName, rows.Count));
         }
 
-        WatchElement list = launcher.Find("apps");
-        if (list is ListBlock rows)
-        {
-            rows.SetApps(names);
-        }
-
+        LayoutElement list = launcher.Find("apps");
+        list.SetRows(rows);
         launcher.On("open", () =>
         {
             _opening = list.SelectedIndex;
             list.SelectedIndex = -1;
         });
-        launcher.SetTime(Time);
-
         _launcher = launcher;
         _face.Visible = false;
         _view.Visible = true;
-        _view.Show(launcher);
+        Show(launcher);
         WriteScreen("Apps");
     }
 
@@ -359,14 +354,10 @@ internal sealed class WatchShell
         }
 
         string name = s_apps[index];
-        AppHost app = new(name, _panel);
-        WatchLayout.Build($"{name}.xml", WatchResources.ReadText($"Apps/{name}/{name}.xml"), app);
-
+        AppHost app = new(name, _panel, $"{name}.xml", WatchResources.ReadText($"Apps/{name}/{name}.xml"));
         CodeOf(name).Start(app);
-        app.SetTime(Time);
-
         _app = app;
-        _view.Show(app);
+        Show(app);
         WriteScreen(name);
     }
 
@@ -382,12 +373,13 @@ internal sealed class WatchShell
             ShowFrame();
         }
 
-        AppHost app = new(package.Name, _panel);
-        RunningProcess process = _system.Processes.Start(package.DisplayName, app.Leave, static () => { });
+        AppHost? app = null;
+        RunningProcess process = _system.Processes.Start(package.DisplayName, () => app?.Leave(), static () => { });
         _system.Processes.Foreground = process;
         _process = process;
         try
         {
+            app = new AppHost(package.Name, _panel, package.Layout, package.ReadLayout());
             _system.Load(package, app, file);
         }
         catch (Exception ex)
@@ -397,9 +389,8 @@ internal sealed class WatchShell
             return;
         }
 
-        app.SetTime(Time);
         _app = app;
-        _view.Show(app);
+        Show(app);
         WriteScreen(package.Name);
     }
 
@@ -417,15 +408,30 @@ internal sealed class WatchShell
     /// <summary>Shows a screen with a text in place of an app. Back leaves it as it leaves an app.</summary>
     private void ShowNotice(string title, string text)
     {
-        AppHost notice = new(title, _panel);
-        WatchLayout.Build("Notice", NoticeLayout, notice);
-        notice.SetScreen(title);
+        AppHost notice = new(title, _panel, "Notice", NoticeLayout);
+        notice.Screen.Title = title;
         notice.Find("notice").SetText(text);
-        notice.SetTime(Time);
         notice.Log(text);
 
         _app = notice;
-        _view.Show(notice);
+        Show(notice);
+    }
+
+    /// <summary>Has the panel show a screen, with the time at its top.</summary>
+    private void Show(AppHost host)
+    {
+        host.Screen.Time = Time;
+        _shown = host;
+        _view.Show(host.Screen);
+    }
+
+    /// <summary>The row of an app in the list: its name, and the color its letter is on.</summary>
+    private static ListRow RowOf(string name, int index)
+    {
+        return new ListRow(RowIcon.None, name, string.Empty, string.Empty)
+        {
+            Tile = (WatchSettings.AccentTiles ? TouchSkin.Accent : s_tiles[index % s_tiles.Length]).Color
+        };
     }
 
     /// <summary>

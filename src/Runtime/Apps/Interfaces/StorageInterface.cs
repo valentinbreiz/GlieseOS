@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Text.Unicode;
-using GlieseOS.Layout;
+using Aura.UI.Touch.Layout;
 using GlieseOS.Runtime.Apps.Abi;
 using GlieseOS.Runtime.Packages;
 using GlieseOS.Runtime.Storage;
@@ -72,7 +72,7 @@ internal static class StorageInterface
     /// The element the app has that number for, from the function the app called: it throws a
     /// <see cref="WasmException"/> for a number the app was never given.
     /// </param>
-    public static WasmImports Create(IFileStore store, IPackageManager packages, AppWriter writer, Func<int, string, WatchElement> element)
+    public static WasmImports Create(IFileStore store, IPackageManager packages, AppWriter writer, Func<int, string, LayoutElement> element)
     {
         WasmImports imports = new(AppAbi.Interface(Name));
 
@@ -146,7 +146,7 @@ internal static class StorageInterface
     }
 
     /// <summary>Puts what a text file holds in a text area, as read-text reads it. The area is as it was when the file is not read.</summary>
-    private static FileResult LoadText(IFileStore store, string path, WatchElement area)
+    private static FileResult LoadText(IFileStore store, string path, LayoutElement area)
     {
         FileResult outcome = ReadTextFile(store, path, out string text);
         if (outcome == FileResult.Done)
@@ -158,7 +158,7 @@ internal static class StorageInterface
     }
 
     /// <summary>Writes what a text area holds to a file, as write-text writes a text, with the ends of lines the area's file had.</summary>
-    private static FileResult SaveText(IFileStore store, string path, WatchElement area, bool replace)
+    private static FileResult SaveText(IFileStore store, string path, LayoutElement area, bool replace)
     {
         string text = area.FileText;
         FileResult allowed = CanWrite(store, path, Encoding.UTF8.GetByteCount(text), replace);
@@ -220,9 +220,9 @@ internal static class StorageInterface
 
     /// <summary>The element the app has that number for, which must be a TextArea.</summary>
     /// <exception cref="WasmException">The app has no element of that number, or it is no TextArea.</exception>
-    private static WatchElement TextArea(Func<int, string, WatchElement> element, int number, string function)
+    private static LayoutElement TextArea(Func<int, string, LayoutElement> element, int number, string function)
     {
-        WatchElement area = element(number, function);
+        LayoutElement area = element(number, function);
         if (area.Kind != "TextArea")
         {
             throw new WasmException($"{function}: the {area.Kind} is no TextArea.");
