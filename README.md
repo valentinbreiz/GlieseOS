@@ -79,7 +79,7 @@ fastboot flashing unlock
 
 > **Note:** `fastboot flashing unlock` will **wipe the watch**. It reboots into a fastboot menu: press the digital crown to select **Start**, go through the initial setup, enable ADB USB Debugging again, then run `adb reboot bootloader`.
 
-Build the kernel with `dotnet build -r linux-arm64`, which leaves the serial log off, as a real watch needs it. The kernel is `bin/Debug/net10.0/linux-arm64/GlieseOS.elf`. Flash `bootpkg.bin` to the inactive modem slot, boot the UEFI image, then copy to the EFI partition Limine, the kernel, and [the watch's device tree with the `limine.conf` that names it](docs/touch.md).
+Build the kernel with `dotnet build -r linux-arm64`, which leaves the serial log and PCI off, as a real watch needs it. The kernel is `bin/Debug/net10.0/linux-arm64/GlieseOS.elf`. Flash `bootpkg.bin` to the inactive modem slot, boot the UEFI image, then copy to the EFI partition Limine, the kernel, and [the watch's device tree with the `limine.conf` that names it](docs/touch.md).
 
 ## The PinePhone
 

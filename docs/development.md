@@ -24,7 +24,7 @@ The first build installs the Cosmos IL patcher of the pinned version under `.too
 
 Do not build it against an older Cosmos: the collector of the releases before 3.0.101 has a defect that can halt the kernel once a module is loaded. On 3.0.97, opening the game did, each time. [On Cosmos 3.0.109](app-architecture.md#on-cosmos-30109) has what was measured.
 
-`make build` turns on the serial log, which the project keeps off: on ARM64 Cosmos writes it to a device at the address QEMU's `virt` machine has one, and neither the watch nor the phone is that machine. A kernel for a real device is built with `dotnet build -r linux-arm64`.
+`make build` turns on the serial log, which the project keeps off: on ARM64 Cosmos writes it to a device at the address QEMU's `virt` machine has one, and neither the watch nor the phone is that machine. It turns on PCI too, and the storage that comes with it, for the disk and the panel of the virtual machine: neither device has PCI, and [the watch does not start with it](touch.md#only-on-the-watch). A kernel for a real device is built with `dotnet build -r linux-arm64`.
 
 ## A watch or a phone
 
