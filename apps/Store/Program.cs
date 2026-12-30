@@ -10,10 +10,15 @@ namespace Store;
 /// The Store: the apps of the online repository, and the ones installed on the phone. The
 /// screen is Store.xml, in two pages. This class fills them and answers their events.
 /// <para>
-/// The first page lists the apps, under a line that says what the Store is doing or where the
-/// apps come from. A tap on a row shows the second, the app's own: a button that installs the
-/// app, updates it or opens it, what the app is, what the repository and the phone say of it,
-/// and what it can reach of the system. Back gives the list back.
+/// The first page lists the apps, the ones that have an update first, under a line that says
+/// what the Store is doing, which apps have an update, or where the apps come from. A tap on a
+/// row shows the second, the app's own: a button that installs the app, updates it or opens it,
+/// what the app is, what the repository and the phone say of it, and what it can reach of the
+/// system. Back gives the list back.
+/// </para>
+/// <para>
+/// The repository's list is read when the Store starts, and again each time its screen comes
+/// back: a phone keeps the Store open after Home, and a version published meanwhile shows.
 /// </para>
 /// <para>
 /// The phone waits while the system downloads. The Store says what it is about to do, and
@@ -78,8 +83,11 @@ internal static class Program
     /// <summary>The name of the app whose page is shown, null while the list is.</summary>
     private static string? s_selected;
 
-    /// <summary>What the status line says while the Store does nothing.</summary>
+    /// <summary>What the status line says while the Store does nothing and no app has an update: where the apps come from, or why the list was not read.</summary>
     private static string s_source = string.Empty;
+
+    /// <summary>The list was read the last time it was asked for.</summary>
+    private static bool s_isRead;
 
     private static PendingWork s_work;
 
@@ -115,6 +123,7 @@ internal static class Program
         App.On("tap", OnTap);
         App.On("back", OnBack);
         App.On("refresh", OnRefresh);
+        App.On("show", OnShow);
         App.On("action", OnAction);
         App.On("install-app", OnInstallApp);
         App.On("remove", OnRemove);
@@ -167,6 +176,17 @@ internal static class Program
             Say(ReadingText);
             Announce(PendingWork.Refresh);
         }
+    }
+
+    /// <summary>
+    /// The Store is shown again: the list is read again. A dialog that asks to install is of the
+    /// list before, whose app may have another version by then: it is closed.
+    /// </summary>
+    private static void OnShow()
+    {
+        s_installDialog.Hide();
+        s_updateDialog.Hide();
+        OnRefresh();
     }
 
     /// <summary>The button of an app's page: Install or Update for an app the repository has more of than the phone, Open otherwise.</summary>
@@ -329,6 +349,7 @@ internal static class Program
     {
         PackageResult result = Packages.Refresh();
         App.Log($"refresh: {Outcome(result)}");
+        s_isRead = result == PackageResult.Done;
 
         string from = Packages.Repository;
         int scheme = from.IndexOf(SchemeEnd, StringComparison.Ordinal);
@@ -370,7 +391,7 @@ internal static class Program
     /// </summary>
     private static void ShowPackages()
     {
-        s_packages = Packages.All();
+        s_packages = UpdatesFirst(Packages.All(), out int updates);
 
         List<ListRow> rows = [];
         foreach (PackageInfo package in s_packages)
@@ -381,13 +402,44 @@ internal static class Program
         s_list.SetRows(rows);
         if (s_work == PendingWork.None)
         {
-            Say(s_source);
+            Say(s_isRead && updates > 0 ? UpdatesText(updates) : s_source);
         }
 
         if (s_selected is not null)
         {
             ShowApp();
         }
+    }
+
+    /// <summary>The packages with the ones that have an update before the others, which keep their order.</summary>
+    /// <param name="updates">Takes how many have an update.</param>
+    private static PackageInfo[] UpdatesFirst(PackageInfo[] packages, out int updates)
+    {
+        List<PackageInfo> sorted = [];
+        foreach (PackageInfo package in packages)
+        {
+            if (CanUpdate(package))
+            {
+                sorted.Add(package);
+            }
+        }
+
+        updates = sorted.Count;
+        foreach (PackageInfo package in packages)
+        {
+            if (!CanUpdate(package))
+            {
+                sorted.Add(package);
+            }
+        }
+
+        return sorted.ToArray();
+    }
+
+    /// <summary>What the status line says when apps have an update. They are the first of the list.</summary>
+    private static string UpdatesText(int updates)
+    {
+        return updates == 1 ? $"{s_packages[0].DisplayName} has an update" : $"{updates} apps have an update";
     }
 
     /// <summary>The page of the app selected, with what can be done to an app in its state.</summary>

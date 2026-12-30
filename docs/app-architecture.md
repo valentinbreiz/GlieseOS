@@ -248,7 +248,7 @@ The keyboard on the screen types as a keyboard on the dock does. A tap on a key 
 
 A `TextArea` takes the keys while it edits, from a tap on its text. The screen then shows the keyboard at its bottom, on the navigation bar, where a dialog's is, and places the layout above it: the `CommandBar` goes up over the keys, and the text area is shorter, its caret still in sight. Back hides the keyboard, and the layout goes down again.
 
-Back is the shell's, and an app can take it. A `Screen` with `onBack` has that event raised in place of being left, and the app leaves when its code says so (`app.leave`): Files goes to the folder above, and leaves from the top one. A dialog that is open takes Back first, which closes it, then a `TextArea` that edits, which hides its keyboard. An app whose code stopped takes it no more: Back leaves its screen. Leaving that way, by the shell or by `app.leave`, ends the app: Back goes out of the app from its main page, where Home leaves it where it was.
+Back is the shell's, and an app can take it. A `Screen` with `onBack` has that event raised in place of being left, and the app leaves when its code says so (`app.leave`): Files goes to the folder above, and leaves from the top one. A dialog that is open takes Back first, which closes it, then a `TextArea` that edits, which hides its keyboard. An app whose code stopped takes it no more: Back leaves its screen. Leaving that way, by the shell or by `app.leave`, ends the app: Back goes out of the app from its main page, where Home leaves it where it was. An app that waited is told when its screen comes back, by the event its `Screen` names in `onShow`: the Store reads the repository's list again.
 
 ## Within bounds
 
@@ -579,7 +579,7 @@ On the Store, and on the apps it installs from the online repository, on Cosmos 
 
 | | |
 |---|---|
-| The Store's module | 67 KB, from 652 lines of C# |
+| The Store's module | 69 KB, from 708 lines of C# |
 | Loading it, as the first module after a boot | 202 to 254 ms |
 | Its `start` | 58 to 59 ms |
 | Downloading a package of 111 to 151 KB, over https | 264 to 317 ms |

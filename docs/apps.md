@@ -22,7 +22,7 @@ Three things differ from the phone:
 
 ## The Store
 
-The Store reads `https://aura.valentin.bzh/pegasi`, as the phone's does. A tap on an app shows its page, with a button that installs it, updates it or opens it, and Remove at the end. An app that is installed has a row in the list of the watch's apps.
+The Store reads `https://aura.valentin.bzh/pegasi`, as the phone's does. The apps that have an update come first in its list. A tap on an app shows its page, with a button that installs it, updates it or opens it, and Remove at the end. An app that is installed has a row in the list of the watch's apps.
 
 <p align="center">
   <img src="images/watch-store.png" width="860" alt="The Store's list, the question before an install, the page of Files once it is installed, Files open, and its row in the list of the apps">

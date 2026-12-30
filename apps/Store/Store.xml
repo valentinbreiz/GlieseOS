@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Store's screen, in two pages. The first has what the Store is doing or where the apps
-     come from, the apps, and a bar with Refresh. A tap on a row shows the second, the app's
+<!-- The Store's screen, in two pages. The first has what the Store is doing, which apps have an
+     update or where the apps come from, the apps, and a bar with Refresh. A tap on a row shows the second, the app's
      own: its name at the top of the screen, a button that installs it, updates it or opens
      it, what it is, what the repository and the phone say of it, what it can reach of the
      system, and a bar with Remove while it is installed. Back gives the first page back. The
      dialogs open over the screen when Program.cs, which fills all of it, asks. -->
-<Screen title="Store" onBack="back">
+<Screen title="Store" onBack="back" onShow="show">
   <Page id="store">
     <Label id="status" />
     <ListBox id="apps" fill="true" onTap="tap" />

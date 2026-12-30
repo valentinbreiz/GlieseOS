@@ -137,6 +137,19 @@ internal sealed class WasmApp
         }
     }
 
+    /// <summary>
+    /// The app's screen is shown again, after another one was in its place: the action the app
+    /// asked for the layout's event of it runs.
+    /// </summary>
+    /// <param name="showEvent">The event the layout names for it (onShow), null for none.</param>
+    public void ShownAgain(string? showEvent)
+    {
+        if (showEvent is not null && HasAction(showEvent))
+        {
+            Raise(showEvent);
+        }
+    }
+
     /// <summary>Whether the app asked for an action when the layout raises that event.</summary>
     public bool HasAction(string name)
     {

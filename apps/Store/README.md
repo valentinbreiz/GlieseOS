@@ -7,9 +7,9 @@ The Store installs apps on the phone. The phone comes with three apps, About, Se
   <sub>The Store's page of Files, as it installs, in the PinePhone virtual machine.</sub>
 </p>
 
-It lists the repository's apps and the ones the phone has. A tap on a row opens the app's page: what the app is, its version, its size, its author, whether the phone has it, and what it can reach of the system. The button at the top of the page installs the app, updates it or opens it, and Remove is at the bottom while the app is installed. Before anything is installed, a dialog says what the app can reach of the system: the interfaces its package asks for. The button then fills from the left as the install goes. An installed app is one file of the phone's storage, `/Apps/<Name>.pkg`. It gets a tile at once, and is there the next time the phone starts. On a blank disk, the Store offers to set the disk up first.
+It lists the repository's apps and the ones the phone has. The apps that have an update come first, and the line over the list says so. The list is read when the Store starts and each time its screen comes back, so a version published while the Store waited behind Home shows without a tap on Refresh. A tap on a row opens the app's page: what the app is, its version, its size, its author, whether the phone has it, and what it can reach of the system. The button at the top of the page installs the app, updates it or opens it, and Remove is at the bottom while the app is installed. Before anything is installed, a dialog says what the app can reach of the system: the interfaces its package asks for. The button then fills from the left as the install goes. An installed app is one file of the phone's storage, `/Apps/<Name>.pkg`. It gets a tile at once, and is there the next time the phone starts. On a blank disk, the Store offers to set the disk up first.
 
-Its code is about 650 lines of C#, which make a module of 67 KB. Installing an app takes half a second to three quarters of a second in the virtual machine: about half of it the download, and most of the rest the validation of its code.
+Its code is about 700 lines of C#, which make a module of 69 KB. Installing an app takes half a second to three quarters of a second in the virtual machine: about half of it the download, and most of the rest the validation of its code.
 
 ## A download is not trusted
 
