@@ -17,12 +17,12 @@ internal sealed class AboutSample : IWatchApp
     public void Start(AppHost app)
     {
         _app = app;
-        app.Find("display").SetText($"{app.PanelSize}x{app.PanelSize}");
-        app.Find("cpu").SetText("4 cores online");
-        app.Find("memory").SetText("2048 MB");
-        app.Find("storage").SetText("mmc0 32 GB");
-        app.Find("touch").SetText("touchscreen");
-        app.Find("kernel").SetText("Cosmos 3.0.105");
+        app.Find("display").Text = $"{app.PanelSize}x{app.PanelSize}";
+        app.Find("cpu").Text = "4 cores online";
+        app.Find("memory").Text = "2048 MB";
+        app.Find("storage").Text = "mmc0 32 GB";
+        app.Find("touch").Text = "touchscreen";
+        app.Find("kernel").Text = "Cosmos 3.0.105";
 
         app.BatteryChanged = FillBattery;
         FillBattery();
@@ -53,6 +53,6 @@ internal sealed class AboutSample : IWatchApp
 
     private void Fill(string id, string text)
     {
-        _app?.Find(id).SetText(text.Length == 0 ? None : text);
+        _app?.Find(id).Text = text.Length == 0 ? None : text;
     }
 }

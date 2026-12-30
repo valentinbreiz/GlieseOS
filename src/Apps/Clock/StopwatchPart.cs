@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Aura.UI.Touch;
 using GlieseOS.Timekeeping;
 
 namespace GlieseOS.Apps.Clock;
@@ -49,16 +50,9 @@ internal sealed class StopwatchPart : ClockPart
         LapTimer watch = Timekeeper.Stopwatch;
         long now = Timekeeper.Milliseconds;
         FillElapsed(now);
-        Element("stopwatch-go").SetText(watch.Running ? "Stop" : "Start");
-        Element("stopwatch-lap").SetText(watch.Running ? "Lap" : "Reset");
-        if (watch.Running || watch.Elapsed(now) > 0)
-        {
-            Element("stopwatch-lap").Show();
-        }
-        else
-        {
-            Element("stopwatch-lap").Hide();
-        }
+        Element("stopwatch-go").Text = watch.Running ? "Stop" : "Start";
+        Element("stopwatch-lap").Text = watch.Running ? "Lap" : "Reset";
+        Element("stopwatch-lap").Visible = watch.Running || watch.Elapsed(now) > 0;
 
         List<ListRow> rows = [];
         for (int i = watch.Laps.Count - 1; i >= 0; i--)
@@ -72,7 +66,7 @@ internal sealed class StopwatchPart : ClockPart
     private void FillElapsed(long now)
     {
         _written = now;
-        Element("elapsed").SetText(DurationText.Elapsed(Timekeeper.Stopwatch.Elapsed(now)));
+        Element("elapsed").Text = DurationText.Elapsed(Timekeeper.Stopwatch.Elapsed(now));
     }
 
     private void OnGo()

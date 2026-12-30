@@ -1,4 +1,4 @@
-using GlieseOS.Layout;
+using Aura.UI.Screens;
 
 namespace GlieseOS.Apps.Clock;
 
@@ -38,14 +38,14 @@ internal abstract class ClockPart
     {
     }
 
-    protected WatchElement Element(string id)
+    protected ScreenElement Element(string id)
     {
         return _app.Find(id);
     }
 
     protected void Show(string page)
     {
-        Element(page).Show();
+        Element(page).Visible = true;
         _app.Log($"page {page}");
     }
 
@@ -57,7 +57,7 @@ internal abstract class ClockPart
     /// <summary>Opens the dialog that only tells.</summary>
     protected void Notice(string text)
     {
-        Element("notice").SetText(text);
-        Element("notice").Show();
+        Element("notice").Text = text;
+        Element("notice").Visible = true;
     }
 }

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using Cosmos.Kernel.System.Graphics;
-using GlieseOS.Layout;
 using GlieseOS.Runtime.Apps;
 using GlieseOS.Runtime.Apps.Interfaces;
 using GlieseOS.Runtime.Hardware;
@@ -40,22 +39,21 @@ internal sealed class AppSystem
         _services = new PhoneServices(Processes, PhoneFactsReader.Read(canvas), network, storage, Packages, showFrame);
     }
 
-    /// <summary>Loads the app of a package into its host, and starts it.</summary>
+    /// <summary>Loads the module of a package's app into its host, and starts it.</summary>
     /// <param name="file">The path of the file the app opens, null for none.</param>
-    /// <exception cref="Exception">The layout is wrong or has an element the watch does not draw, or the module is not valid or imports what its package does not name.</exception>
+    /// <exception cref="Exception">The module is not valid or imports what its package does not name.</exception>
     public void Load(AppPackage package, AppHost host, string? file)
     {
         long start = Stopwatch.GetTimestamp();
-        WatchLayout.Build(package.Layout, package.ReadLayout(), host);
         WasmModule module = package.ReadModule();
         long read = Milliseconds(ref start);
-        WasmApp app = new(_engine, module, host, package.Interfaces, _services, host.Log);
+        WasmApp app = new(_engine, module, host.Screen, package.Interfaces, _services, host.Log);
         host.Module = app;
         long loaded = Milliseconds(ref start);
         app.Start();
         if (file is not null)
         {
-            app.Open(file, host.OnOpen);
+            app.Open(file, host.Screen.OpenEvent);
         }
 
         AppLog.Write("GlieseOS", $"app {package.Name}: {module.Bytes.Length} bytes, read in {read} ms, loaded in {loaded} ms, started in {Milliseconds(ref start)} ms");

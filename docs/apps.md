@@ -81,7 +81,7 @@ A layout has no coordinates. It names elements and the order they come in, and t
 
 What nears the top or the bottom of the panel fades while the column goes on that way, and a mark on the right edge says how far the column is scrolled.
 
-`src/Layout/WatchLayout.cs` reads a layout, and each kind of element is a class of `src/Ui/Blocks/`. The pictures (the icons of a list, the glyphs of the commands, the switch, the marks) are those of PegasiOS's skin, read from `Resources/Themes/`. The shapes around them are drawn in code, since the skin's are sized for a phone.
+The components are those of the [UI kit](https://github.com/aura-systems/Aura.UI#a-phone-or-a-watch), the ones the phone has: the kit reads the layout, and arranges it in a column for a watch (`Style.ForWatch`). `src/WatchSkin.cs` gives it the skin and the colors. The pictures (the icons of a list, the glyphs of the commands, the switch, the marks) are those of PegasiOS's skin, read from `Resources/Themes/`. The shapes around them are drawn in code, since the skin's are sized for a phone.
 
 ## Getting around
 
@@ -101,7 +101,7 @@ An app that is left ends. It starts afresh the next time it is opened.
 
 Settings changes the watch's settings, which `src/WatchSettings.cs` keeps in memory until the watch restarts. Each is applied at once.
 
-The accent, as on the phone: the skin's pictures are painted in it (`src/Ui/AccentPainter.cs`, with the mask PegasiOS's skin comes with), and the shapes the watch draws take it.
+The accent, as on the phone: the skin's pictures are painted in it (by the kit, with the mask PegasiOS's skin comes with), and the shapes the watch draws take it.
 
 <p align="center">
   <img src="images/watch-accent.png" width="645" alt="Pink chosen in Settings, then the list of the apps and Files in a selection, all in that accent">

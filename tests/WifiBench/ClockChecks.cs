@@ -1,5 +1,5 @@
 using System;
-using GlieseOS.Ui.Blocks;
+using Aura.UI.Touch;
 
 namespace GlieseOS.Tests;
 

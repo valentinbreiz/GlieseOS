@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using Aura.UI;
+using Aura.UI.Input;
 using Cosmos.Kernel.System.Diagnostics;
 using Cosmos.Kernel.System.Graphics;
 using Cosmos.Kernel.System.Input;
@@ -31,13 +32,7 @@ internal sealed class TouchPointer
 
     private const int MinThickness = 2;
 
-    private static readonly Color s_color = Color.White;
-
-    private readonly int _radius;
-
-    private int _x;
-    private int _y;
-    private bool _pressed;
+    private readonly PointerMark _mark;
 
     /// <summary>Whether the pointer moved or pressed since the kernel started.</summary>
     private bool _seen;
@@ -48,9 +43,14 @@ internal sealed class TouchPointer
         MouseManager.SetScreenSize(width, height);
         MouseManager.SetPosition(width / 2, height / 2);
 
-        _x = width / 2;
-        _y = height / 2;
-        _radius = Math.Max(MinRadius, Math.Min(width, height) / RadiusPerDial);
+        int radius = Math.Max(MinRadius, Math.Min(width, height) / RadiusPerDial);
+        _mark = new PointerMark(
+            width / 2,
+            height / 2,
+            radius,
+            Math.Max(MinThickness, radius / ThicknessPerRadius),
+            Math.Max(MinThickness, radius / PressedThicknessPerRadius),
+            Color.White);
     }
 
     /// <summary>Reads the pointer, and gives the kit's components its clicks. Call it once a pass.</summary>
@@ -68,12 +68,13 @@ internal sealed class TouchPointer
         PointerManager pointer = Gui.Pointer;
         pointer.Update();
 
-        if (pointer.X == _x && pointer.Y == _y && pointer.IsLeftButtonDown == _pressed)
+        bool pressed = _mark.IsPressed;
+        if (!_mark.Follow())
         {
             return false;
         }
 
-        if (pointer.IsLeftButtonDown && !_pressed)
+        if (_mark.IsPressed && !pressed)
         {
             Log.WriteString("[GlieseOS] press ");
             Log.WriteNumber(pointer.X);
@@ -82,9 +83,6 @@ internal sealed class TouchPointer
             Log.WriteString("\n");
         }
 
-        _x = pointer.X;
-        _y = pointer.Y;
-        _pressed = pointer.IsLeftButtonDown;
         _seen = true;
         return true;
     }
@@ -92,12 +90,11 @@ internal sealed class TouchPointer
     /// <summary>Marks the pointer on the screen. Call it once the frame is composed, before it is shown.</summary>
     public void Draw(Canvas screen)
     {
-        if (!_seen || (!_pressed && TouchScreen.Current is not null))
+        if (!_seen || (!_mark.IsPressed && TouchScreen.Current is not null))
         {
             return;
         }
 
-        int thickness = Math.Max(MinThickness, _radius / (_pressed ? PressedThicknessPerRadius : ThicknessPerRadius));
-        Shapes.DrawRing(screen, _x, _y, _radius, thickness, s_color);
+        _mark.Draw(screen);
     }
 }

@@ -1,6 +1,8 @@
 using System.Drawing;
 using Aura.UI.Components;
-using GlieseOS.Ui;
+using Aura.UI.Drawing;
+using Aura.UI.Touch;
+using Cosmos.Kernel.System.Graphics.Fonts;
 
 namespace GlieseOS;
 
@@ -46,13 +48,14 @@ internal sealed class BatteryMark : Component
     public override void Draw()
     {
         Clear(Color.Transparent);
+        Font font = Theme.Style.Small;
         int before = _bolt ? BoltWidth + BoltGap : 0;
-        int left = (Width - before - WatchText.Measure(_text, WatchText.Small)) / 2;
+        int left = (Width - before - font.MeasureString(_text)) / 2;
         if (_bolt)
         {
-            Shapes.FillBolt(GetBuffer(), left, (Height - BoltHeight) / 2, BoltWidth, BoltHeight, WatchColors.Text);
+            SoftShapes.FillBolt(GetBuffer(), left, (Height - BoltHeight) / 2, BoltWidth, BoltHeight, Theme.Colors.Text);
         }
 
-        WatchText.Draw(GetBuffer(), _text, WatchText.Small, WatchColors.Text, left + before, (Height - WatchText.Small.LineHeight) / 2);
+        TextDrawing.DrawString(GetBuffer(), _text, font, Theme.Colors.Text, left + before, (Height - font.Height) / 2);
     }
 }

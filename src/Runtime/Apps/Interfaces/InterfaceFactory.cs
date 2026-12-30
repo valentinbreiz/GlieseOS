@@ -1,8 +1,8 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using Aura.UI.Screens;
 using Cosmos.Kernel.System.Diagnostics;
-using GlieseOS.Layout;
 using GlieseOS.Runtime.Apps.Abi;
 using GlieseOS.Runtime.Wasm;
 
@@ -25,7 +25,7 @@ internal static class InterfaceFactory
     /// <see cref="WasmException"/> for a number the app was never given.
     /// </param>
     /// <exception cref="InvalidDataException">The system has no interface of that name.</exception>
-    public static WasmImports Create(string name, PhoneServices services, AppWriter writer, Func<int, string, WatchElement> element)
+    public static WasmImports Create(string name, PhoneServices services, AppWriter writer, Func<int, string, ScreenElement> element)
     {
         switch (name)
         {
