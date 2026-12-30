@@ -11,7 +11,7 @@ using GlieseOS.Timekeeping;
 namespace GlieseOS.Network;
 
 /// <summary>
-/// The watch's place on its network: once a card is on one, it takes the address its user set
+/// The device's place on its network: once a card is on one, it takes the address its user set
 /// by hand, or asks for one with Cosmos's DHCP client, again and again until one is given.
 /// <para>
 /// All of it runs on a thread of its own, since the client waits for its answers, and the
@@ -19,7 +19,7 @@ namespace GlieseOS.Network;
 /// it wants (<see cref="Use"/>), and shows what became of it (<see cref="Status"/>).
 /// </para>
 /// </summary>
-internal static class WatchNetwork
+internal static class NetworkLink
 {
     /// <summary>How long the thread sleeps between two looks at the card, and after an address was asked for in vain.</summary>
     private const int LookMilliseconds = 500;
@@ -31,7 +31,7 @@ internal static class WatchNetwork
     /// <summary>The longest it sleeps at once: another setting is taken that soon.</summary>
     private const int NapMilliseconds = 100;
 
-    private static volatile WatchNetworkStatus s_status = new();
+    private static volatile LinkStatus s_status = new();
     private static volatile AddressSettings s_wanted = AddressSettings.Default;
     private static volatile int s_asked;
 
@@ -43,8 +43,8 @@ internal static class WatchNetwork
     private static volatile bool s_timeWanted = true;
     private static long s_timeAsked;
 
-    /// <summary>How the watch is on its network now. It is another object each time something of it changed.</summary>
-    public static WatchNetworkStatus Status => s_status;
+    /// <summary>How the device is on its network now. It is another object each time something of it changed.</summary>
+    public static LinkStatus Status => s_status;
 
     /// <summary>How many times an address was asked for.</summary>
     public static int Asked => s_asked;
@@ -72,14 +72,14 @@ internal static class WatchNetwork
         new Thread(Run).Start();
     }
 
-    /// <summary>Has the watch take its address as the setting says. Nothing is waited for: the thread does it, once it has the answer it may be waiting for.</summary>
+    /// <summary>Has the device take its address as the setting says. Nothing is waited for: the thread does it, once it has the answer it may be waiting for.</summary>
     /// <param name="setting">The setting, which <see cref="AddressSettings.IsValidManual"/> accepted when it is set by hand.</param>
     public static void Use(AddressSettings setting)
     {
         s_wanted = setting;
     }
 
-    /// <summary>Has the watch ask a server for the time as soon as it is on its network, though one gave it already. Nothing is waited for.</summary>
+    /// <summary>Has the device ask a server for the time as soon as it is on its network, though one gave it already. Nothing is waited for.</summary>
     public static void WantTime()
     {
         s_timeWanted = true;
@@ -97,7 +97,7 @@ internal static class WatchNetwork
             }
             catch (Exception exception)
             {
-                Say(NetworkManager.Primary, WatchNetworkState.NoAddress);
+                Say(NetworkManager.Primary, LinkState.NoAddress);
                 Write($"failed: {exception.Message}");
                 pause = AskAgainMilliseconds;
             }
@@ -126,14 +126,14 @@ internal static class WatchNetwork
         {
             if (!Ask(card))
             {
-                Say(card, WatchNetworkState.NoAddress);
+                Say(card, LinkState.NoAddress);
                 return AskAgainMilliseconds;
             }
 
             taken = true;
         }
 
-        Say(card, WatchNetworkState.On);
+        Say(card, LinkState.On);
 #if NETWORK_DIAGNOSTICS
         if (taken)
         {
@@ -150,7 +150,7 @@ internal static class WatchNetwork
         return LookMilliseconds;
     }
 
-    /// <summary>Asks the network for the time when it is wanted, then every so often until it is known, unless the watch is told not to.</summary>
+    /// <summary>Asks the network for the time when it is wanted, then every so often until it is known, unless the device is told not to.</summary>
     private static void AskTime()
     {
         bool again = !SystemClock.IsFromNetwork && Stopwatch.GetElapsedTime(s_timeAsked).TotalMilliseconds >= AskTimeAgainMilliseconds;
@@ -201,7 +201,7 @@ internal static class WatchNetwork
     private static bool Ask(NetworkAdapter card)
     {
         s_asked++;
-        Say(card, WatchNetworkState.Asking);
+        Say(card, LinkState.Asking);
         int waited;
         using (DhcpClient client = new(card))
         {
@@ -220,21 +220,21 @@ internal static class WatchNetwork
     }
 
     /// <summary>How far a card with no address got.</summary>
-    private static WatchNetworkState WithoutAddress(NetworkAdapter card)
+    private static LinkState WithoutAddress(NetworkAdapter card)
     {
         if (!card.IsValid)
         {
-            return WatchNetworkState.NoCard;
+            return LinkState.NoCard;
         }
 
-        return card.LinkUp ? WatchNetworkState.Asking : WatchNetworkState.Off;
+        return card.LinkUp ? LinkState.Asking : LinkState.Off;
     }
 
     /// <summary>Has <see cref="Status"/> say how the card is, when it does not already.</summary>
-    private static void Say(NetworkAdapter card, WatchNetworkState state)
+    private static void Say(NetworkAdapter card, LinkState state)
     {
-        IPConfig? config = state == WatchNetworkState.On ? card.IPConfig : null;
-        WatchNetworkStatus said = s_status;
+        IPConfig? config = state == LinkState.On ? card.IPConfig : null;
+        LinkStatus said = s_status;
         string network = WifiStatus.Network;
         if (network.Length == 0)
         {
@@ -249,7 +249,7 @@ internal static class WatchNetwork
 
         s_shown = config;
         IReadOnlyList<Address> servers = DnsConfig.Nameservers;
-        s_status = new WatchNetworkStatus
+        s_status = new LinkStatus
         {
             State = state,
             Network = network,

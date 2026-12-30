@@ -24,7 +24,8 @@
     <Compile Include="..\TouchBench\FakeDelay.cs" Link="Shared\%(Filename)%(Extension)" />
     <Compile Include="..\TouchBench\ListLog.cs" Link="Shared\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Settings\AddressSettings.cs" Link="Settings\%(Filename)%(Extension)" />
-    <Compile Include="..\..\src\Hardware\WatchBatteryStatus.cs" Link="Settings\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Hardware\BatteryStatus.cs" Link="Settings\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Hardware\ChargeState.cs" Link="Settings\%(Filename)%(Extension)" />
     <Compile Include="$(AuraUISources)/Touch/Typing/FieldKeys.cs" Link="Settings\%(Filename)%(Extension)" />
     <Compile Include="$(AuraUISources)/Touch/Typing/KeyedText.cs" Link="Settings\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Storage\*.cs" Exclude="..\..\src\Storage\DiskStore.cs;..\..\src\Storage\SystemStorage.cs" Link="Storage\%(Filename)%(Extension)" />

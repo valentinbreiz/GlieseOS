@@ -2,7 +2,7 @@
 
 using System;
 
-namespace PegasiOS.Sdk;
+namespace GlieseOS.Sdk;
 
 /// <summary>
 /// What the system calls in an app: the two exports of the world in wit/pegasi.wit. NetWasm

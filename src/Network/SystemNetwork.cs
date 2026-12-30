@@ -1,5 +1,6 @@
 using System;
 using System.Security.Authentication;
+using System.Threading;
 using Cosmos.Network.Http;
 using GlieseOS.Apps;
 using GlieseOS.Settings;
@@ -7,9 +8,8 @@ using GlieseOS.Settings;
 namespace GlieseOS.Network;
 
 /// <summary>
-/// The watch's network as the apps' system reaches it: GlieseOS's own (Network/PhoneNetwork.cs)
-/// without what gives the card its address, which the watch does on a thread of its own
-/// (<see cref="WatchNetwork"/>).
+/// The network as the apps' system reaches it. What gives the card its address runs on a thread
+/// of its own (<see cref="NetworkLink"/>); this downloads.
 /// <para>
 /// A download is an HTTP GET, through Cosmos.Network.Http. Over https:// the server proves
 /// itself with a certificate that leads to one of Mozilla's roots, which that library carries,
@@ -17,16 +17,20 @@ namespace GlieseOS.Network;
 /// are checked against the machine's clock.
 /// </para>
 /// <para>
-/// The watch waits until the answer is whole, or until the server has been silent for
+/// The device waits until the answer is whole, or until the server has been silent for
 /// <see cref="s_timeout"/>. The answer comes a part at a time, and the caller is told of each.
 /// </para>
 /// </summary>
-internal sealed class WatchDownloads : INetwork
+internal sealed class SystemNetwork : INetwork
 {
     private const string UserAgent = "GlieseOS";
 
     /// <summary>The status of an answer that holds what was asked for.</summary>
     private const int Ok = 200;
+
+    /// <summary>How long a download waits for an address that was asked for, and how often it looks.</summary>
+    private const int AddressMilliseconds = 5000;
+    private const int LookMilliseconds = 100;
 
     /// <summary>How long a server may stay silent before a download fails.</summary>
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(15);
@@ -34,7 +38,7 @@ internal sealed class WatchDownloads : INetwork
     public DownloadResult Download(string url, int maxBytes, Action<int, int>? progress, out byte[] body)
     {
         body = [];
-        if (WatchNetwork.Status.State != WatchNetworkState.On)
+        if (!IsOn())
         {
             return DownloadResult.NoNetwork;
         }
@@ -61,12 +65,17 @@ internal sealed class WatchDownloads : INetwork
 
     public void UseAddress(AddressSettings address)
     {
-        WatchNetwork.Use(address);
+        NetworkLink.Use(address);
+    }
+
+    public LinkStatus ReadLink()
+    {
+        return NetworkLink.Status;
     }
 
     public NetworkConfiguration ReadConfiguration()
     {
-        WatchNetworkStatus status = WatchNetwork.Status;
+        LinkStatus status = NetworkLink.Status;
         return new NetworkConfiguration
         {
             Device = status.Network,
@@ -76,6 +85,17 @@ internal sealed class WatchDownloads : INetwork
             Gateway = status.Gateway,
             DnsServer = status.DnsServer
         };
+    }
+
+    /// <summary>Whether the card has its address, once the server that is being asked for one had the time to answer.</summary>
+    private static bool IsOn()
+    {
+        for (int waited = 0; NetworkLink.Status.State == LinkState.Asking && waited < AddressMilliseconds; waited += LookMilliseconds)
+        {
+            Thread.Sleep(LookMilliseconds);
+        }
+
+        return NetworkLink.Status.State == LinkState.On;
     }
 
     private static DownloadResult Get(HttpClient client, string url, int maxBytes, Action<int, int>? progress, out byte[] body)

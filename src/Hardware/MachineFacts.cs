@@ -8,6 +8,9 @@ namespace GlieseOS.Hardware;
 /// </summary>
 internal sealed class MachineFacts
 {
+    /// <summary>Whether the machine is a watch or a phone.</summary>
+    public DeviceForm Form { get; init; }
+
     /// <summary>The width of the panel the device draws on, in pixels.</summary>
     public int PanelWidth { get; init; }
 

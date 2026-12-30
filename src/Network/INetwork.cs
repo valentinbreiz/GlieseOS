@@ -39,4 +39,7 @@ internal interface INetwork
     /// </summary>
     /// <param name="address">The setting, which <see cref="AddressSettings.IsValidManual"/> accepted when it is set by hand.</param>
     void UseAddress(AddressSettings address);
+
+    /// <summary>How the device is on its network now. Nothing is waited for.</summary>
+    LinkStatus ReadLink();
 }

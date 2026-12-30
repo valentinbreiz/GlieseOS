@@ -31,6 +31,7 @@ internal static class MachineFactsReader
             Display = display?.Name ?? string.Empty,
             Cores = (int)SchedulerDiagnostics.CpuCount,
             RamMegabytes = Megabytes(MemoryDiagnostics.RamSizeBytes),
+            Form = DeviceForms.Of(canvas),
             Disk = disk?.Name ?? "memory",
             DiskMegabytes = disk is null ? MemoryStore.MaxMegabytes : Megabytes(disk.BlockCount * disk.BlockSize),
             Pointer = FindPointer() ?? string.Empty,

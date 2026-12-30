@@ -1,6 +1,6 @@
-// What PegasiOS gives an app, and what it calls in one. This file is the contract between the
+// What GlieseOS gives an app, and what it calls in one. This file is the contract between the
 // two: NetWasm writes an app's side of it in C# (apps/sdk/App.props), and the kernel's side is
-// src/PegasiOS/Apps/Interfaces. An interface is a permission: an app gets "app", and each of the
+// src/Apps/Interfaces. An interface is a permission: an app gets "app", and each of the
 // others its package.xml asks for with <Uses interface="..." />.
 package pegasi:os@0.1.0;
 
@@ -18,6 +18,25 @@ interface app {
 
   /// What set-text sets, as it is now: in a TextField or a TextArea, what was typed.
   text: func(element: u32) -> string;
+
+  /// What a TextField shows while it is empty, dimmer.
+  set-hint: func(element: u32, text: string);
+
+  /// What is typed in a TextField. A watch has no keyboard, and gives the field the keys of
+  /// what it takes; a phone types all of them on its keyboard.
+  enum field-keys {
+    none,
+    /// Four numbers with a dot between two.
+    address,
+    /// The hours and the minutes, a colon between them.
+    time,
+    /// The day, the month and the year, a slash between two.
+    date,
+    /// The minutes and the seconds of a length of time, and its hours before them.
+    duration,
+  }
+
+  set-keys: func(element: u32, keys: field-keys);
 
   /// The rows of a ListBox, each one line. In a row, a tab separates the title, on the
   /// left, from the detail, on the right. It clears the selection and the marks.
@@ -196,6 +215,58 @@ interface system {
     dns-server: string,
   }
 
+  /// What the system runs on.
+  enum device-form {
+    /// A round panel on a wrist, with no keyboard.
+    watch,
+    /// A panel held upright in a hand.
+    phone,
+  }
+
+  /// What the charger does of the battery.
+  enum charge-state {
+    off-charger,
+    charging,
+    full,
+    /// The device is on its charger, which does not charge.
+    not-charging,
+  }
+
+  /// The battery at the last reading, every two seconds.
+  record battery-info {
+    /// The system found a battery and knows how full it is. The rest is 0 otherwise.
+    present: bool,
+    /// How full it is, from 0 to 100.
+    percent: u32,
+    charge: charge-state,
+    millivolts: u32,
+    /// What it gives, or what it takes when it is under 0.
+    milliamperes: s32,
+  }
+
+  /// How far the device is on its network.
+  enum link-state {
+    /// The kernel found no network device.
+    no-card,
+    /// The device is on no network.
+    off,
+    /// It is on one, and asks for an address there.
+    asking,
+    /// No server gave an address: the device asks again.
+    no-address,
+    /// It has its address.
+    on,
+  }
+
+  /// The network the device is on, or was told to join.
+  record link-info {
+    state: link-state,
+    /// The network's name; the device's own when it is not a Wi-Fi one.
+    name: string,
+    /// Why it is on no network, when the system knows.
+    problem: string,
+  }
+
   /// Milliseconds since the kernel started. It wraps after 49 days.
   uptime: func() -> u32;
 
@@ -220,12 +291,17 @@ interface system {
   /// The kernel the phone runs on, with its version.
   kernel: func() -> string;
 
-  /// How the phone's network is set now. The phone takes its address from a DHCP server the
-  /// first time something needs it: when nothing was downloaded before, the first call asks
-  /// the server and the phone waits for its answer, five seconds at most for each of the
-  /// two it gives. After that a call tells what the phone has, and only a download asks
-  /// again.
+  /// How the network is set now. The system asks for its address by itself once it is on a
+  /// network, and a call waits for nothing.
   network: func() -> network-info;
+
+  /// Whether the system runs on a watch or on a phone.
+  form: func() -> device-form;
+
+  battery: func() -> battery-info;
+
+  /// How far the device is on its network. It changes while an app runs.
+  link: func() -> link-info;
 }
 
 /// The phone's settings: its accent, how Start looks, its time zone, its clock and how it takes
@@ -266,6 +342,26 @@ interface settings {
     dns-server: string,
   }
 
+  /// What is behind the time, on a watch's face and on a phone's Start.
+  enum wallpaper-kind {
+    none,
+    picture,
+    /// A watch's only: a phone answers invalid.
+    animated,
+  }
+
+  /// Where the time comes from.
+  record time-settings {
+    /// The system asks a time server of the network for it.
+    automatic: bool,
+    /// A server gave it since the system started.
+    from-network: bool,
+    /// The time shown was set by hand.
+    by-hand: bool,
+    /// The server that gave it, empty before one did.
+    server: string,
+  }
+
   /// What became of a change.
   enum setting-result {
     /// It is in force, and kept on the phone's storage.
@@ -293,7 +389,24 @@ interface settings {
 
   set-accent-tiles: func(accent-tiles: bool) -> setting-result;
 
+  /// The picture, or nothing.
   set-wallpaper: func(shown: bool) -> setting-result;
+
+  wallpaper: func() -> wallpaper-kind;
+
+  set-wallpaper-kind: func(kind: wallpaper-kind) -> setting-result;
+
+  clock: func() -> time-settings;
+
+  /// Has the system ask the network for the time, or not any more. What is set of the clock
+  /// lasts until the system restarts: not-saved is the answer of the three when they are done.
+  set-automatic-time: func(automatic: bool) -> setting-result;
+
+  /// The time by hand, in minutes of the day, in the device's time zone. The date stays.
+  set-time: func(minutes: u32) -> setting-result;
+
+  /// The date by hand. The time stays.
+  set-date: func(year: u32, month: u32, day: u32) -> setting-result;
 
   /// The time zone, as its difference with UTC in minutes: a whole number of quarters of an
   /// hour, from -720 (UTC-12:00) to 840 (UTC+14:00).

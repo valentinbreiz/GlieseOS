@@ -424,22 +424,22 @@ internal static class BatteryChecks
 
     private static void Texts()
     {
-        Check.Case("The battery as the screens write it");
-        Writes(Reading(0x5424, 0x0705, 0x07, 0x04), "79%", "4.19 V", "110 mA out", "off the charger");
-        Writes(Reading(0x58D8, 0xEA34, 0x83, 0x11), "79%", "4.43 V", "341 mA in", "charging");
-        Writes(Reading(0x5038, 0x0008, 0x01, 0x01), "79%", "4.00 V", "0 mA", "charging");
-        Writes(Reading(0x506D, 0x0009, 0x02, 0x01), "79%", "4.01 V", "1 mA out", "charging");
-        Writes(Reading(0x5424, 0x0000, 0x04, 0x01), "79%", "4.19 V", "0 mA", "charging");
-        Writes(Reading(0x5424, 0x0000, 0x05, 0x01), "79%", "4.19 V", "0 mA", "full");
-        Writes(Reading(0x5424, 0x0000, 0x00, 0x01), "79%", "4.19 V", "0 mA", "full");
-        Writes(Reading(0x5424, 0x0000, 0x06, 0x01), "79%", "4.19 V", "0 mA", "not charging");
-        Writes(Reading(0x5424, 0x0000, 0x07, 0x01), "79%", "4.19 V", "0 mA", "not charging");
+        Check.Case("The battery as a screen and an app read it");
+        Says(Reading(0x5424, 0x0705, 0x07, 0x04), 110, ChargeState.OffCharger);
+        Says(Reading(0x58D8, 0xEA34, 0x83, 0x11), -341, ChargeState.Charging);
+        Says(Reading(0x5038, 0x0008, 0x01, 0x01), 0, ChargeState.Charging);
+        Says(Reading(0x506D, 0x0009, 0x02, 0x01), 1, ChargeState.Charging);
+        Says(Reading(0x5424, 0x0000, 0x04, 0x01), 0, ChargeState.Charging);
+        Says(Reading(0x5424, 0x0000, 0x05, 0x01), 0, ChargeState.Full);
+        Says(Reading(0x5424, 0x0000, 0x00, 0x01), 0, ChargeState.Full);
+        Says(Reading(0x5424, 0x0000, 0x06, 0x01), 0, ChargeState.NotCharging);
+        Says(Reading(0x5424, 0x0000, 0x07, 0x01), 0, ChargeState.NotCharging);
     }
 
-    private static void Writes(BatteryReading reading, string percent, string voltage, string current, string charge)
+    private static void Says(BatteryReading reading, int milliamperes, ChargeState charge)
     {
-        WatchBatteryStatus status = new() { Percent = 79, Reading = reading };
-        Check.Equal($"{percent}, {voltage}, {current}, {charge}", $"{status.PercentText}, {status.VoltageText}, {status.CurrentText}, {status.ChargeText}", $"{voltage}, {current}, {charge}");
+        BatteryStatus status = new() { Percent = 79, Reading = reading };
+        Check.Equal($"79%, {milliamperes}, {charge}", $"{status.PercentText}, {status.Milliamperes}, {status.Charge}", $"{milliamperes} mA, {charge}");
     }
 
     private static void Near(double expected, double actual, double within, string what)

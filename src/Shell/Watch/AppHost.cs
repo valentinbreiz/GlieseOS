@@ -35,12 +35,6 @@ internal sealed class AppHost
     /// <summary>What the app's code wants called when the minute changes, null for nothing.</summary>
     public Action? MinuteChanged { get; set; }
 
-    /// <summary>What the app's code wants called when the watch's place on its network changes, null for nothing.</summary>
-    public Action? NetworkChanged { get; set; }
-
-    /// <summary>What the app's code wants called at each reading of the watch's battery, null for nothing.</summary>
-    public Action? BatteryChanged { get; set; }
-
     /// <param name="file">The name of the layout file, for a message.</param>
     /// <param name="xml">The file's text.</param>
     /// <exception cref="InvalidDataException">The file is wrong, or has an element the watch does not draw.</exception>

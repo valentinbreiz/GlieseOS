@@ -146,9 +146,7 @@ internal sealed class PhoneShell : IShell
         Gui.Initialize(canvas, ShellFont.Load());
         ShellSkin.Load();
 
-        // An address set by hand is in force at once.
-        PhoneNetwork network = new();
-        network.UseAddress(settings.Address);
+        SystemNetwork network = new();
 
         // The apps: the ones of the image, and the ones installed on the storage. More come
         // from the online repository, which nothing reaches before an app asks.

@@ -5,7 +5,6 @@ using Cosmos.Kernel.System.Diagnostics;
 using Cosmos.Kernel.System.Graphics;
 using Cosmos.Kernel.System.Input;
 using GlieseOS.Drivers.Touch;
-using GlieseOS.Network;
 using GlieseOS.Settings;
 using GlieseOS.Storage;
 using GlieseOS.Timekeeping;
@@ -45,7 +44,7 @@ internal sealed partial class WatchShell
     /// <summary>Never under a finger, which would feel it.</summary>
     public long CollectPeriod => Gui.Pointer.IsLeftButtonDown ? long.MaxValue : RunsModule ? ModuleCollectPeriod : RestCollectPeriod;
 
-    /// <summary>Starts the kit on the watch's panel, the shell on the kit, and the watch's network.</summary>
+    /// <summary>Starts the kit on the watch's panel, and the shell on the kit.</summary>
     public static WatchShell Start(Canvas canvas, IFileStore storage, SystemSettings settings)
     {
         // The watch's panel is square, and the dial is the circle it holds. A screen that is
@@ -65,15 +64,6 @@ internal sealed partial class WatchShell
         };
         PointerPlacement.UsePanel((canvas.Width - panel) / 2, (canvas.Height - panel) / 2, panel, panel);
 
-        // The settings the storage kept, once the skin they paint is there.
-        WatchSettings.Use(settings);
-#if WIFI_BENCH
-        Drivers.Bench.WifiBenchDriver.Report();
-#endif
-#if NETWORK_DIAGNOSTICS
-        Diagnostics.DiagnosticsServer.Start();
-#endif
-        WatchNetwork.Start();
         return shell;
     }
 

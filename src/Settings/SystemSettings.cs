@@ -5,7 +5,6 @@ using System.Text;
 using Aura.UI.Touch;
 using Cosmos.Kernel.System.Diagnostics;
 using GlieseOS.Hardware;
-using GlieseOS.Shell.Watch;
 using GlieseOS.Storage;
 
 namespace GlieseOS.Settings;
@@ -43,7 +42,13 @@ internal sealed class SystemSettings
     private const string Automatic = "automatic";
     private const string Manual = "manual";
 
+    /// <summary>What the file says of the wallpaper. It said "true" or "false" before the animated one.</summary>
+    private const string None = "none";
+    private const string Picture = "picture";
+    private const string Animated = "animated";
+
     private readonly IFileStore _storage;
+    private readonly DeviceForm _form;
 
     /// <summary>Moves each time a setting changes: the shell compares it with the one it last read.</summary>
     public int Revision { get; private set; }
@@ -56,8 +61,8 @@ internal sealed class SystemSettings
     /// <summary>Whether every tile of Start takes the accent. The tiles take three colors in turn otherwise.</summary>
     public bool AccentTiles { get; private set; }
 
-    /// <summary>Whether Start shows its picture behind the tiles.</summary>
-    public bool Wallpaper { get; private set; } = true;
+    /// <summary>What is behind the time, on a watch's face and on a phone's Start.</summary>
+    public WallpaperKind Wallpaper { get; private set; } = WallpaperKind.Picture;
 
     /// <summary>The difference between the device's time and UTC, in minutes: 60 for UTC+01:00.</summary>
     public int TimeOffset { get; private set; }
@@ -69,23 +74,25 @@ internal sealed class SystemSettings
     public AddressSettings Address { get; private set; } = AddressSettings.Default;
 
     /// <summary>Whether a change is kept: the storage has a volume to keep it on.</summary>
-    public bool Kept => _storage.State == StorageState.Ready;
+    public bool Kept => _storage.State == StorageState.Ready && _storage is not MemoryStore;
 
-    private SystemSettings(IFileStore storage)
+    private SystemSettings(IFileStore storage, DeviceForm form)
     {
         _storage = storage;
+        _form = form;
     }
 
     /// <summary>
     /// The settings the device's storage keeps, or the device's own for each one it does not: when
     /// the storage has no volume, no file, or a line the kernel does not read.
     /// </summary>
-    /// <param name="form">What the device is: a watch's apps are in the accent unless a kept setting says otherwise.</param>
+    /// <param name="form">What the device is: a watch's apps are in the accent and its face is plain, unless a kept setting says otherwise.</param>
     public static SystemSettings Load(IFileStore storage, DeviceForm form)
     {
-        SystemSettings settings = new(storage)
+        SystemSettings settings = new(storage, form)
         {
-            AccentTiles = form == DeviceForm.Watch
+            AccentTiles = form == DeviceForm.Watch,
+            Wallpaper = form == DeviceForm.Watch ? WallpaperKind.None : WallpaperKind.Picture
         };
         if (storage.State != StorageState.Ready)
         {
@@ -136,11 +143,17 @@ internal sealed class SystemSettings
         return Save($"accent tiles {OnOff(accentTiles)}");
     }
 
-    public SettingResult SetWallpaper(bool wallpaper)
+    /// <summary>What is behind the time. A phone does not take the animated one.</summary>
+    public SettingResult SetWallpaper(WallpaperKind wallpaper)
     {
+        if (!Takes(wallpaper))
+        {
+            return SettingResult.Invalid;
+        }
+
         Changed(Wallpaper != wallpaper);
         Wallpaper = wallpaper;
-        return Save($"wallpaper {OnOff(wallpaper)}");
+        return Save($"wallpaper {wallpaper}");
     }
 
     public SettingResult SetTimeOffset(int minutes)
@@ -189,7 +202,7 @@ internal sealed class SystemSettings
     /// <summary>Writes the settings on the device's storage, in a folder of the system that is made the first time.</summary>
     private SettingResult Save(string change)
     {
-        if (_storage.State != StorageState.Ready)
+        if (!Kept)
         {
             Report($"{change}, not kept: the storage has no volume");
             return SettingResult.NotSaved;
@@ -219,7 +232,7 @@ internal sealed class SystemSettings
         text.Append("# GlieseOS's settings. The device writes this file each time one changes, and reads it when it starts.\n");
         text.Append($"accent={Accent.Name}\n");
         text.Append($"accent-tiles={Flag(AccentTiles)}\n");
-        text.Append($"wallpaper={Flag(Wallpaper)}\n");
+        text.Append($"wallpaper={Wallpaper switch { WallpaperKind.Picture => Picture, WallpaperKind.Animated => Animated, _ => None }}\n");
         text.Append($"time-offset={TimeOffset}\n");
         text.Append($"clock={(Clock24 ? "24" : "12")}\n");
         text.Append($"address={(Address.Automatic ? Automatic : Manual)}\n");
@@ -268,7 +281,7 @@ internal sealed class SystemSettings
                     AccentTiles = known ? accentTiles : AccentTiles;
                     break;
                 case "wallpaper":
-                    known = TryFlag(value, out bool wallpaper);
+                    known = TryWallpaper(value, out WallpaperKind wallpaper) && Takes(wallpaper);
                     Wallpaper = known ? wallpaper : Wallpaper;
                     break;
                 case "time-offset":
@@ -314,6 +327,22 @@ internal sealed class SystemSettings
         }
 
         Address = new AddressSettings(automatic, address, subnetMask, gateway, dnsServer);
+    }
+
+    private bool Takes(WallpaperKind wallpaper)
+    {
+        return wallpaper is WallpaperKind.None or WallpaperKind.Picture || (wallpaper == WallpaperKind.Animated && _form == DeviceForm.Watch);
+    }
+
+    private static bool TryWallpaper(string text, out WallpaperKind wallpaper)
+    {
+        wallpaper = text switch
+        {
+            Picture or "true" => WallpaperKind.Picture,
+            Animated => WallpaperKind.Animated,
+            _ => WallpaperKind.None
+        };
+        return wallpaper != WallpaperKind.None || text is None or "false";
     }
 
     private static string Flag(bool value)

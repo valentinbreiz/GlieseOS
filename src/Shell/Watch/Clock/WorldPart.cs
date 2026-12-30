@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using Aura.UI.Touch;
-using GlieseOS.Settings;
 using GlieseOS.Timekeeping;
 
 namespace GlieseOS.Shell.Watch.Clock;
@@ -74,7 +73,7 @@ internal sealed class WorldPart : ClockPart
         }
 
         Element("cities-card").SetCardRows(rows);
-        Element("world-note").Text = $"The watch is on {ClockText.Offset(WatchSettings.TimeOffset)}, the time zone of Settings.";
+        Element("world-note").Text = $"The watch is on {ClockText.Offset(SystemClock.TimeOffset)}, the time zone of Settings.";
     }
 
     private void FillOthers()
@@ -141,13 +140,13 @@ internal sealed class WorldPart : ClockPart
         DateTime there = utc.AddMinutes(city.OffsetAt(utc));
         int days = (there.Date - SystemClock.Now.Date).Days;
         day = days == 0 ? string.Empty : days > 0 ? " tomorrow" : " yesterday";
-        return ClockText.Time(there.Hour, there.Minute, WatchSettings.Clock24);
+        return ClockText.Time(there.Hour, there.Minute, SystemClock.Counts24);
     }
 
     /// <summary>How far a city's clock is from the watch's: "+8 h", "-3 h 30", "same time".</summary>
     private static string Difference(WorldCity city)
     {
-        int minutes = city.OffsetAt(SystemClock.Utc) - WatchSettings.TimeOffset;
+        int minutes = city.OffsetAt(SystemClock.Utc) - SystemClock.TimeOffset;
         if (minutes == 0)
         {
             return "same time";

@@ -16,13 +16,10 @@ namespace GlieseOS.Shell.Watch;
 
 /// <summary>
 /// What GlieseOS's apps need of the watch to run on it: the engine of their modules, the
-/// storage, the packages and the repository more come from, the processes. The Store is the one
-/// package of the kernel's image, and the others are installed with it.
+/// storage, the packages and the repository more come from, the processes.
 /// </summary>
 internal sealed class AppSystem
 {
-    private const string StoreFolder = "Apps/Store";
-
     private readonly IWasmEngine _engine = WasmEngines.Create();
     private readonly SystemServices _services;
 
@@ -35,9 +32,8 @@ internal sealed class AppSystem
     /// <param name="showFrame">Puts the screen on the panel as it is now, for a function of the system the watch waits in.</param>
     public AppSystem(Canvas canvas, IFileStore storage, SystemSettings settings, Action showFrame)
     {
-        WatchDownloads network = new();
-        List<AppPackage> builtIn = [AppPackage.Load(StoreFolder, new EmbeddedPackageFiles(StoreFolder))];
-        Packages = new PackageManager(builtIn, storage, new PackageRepository(PackageRepository.DefaultUrl, network), _engine);
+        SystemNetwork network = new();
+        Packages = new PackageManager(BuiltInPackages.Load(), storage, new PackageRepository(PackageRepository.DefaultUrl, network, Wasm4Interface.Name), _engine);
         _services = new SystemServices(Processes, MachineFactsReader.Read(canvas), settings, network, storage, Packages, showFrame);
     }
 

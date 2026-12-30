@@ -37,6 +37,20 @@ internal static class SystemInterface
     private const int NetworkDnsServerOffset = 40;
     private const int NetworkSize = 48;
 
+    // A battery: present, percent, charge, millivolts, milliamperes.
+    private const int BatteryPresentOffset = 0;
+    private const int BatteryPercentOffset = 4;
+    private const int BatteryChargeOffset = 8;
+    private const int BatteryMillivoltsOffset = 12;
+    private const int BatteryMilliamperesOffset = 16;
+    private const int BatterySize = 20;
+
+    // A link: state, name, problem.
+    private const int LinkStateOffset = 0;
+    private const int LinkNameOffset = 4;
+    private const int LinkProblemOffset = 12;
+    private const int LinkSize = 20;
+
     // A date and a time: year, month, day, hour, minute, second, weekday, a number each.
     private const int TimeFields = 7;
 
@@ -70,6 +84,12 @@ internal static class SystemInterface
         // network(result): the record is written at "result". It is read when the app asks,
         // and the device may wait for a DHCP server the first time.
         imports.AddAction("network", 1, (memory, arguments) => WriteNetwork(network, writer, arguments[0]));
+
+        // form(): a watch or a phone, as its place in the enum. battery(result) and link(result):
+        // the record is written at "result", as things are at that moment.
+        imports.AddFunction("form", 0, (memory, arguments) => (int)facts.Form);
+        imports.AddAction("battery", 1, (memory, arguments) => WriteBattery(writer, arguments[0]));
+        imports.AddAction("link", 1, (memory, arguments) => WriteLink(network.ReadLink(), writer, arguments[0]));
         return imports;
     }
 
@@ -106,6 +126,31 @@ internal static class SystemInterface
         writer.WriteText(result + NetworkSubnetMaskOffset, configuration.SubnetMask, Function);
         writer.WriteText(result + NetworkGatewayOffset, configuration.Gateway, Function);
         writer.WriteText(result + NetworkDnsServerOffset, configuration.DnsServer, Function);
+        return 0;
+    }
+
+    private static int WriteBattery(AppWriter writer, int result)
+    {
+        const string Function = "system.battery";
+
+        writer.Require(result, BatterySize, Function);
+        BatteryStatus? battery = Battery.Status;
+        writer.WriteBoolean(result + BatteryPresentOffset, battery is not null, Function);
+        writer.WriteInt32(result + BatteryPercentOffset, battery?.Percent ?? 0, Function);
+        writer.WriteByte(result + BatteryChargeOffset, (byte)(battery?.Charge ?? ChargeState.OffCharger), Function);
+        writer.WriteInt32(result + BatteryMillivoltsOffset, battery?.Reading.Millivolts ?? 0, Function);
+        writer.WriteInt32(result + BatteryMilliamperesOffset, battery?.Milliamperes ?? 0, Function);
+        return 0;
+    }
+
+    private static int WriteLink(LinkStatus link, AppWriter writer, int result)
+    {
+        const string Function = "system.link";
+
+        writer.Require(result, LinkSize, Function);
+        writer.WriteByte(result + LinkStateOffset, (byte)link.State, Function);
+        writer.WriteText(result + LinkNameOffset, link.Network, Function);
+        writer.WriteText(result + LinkProblemOffset, link.Problem, Function);
         return 0;
     }
 

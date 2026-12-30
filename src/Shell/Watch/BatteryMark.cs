@@ -27,7 +27,7 @@ internal sealed class BatteryMark : Component
 
     /// <summary>Shows another battery, when it reads differently.</summary>
     /// <returns>True when it does.</returns>
-    public bool Show(WatchBatteryStatus battery)
+    public bool Show(BatteryStatus battery)
     {
         string text = battery.PercentText;
         if (text == _text && battery.IsPluggedIn == _bolt)

@@ -42,13 +42,18 @@ internal sealed class PackageRepository
 
     private readonly INetwork _network;
 
+    /// <summary>The interface the device has nothing to show for, null for none: a package that asks for it is not offered.</summary>
+    private readonly string? _missing;
+
     /// <summary>The repository's address, with no "/" at its end.</summary>
     public string Url { get; }
 
     /// <param name="url">The repository's address.</param>
     /// <param name="network">What downloads.</param>
-    public PackageRepository(string url, INetwork network)
+    /// <param name="missing">An interface the device has nothing to show for: a watch has no game console.</param>
+    public PackageRepository(string url, INetwork network, string? missing = null)
     {
+        _missing = missing;
         Url = url.TrimEnd('/');
         _network = network;
     }
@@ -148,6 +153,13 @@ internal sealed class PackageRepository
         }
 
         string displayName = Text(element, "display-name");
+        string[]? uses = element.TryGetProperty("uses", out _) ? Text(element, "uses").Split(' ', StringSplitOptions.RemoveEmptyEntries) : null;
+        if (_missing is not null && uses is not null && Array.IndexOf(uses, _missing) >= 0)
+        {
+            Report($"{name} asks for '{_missing}', which the device does not have: it is left out");
+            return null;
+        }
+
         return new RepositoryEntry
         {
             Name = name,
@@ -157,7 +169,7 @@ internal sealed class PackageRepository
             Version = Text(element, "version"),
             Link = link,
             Size = int.TryParse(Text(element, "size"), out int size) && size > 0 ? size : 0,
-            Uses = element.TryGetProperty("uses", out _) ? Text(element, "uses").Split(' ', StringSplitOptions.RemoveEmptyEntries) : null
+            Uses = uses
         };
     }
 

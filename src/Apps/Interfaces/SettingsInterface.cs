@@ -1,9 +1,11 @@
 // This code is licensed under the BSD 3-Clause license (see LICENSE for details)
 
+using System;
 using Aura.UI.Touch;
 using GlieseOS.Apps.Abi;
 using GlieseOS.Network;
 using GlieseOS.Settings;
+using GlieseOS.Timekeeping;
 using GlieseOS.Wasm;
 
 namespace GlieseOS.Apps.Interfaces;
@@ -34,6 +36,15 @@ internal static class SettingsInterface
     private const int SettingsTimeOffsetOffset = 8;
     private const int SettingsClock24Offset = 12;
 
+    // The clock: automatic, from-network, by-hand, server.
+    private const int ClockSize = 12;
+    private const int ClockAutomaticOffset = 0;
+    private const int ClockFromNetworkOffset = 1;
+    private const int ClockByHandOffset = 2;
+    private const int ClockServerOffset = 4;
+
+    private const int MinutesPerDay = 24 * 60;
+
     // How the device takes its address: automatic, then four texts (an address and a length
     // each).
     private const int AddressSize = 36;
@@ -62,7 +73,19 @@ internal static class SettingsInterface
         // The changes: a result each, as its place in the enum.
         imports.AddFunction("set-accent", 1, (memory, arguments) => (int)settings.SetAccent(arguments[0]));
         imports.AddFunction("set-accent-tiles", 1, (memory, arguments) => (int)settings.SetAccentTiles(arguments[0] != 0));
-        imports.AddFunction("set-wallpaper", 1, (memory, arguments) => (int)settings.SetWallpaper(arguments[0] != 0));
+        imports.AddFunction("set-wallpaper", 1, (memory, arguments) => (int)settings.SetWallpaper(arguments[0] != 0 ? WallpaperKind.Picture : WallpaperKind.None));
+        imports.AddFunction("wallpaper", 0, (memory, arguments) => (int)settings.Wallpaper);
+        imports.AddFunction("set-wallpaper-kind", 1, (memory, arguments) => (int)settings.SetWallpaper((WallpaperKind)arguments[0]));
+
+        // The clock is the kernel's, and what is set of it lasts until the device restarts.
+        imports.AddAction("clock", 1, (memory, arguments) => WriteClock(writer, arguments[0]));
+        imports.AddFunction("set-automatic-time", 1, (memory, arguments) =>
+        {
+            SystemClock.SetAutomatic(arguments[0] != 0);
+            return (int)SettingResult.NotSaved;
+        });
+        imports.AddFunction("set-time", 1, (memory, arguments) => (int)SetTime(arguments[0]));
+        imports.AddFunction("set-date", 3, (memory, arguments) => (int)SetDate(arguments[0], arguments[1], arguments[2]));
         imports.AddFunction("set-time-offset", 1, (memory, arguments) => (int)settings.SetTimeOffset(arguments[0]));
         imports.AddFunction("set-clock24", 1, (memory, arguments) => (int)settings.SetClock24(arguments[0] != 0));
         imports.AddFunction("set-automatic-address", 0, (memory, arguments) =>
@@ -93,6 +116,40 @@ internal static class SettingsInterface
         return result;
     }
 
+    private static SettingResult SetTime(int minutes)
+    {
+        if (minutes is < 0 or >= MinutesPerDay)
+        {
+            return SettingResult.Invalid;
+        }
+
+        SystemClock.SetTime(minutes);
+        return SettingResult.NotSaved;
+    }
+
+    private static SettingResult SetDate(int year, int month, int day)
+    {
+        if (year is < ClockText.FirstYear or > ClockText.LastYear || month is < 1 or > 12 || day < 1 || day > DateTime.DaysInMonth(year, month))
+        {
+            return SettingResult.Invalid;
+        }
+
+        SystemClock.SetDate(new DateTime(year, month, day));
+        return SettingResult.NotSaved;
+    }
+
+    private static int WriteClock(AppWriter writer, int result)
+    {
+        const string Function = "settings.clock";
+
+        writer.Require(result, ClockSize, Function);
+        writer.WriteBoolean(result + ClockAutomaticOffset, SystemClock.IsAutomatic, Function);
+        writer.WriteBoolean(result + ClockFromNetworkOffset, SystemClock.IsFromNetwork, Function);
+        writer.WriteBoolean(result + ClockByHandOffset, SystemClock.IsSetByHand, Function);
+        writer.WriteText(result + ClockServerOffset, SystemClock.Server, Function);
+        return 0;
+    }
+
     private static int WriteAccents(AppWriter writer, int result)
     {
         const string Function = "settings.accents";
@@ -118,7 +175,7 @@ internal static class SettingsInterface
         writer.Require(result, SettingsSize, Function);
         writer.WriteInt32(result + SettingsAccentOffset, settings.AccentIndex, Function);
         writer.WriteBoolean(result + SettingsAccentTilesOffset, settings.AccentTiles, Function);
-        writer.WriteBoolean(result + SettingsWallpaperOffset, settings.Wallpaper, Function);
+        writer.WriteBoolean(result + SettingsWallpaperOffset, settings.Wallpaper != WallpaperKind.None, Function);
         writer.WriteInt32(result + SettingsTimeOffsetOffset, settings.TimeOffset, Function);
         writer.WriteBoolean(result + SettingsClock24Offset, settings.Clock24, Function);
         return 0;

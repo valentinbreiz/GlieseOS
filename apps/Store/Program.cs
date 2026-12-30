@@ -2,7 +2,7 @@
 
 using System;
 using System.Collections.Generic;
-using PegasiOS.Sdk;
+using GlieseOS.Sdk;
 
 namespace Store;
 

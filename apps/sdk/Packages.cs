@@ -1,6 +1,6 @@
 // This code is licensed under the BSD 3-Clause license (see LICENSE for details)
 
-namespace PegasiOS.Sdk;
+namespace GlieseOS.Sdk;
 
 /// <summary>
 /// The phone's packages, for a package manager: the "packages" interface. An app has it when

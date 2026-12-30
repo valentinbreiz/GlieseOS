@@ -54,7 +54,7 @@ internal sealed class HomeScreen : Screen
     {
         _settings = shell.Settings;
         _accentTiles = _settings.AccentTiles;
-        ShowWallpaper(_settings.Wallpaper);
+        ShowWallpaper(_settings.Wallpaper != WallpaperKind.None);
 
         _clock = new ScaledLabel("00:00", Theme.Colors.Text, ClockScale, 0, 0);
         _date = new Label(string.Empty, LabelKind.Dim, room: ContentWidth);
@@ -116,7 +116,7 @@ internal sealed class HomeScreen : Screen
     /// <summary>Takes what the settings say of the screen: the wallpaper, the tiles' colors and the clock.</summary>
     public void ApplySettings()
     {
-        ShowWallpaper(_settings.Wallpaper);
+        ShowWallpaper(_settings.Wallpaper != WallpaperKind.None);
         if (_settings.AccentTiles != _accentTiles)
         {
             _accentTiles = _settings.AccentTiles;

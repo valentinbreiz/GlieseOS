@@ -1,5 +1,4 @@
 using Aura.UI.Screens;
-using GlieseOS.Settings;
 using GlieseOS.Timekeeping;
 
 namespace GlieseOS.Shell.Watch.Clock;
@@ -33,8 +32,8 @@ internal sealed class RingScreen
         ScreenElement note = Host.Find("note");
         if (ring.Alarm is Alarm alarm)
         {
-            what.Text = ClockText.Digits(alarm.Minutes / 60, alarm.Minutes % 60, WatchSettings.Clock24);
-            string half = WatchSettings.Clock24 ? string.Empty : $"{ClockText.Half(alarm.Minutes / 60)}, ";
+            what.Text = ClockText.Digits(alarm.Minutes / 60, alarm.Minutes % 60, SystemClock.Counts24);
+            string half = SystemClock.Counts24 ? string.Empty : $"{ClockText.Half(alarm.Minutes / 60)}, ";
             note.Text = $"{half}{alarm.DaysText()}";
             return;
         }

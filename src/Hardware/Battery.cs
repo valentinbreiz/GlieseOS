@@ -4,12 +4,12 @@ using GlieseOS.Drivers.Power;
 namespace GlieseOS.Hardware;
 
 /// <summary>
-/// The watch's battery: read from its power chip (<see cref="Pm5100"/>) every two seconds, and
+/// The device's battery: read from its power chip (<see cref="Pm5100"/>) every two seconds, and
 /// how full it is worked out of that (<see cref="BatteryEstimate"/>). The kernel's loop reads
 /// it, and nothing else does, since the chip's bus takes one caller at a time: whoever wants
 /// the battery, on any thread, takes <see cref="Status"/>.
 /// </summary>
-internal static class WatchBattery
+internal static class Battery
 {
     private const long PeriodMilliseconds = 2000;
 
@@ -21,9 +21,9 @@ internal static class WatchBattery
     private static int s_lost;
 
     /// <summary>The battery at the last reading, null on a machine without one, and while it is not known.</summary>
-    public static WatchBatteryStatus? Status { get; private set; }
+    public static BatteryStatus? Status { get; private set; }
 
-    /// <summary>The battery the watch has, and how its charge was worked out; null before the first reading.</summary>
+    /// <summary>The battery the device has, and how its charge was worked out; null before the first reading.</summary>
     public static BatteryProfile? Profile { get; private set; }
     public static BatteryEstimate? Estimate { get; private set; }
 
@@ -51,7 +51,7 @@ internal static class WatchBattery
         if (Estimate.Take(reading, now))
         {
             s_lost = 0;
-            Status = new WatchBatteryStatus { Percent = Estimate.Shown, Reading = reading };
+            Status = new BatteryStatus { Percent = Estimate.Shown, Reading = reading };
         }
         else if (++s_lost >= MostLost)
         {

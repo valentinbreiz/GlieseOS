@@ -7,6 +7,7 @@ using Cosmos.Kernel.System.Graphics;
 using Cosmos.Kernel.System.Timers;
 using GlieseOS.Drivers.Machine;
 using GlieseOS.Hardware;
+using GlieseOS.Network;
 using GlieseOS.Settings;
 using GlieseOS.Shell;
 using GlieseOS.Shell.Phone;
@@ -55,6 +56,14 @@ public class Kernel : Sys.Kernel
             _shell = form == DeviceForm.Watch
                 ? WatchShell.Start(canvas, storage, settings)
                 : PhoneShell.Start(canvas, storage, settings);
+#if WIFI_BENCH
+            Drivers.Bench.WifiBenchDriver.Report();
+#endif
+#if NETWORK_DIAGNOSTICS
+            Diagnostics.DiagnosticsServer.Start();
+#endif
+            NetworkLink.Use(settings.Address);
+            NetworkLink.Start();
         }
         catch (Exception ex)
         {
@@ -93,6 +102,7 @@ public class Kernel : Sys.Kernel
                     collected = now;
                 }
 
+                Battery.Step();
                 bool changed = shell.Update();
                 if (changed)
                 {

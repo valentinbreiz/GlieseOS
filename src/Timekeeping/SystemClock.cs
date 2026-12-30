@@ -6,13 +6,13 @@ using GlieseOS.Settings;
 namespace GlieseOS.Timekeeping;
 
 /// <summary>
-/// The watch's clock: the machine's, which Cosmos reads once when the kernel starts and counts
+/// The device's clock: the machine's, which Cosmos reads once when the kernel starts and counts
 /// on from, moved by what the user set by hand, then by the time zone. The machine's is taken
-/// for UTC, and on the watch it is no time at all: its firmware gives the 31st of December
+/// for UTC, and on a watch it is no time at all: its firmware gives the 31st of December
 /// 2018 plus what the processor's counter counted, which goes on across a restart. So the
-/// watch asks its network for the time (<see cref="NetworkTime"/>), and moves the kernel's
+/// device asks its network for the time (<see cref="NetworkTime"/>), and moves the kernel's
 /// clock to it, until its user says not to or sets the time by hand. All of it is kept in
-/// memory and nothing is written to the machine: the watch asks again once it restarts.
+/// memory and nothing is written to the machine: the device asks again once it restarts.
 /// </summary>
 internal static class SystemClock
 {
@@ -22,13 +22,13 @@ internal static class SystemClock
     /// <summary>What is added to the machine's clock for the time to be UTC, in ticks.</summary>
     private static long s_correction;
 
-    /// <summary>Whether the watch asks its network for the time. It does until the time or the date is set by hand.</summary>
+    /// <summary>Whether the device asks its network for the time. It does until the time or the date is set by hand.</summary>
     public static bool IsAutomatic { get; private set; } = true;
 
     /// <summary>Whether the time shown was set by hand.</summary>
     public static bool IsSetByHand { get; private set; }
 
-    /// <summary>Whether the kernel's clock is the network's since the watch started.</summary>
+    /// <summary>Whether the kernel's clock is the network's since the device started.</summary>
     public static bool IsFromNetwork { get; private set; }
 
     /// <summary>The time server that gave it, empty before one did.</summary>
@@ -37,12 +37,16 @@ internal static class SystemClock
     /// <summary>The settings, whose time zone the time is shown in. Null before the kernel read them.</summary>
     private static SystemSettings? s_settings;
 
-    private static int TimeOffset => s_settings?.TimeOffset ?? 0;
+    /// <summary>The time zone, as its difference with UTC in minutes.</summary>
+    public static int TimeOffset => s_settings?.TimeOffset ?? 0;
+
+    /// <summary>Whether the clock counts 24 hours. It counts 12, with AM and PM, otherwise.</summary>
+    public static bool Counts24 => s_settings?.Clock24 ?? true;
 
     /// <summary>The time in UTC.</summary>
     public static DateTime Utc => DateTime.UtcNow.AddTicks(s_correction);
 
-    /// <summary>The time in the watch's time zone: the one the watch shows.</summary>
+    /// <summary>The time in the device's time zone: the one the device shows.</summary>
     public static DateTime Now => Utc.AddMinutes(TimeOffset);
 
     /// <summary>Takes the settings, whose time zone is in force on every clock from then on.</summary>
@@ -52,7 +56,7 @@ internal static class SystemClock
     }
 
     /// <summary>Sets the time, the date staying as it is. The minute starts now.</summary>
-    /// <param name="minutes">The time in the watch's time zone, in minutes of the day.</param>
+    /// <param name="minutes">The time in the device's time zone, in minutes of the day.</param>
     public static void SetTime(int minutes)
     {
         Set(Now.Date.AddMinutes(minutes));
@@ -65,7 +69,7 @@ internal static class SystemClock
     }
 
     /// <summary>
-    /// Has the watch ask its network for the time, or not any more. A time set by hand is
+    /// Has the device ask its network for the time, or not any more. A time set by hand is
     /// shown until a server gives another. Turned off, the clock goes on from where it is.
     /// </summary>
     public static void SetAutomatic(bool automatic)
@@ -83,7 +87,7 @@ internal static class SystemClock
 
         if (automatic)
         {
-            WatchNetwork.WantTime();
+            NetworkLink.WantTime();
         }
 
         WriteToLog();
@@ -104,7 +108,7 @@ internal static class SystemClock
             }
             else
             {
-                // Turned off while the server was asked: what the watch shows stays.
+                // Turned off while the server was asked: what the device shows stays.
                 s_correction -= moved;
             }
         }
@@ -112,11 +116,11 @@ internal static class SystemClock
         WriteToLog();
     }
 
-    /// <summary>Writes the time to the kernel's log, once what the watch shows of it changed.</summary>
+    /// <summary>Writes the time to the kernel's log, once what the device shows of it changed.</summary>
     public static void WriteToLog()
     {
         DateTime now = Now;
-        Log.WriteString($"[GlieseOS] clock {ClockText.TypedDate(now)} {ClockText.Time(now.Hour, now.Minute, s_settings?.Clock24 ?? true)}, {ClockText.Offset(TimeOffset)}\n");
+        Log.WriteString($"[GlieseOS] clock {ClockText.TypedDate(now)} {ClockText.Time(now.Hour, now.Minute, Counts24)}, {ClockText.Offset(TimeOffset)}\n");
     }
 
     private static void Set(DateTime local)

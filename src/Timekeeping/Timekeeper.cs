@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using GlieseOS.Apps;
-using GlieseOS.Settings;
 
 namespace GlieseOS.Timekeeping;
 
@@ -52,6 +51,6 @@ internal static class Timekeeper
     /// <summary>The time of an alarm, as the device writes times.</summary>
     public static string TimeOf(Alarm alarm)
     {
-        return ClockText.Time(alarm.Minutes / 60, alarm.Minutes % 60, WatchSettings.Clock24);
+        return ClockText.Time(alarm.Minutes / 60, alarm.Minutes % 60, SystemClock.Counts24);
     }
 }

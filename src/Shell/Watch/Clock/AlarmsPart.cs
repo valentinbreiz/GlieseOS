@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using Aura.UI.Screens;
 using Aura.UI.Touch;
-using GlieseOS.Settings;
 using GlieseOS.Timekeeping;
 
 namespace GlieseOS.Shell.Watch.Clock;
@@ -274,7 +273,7 @@ internal sealed class AlarmsPart : ClockPart
         }
 
         DateTime until = SystemClock.Now.AddMilliseconds(left);
-        return $"Snoozed until {ClockText.Time(until.Hour, until.Minute, WatchSettings.Clock24)}";
+        return $"Snoozed until {ClockText.Time(until.Hour, until.Minute, SystemClock.Counts24)}";
     }
 
     /// <summary>The day of a time to come, after it: nothing today, then "tomorrow", then the day's name.</summary>

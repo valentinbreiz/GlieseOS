@@ -64,6 +64,8 @@ internal sealed class AppInterface
         imports.AddFunction("find", 2, Find);
         imports.AddAction("set-text", 3, SetText);
         imports.AddAction("text", 2, GetText);
+        imports.AddAction("set-hint", 3, SetHint);
+        imports.AddAction("set-keys", 2, SetKeys);
         imports.AddAction("set-items", 3, SetItems);
         imports.AddAction("set-rows", 3, SetRows);
         imports.AddAction("add-rows", 3, AddRows);
@@ -131,6 +133,45 @@ internal sealed class AppInterface
         catch (ScreenException ex)
         {
             throw new WasmException($"app.set-text: {ex.Message}");
+        }
+
+        return 0;
+    }
+
+    /// <summary>set-hint(element, text, length): what an empty TextField shows.</summary>
+    private int SetHint(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        ScreenElement element = Element(arguments[0], "app.set-hint");
+        string hint = AppReader.Read(memory, arguments[1], arguments[2], "app.set-hint");
+        try
+        {
+            element.Hint = hint;
+        }
+        catch (ScreenException ex)
+        {
+            throw new WasmException($"app.set-hint: {ex.Message}");
+        }
+
+        return 0;
+    }
+
+    /// <summary>set-keys(element, keys): what is typed in a TextField, as its place in the enum.</summary>
+    private int SetKeys(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        ScreenElement element = Element(arguments[0], "app.set-keys");
+        int keys = arguments[1];
+        if (keys is < (int)FieldKeys.None or > (int)FieldKeys.Duration)
+        {
+            throw new WasmException($"app.set-keys: {keys} is not a kind of keys.");
+        }
+
+        try
+        {
+            element.Keys = (FieldKeys)keys;
+        }
+        catch (ScreenException ex)
+        {
+            throw new WasmException($"app.set-keys: {ex.Message}");
         }
 
         return 0;

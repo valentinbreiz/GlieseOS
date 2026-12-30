@@ -10,7 +10,6 @@ using Cosmos.Kernel.System.Diagnostics;
 using Cosmos.Kernel.System.Graphics;
 using GlieseOS.Apps;
 using GlieseOS.Hardware;
-using GlieseOS.Network;
 using GlieseOS.Packages;
 using GlieseOS.Processes;
 using GlieseOS.Settings;
@@ -27,8 +26,8 @@ namespace GlieseOS.Shell.Watch;
 /// <list type="bullet">
 /// <item>A tap on the face shows the apps.</item>
 /// <item>A tap on an app opens it. Its screen is a layout file of GlieseOS, drawn for the
-/// watch (<see cref="WatchView"/>). Clock, About and Settings are the watch's own; the Store,
-/// and what it installs, are GlieseOS's packages (<see cref="AppSystem"/>).</item>
+/// watch (<see cref="WatchView"/>). Clock is the watch's own; the others
+/// are the packages the phone has too (<see cref="AppSystem"/>).</item>
 /// <item>A screen pulled aside from the panel's left edge is Back: it goes from a page of an
 /// app to the one above, from an app to the list, and from the list to the face. An app that
 /// is left ends: it starts afresh the next time it is opened.</item>
@@ -49,7 +48,7 @@ internal sealed partial class WatchShell : IShell
     private const string NoticeLayout = "<Screen title=\"\"><Label id=\"notice\" wrap=\"true\" /></Screen>";
 
     /// <summary>The watch's own apps, in the order of their rows: each has its layout under Resources/Apps/. The packages come after.</summary>
-    private static readonly string[] s_apps = ["Clock", "About", "Settings"];
+    private static readonly string[] s_apps = ["Clock"];
 
     /// <summary>The accents the apps take in turn in their list, when they are not in the watch's: those of the phone's tiles.</summary>
     private static readonly Accent[] s_tiles = [Accent.Palette[0], Accent.Palette[2], Accent.Palette[5]];
@@ -85,11 +84,10 @@ internal sealed partial class WatchShell : IShell
     /// <summary>The row of the app a tap asked for, opened once the list's own code has returned. -1 for none.</summary>
     private int _opening = -1;
 
-    /// <summary>The watch's place on its network, as the app was last told of it.</summary>
-    private WatchNetworkStatus? _network;
-
-    /// <summary>The watch's battery, as the app was last told of it.</summary>
-    private WatchBatteryStatus? _battery;
+    /// <summary>The settings, what <see cref="SystemSettings.Revision"/> was when the watch last took them, and the accent its skin is in.</summary>
+    private readonly SystemSettings _settings;
+    private int _settingsRevision = -1;
+    private int _accent;
 
     /// <summary>The minute of the day last seen, and how the clock counted the hours then.</summary>
     private int _minute = -1;
@@ -115,6 +113,7 @@ internal sealed partial class WatchShell : IShell
         int screenWidth = canvas.Width;
         int screenHeight = canvas.Height;
         _canvas = canvas;
+        _settings = settings;
         _panel = panel;
         _left = (screenWidth - panel) / 2;
         _top = (screenHeight - panel) / 2;
@@ -141,6 +140,7 @@ internal sealed partial class WatchShell : IShell
             Visible = false
         };
         _system = new AppSystem(canvas, storage, settings, ShowFrame);
+        TakeSettings();
     }
 
     /// <summary>A pass of what the panel shows, once the finger was read.</summary>
@@ -148,11 +148,11 @@ internal sealed partial class WatchShell : IShell
     private bool Step(DateTime now)
     {
         int minute = (now.Hour * 60) + now.Minute;
-        MinuteChanged = minute != _minute || WatchSettings.Clock24 != _clock24;
+        MinuteChanged = minute != _minute || SystemClock.Counts24 != _clock24;
         if (MinuteChanged)
         {
             _minute = minute;
-            _clock24 = WatchSettings.Clock24;
+            _clock24 = SystemClock.Counts24;
             Time = ClockText.Time(now.Hour, now.Minute, _clock24);
             _launcher?.Screen.Time = Time;
             _app?.Screen.Time = Time;
@@ -166,7 +166,6 @@ internal sealed partial class WatchShell : IShell
             ShowRing(ring);
         }
 
-        WatchBattery.Step();
         PointerManager pointer = Gui.Pointer;
         bool down = pointer.IsLeftButtonDown;
         if (_ring is not null)
@@ -176,7 +175,7 @@ internal sealed partial class WatchShell : IShell
         else if (_face.Visible)
         {
             _face.Tick(now);
-            _face.TakeBattery(WatchBattery.Status);
+            _face.TakeBattery(Battery.Status);
             if (down && !_wasDown)
             {
                 _pressedFace = IsOnPanel(pointer.X, pointer.Y);
@@ -206,8 +205,35 @@ internal sealed partial class WatchShell : IShell
             }
         }
 
+        if (_settings.Revision != _settingsRevision)
+        {
+            TakeSettings();
+        }
+
         _wasDown = down;
         return _face.Visible ? _face.HasChanged() : _view.HasChanged();
+    }
+
+    /// <summary>Takes the settings that changed: the skin in their accent, and the face's wallpaper. The clocks read theirs.</summary>
+    private void TakeSettings()
+    {
+        _settingsRevision = _settings.Revision;
+        if (_settings.AccentIndex != _accent)
+        {
+            try
+            {
+                Theme.UseAccent(_settings.Accent);
+                _accent = _settings.AccentIndex;
+            }
+            catch (Exception ex)
+            {
+                // The skin could not be painted: the watch keeps the accent it had.
+                Log.WriteString($"[GlieseOS] accent failed: {ex.Message}\n");
+            }
+        }
+
+        _face.TakeWallpaper(_settings.Wallpaper);
+        _view.MarkDirty();
     }
 
     /// <summary>Shows what rings over the face, the list or the app: none of them sees the finger meanwhile.</summary>
@@ -254,20 +280,6 @@ internal sealed partial class WatchShell : IShell
         if (MinuteChanged)
         {
             _app?.MinuteChanged?.Invoke();
-        }
-
-        WatchNetworkStatus network = WatchNetwork.Status;
-        if (!ReferenceEquals(network, _network))
-        {
-            _network = network;
-            _app?.NetworkChanged?.Invoke();
-        }
-
-        WatchBatteryStatus? battery = WatchBattery.Status;
-        if (!ReferenceEquals(battery, _battery))
-        {
-            _battery = battery;
-            _app?.BatteryChanged?.Invoke();
         }
 
         long start = Stopwatch.GetTimestamp();
@@ -423,11 +435,11 @@ internal sealed partial class WatchShell : IShell
     }
 
     /// <summary>The row of an app in the list: its name, and the color its letter is on.</summary>
-    private static ListRow RowOf(string name, int index)
+    private ListRow RowOf(string name, int index)
     {
         return new ListRow(RowIcon.None, name, string.Empty, string.Empty)
         {
-            Tile = (WatchSettings.AccentTiles ? Theme.Accent : s_tiles[index % s_tiles.Length]).Color
+            Tile = (_settings.AccentTiles ? Theme.Accent : s_tiles[index % s_tiles.Length]).Color
         };
     }
 
@@ -451,8 +463,6 @@ internal sealed partial class WatchShell : IShell
         return name switch
         {
             "Clock" => new ClockApp(),
-            "About" => new AboutSample(),
-            "Settings" => new SettingsSample(),
             _ => throw new InvalidOperationException($"The watch has no code for {name}.")
         };
     }
@@ -463,8 +473,8 @@ internal sealed partial class WatchShell : IShell
         _view.Visible = false;
         _face.Visible = true;
         _face.Tick(now);
-        _face.TakeBattery(WatchBattery.Status);
-        _face.TakeWallpaper();
+        _face.TakeBattery(Battery.Status);
+        _face.TakeWallpaper(_settings.Wallpaper);
         WriteScreen("Face");
     }
 

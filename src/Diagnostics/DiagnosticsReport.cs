@@ -16,7 +16,6 @@ using GlieseOS.Drivers.Wifi;
 using GlieseOS.Drivers.Wifi.Wpa;
 using GlieseOS.Hardware;
 using GlieseOS.Network;
-using GlieseOS.Settings;
 using GlieseOS.Shell.Watch;
 using GlieseOS.Timekeeping;
 #if INTERRUPT_PROBE
@@ -133,7 +132,7 @@ internal static class DiagnosticsReport
     private static void WriteClock(StringBuilder report)
     {
         Line(report, $"machine: {Moment(DateTime.UtcNow)}");
-        Line(report, $"watch: {Moment(SystemClock.Now)}, {ClockText.Offset(WatchSettings.TimeOffset)}, {(SystemClock.IsSetByHand ? "set by hand" : SystemClock.IsFromNetwork ? $"from {SystemClock.Server}" : "the machine's")}{(SystemClock.IsAutomatic ? string.Empty : ", no server asked")}");
+        Line(report, $"watch: {Moment(SystemClock.Now)}, {ClockText.Offset(SystemClock.TimeOffset)}, {(SystemClock.IsSetByHand ? "set by hand" : SystemClock.IsFromNetwork ? $"from {SystemClock.Server}" : "the machine's")}{(SystemClock.IsAutomatic ? string.Empty : ", no server asked")}");
         string next = Timekeeper.Alarms.Next(SystemClock.Now, out DateTime at) is null ? "none on" : $"next {Moment(at)}";
         Line(report, $"alarms: {Timekeeper.Alarms.Alarms.Count}, {next}");
         Line(report, $"timer: {Timekeeper.Timer.State}, {DurationText.Left(Timekeeper.Timer.Left(Timekeeper.Milliseconds))} left");
@@ -143,7 +142,7 @@ internal static class DiagnosticsReport
 
     private static void WriteFace(StringBuilder report)
     {
-        Line(report, $"wallpaper: {WatchSettings.Wallpaper}");
+        Line(report, $"wallpaper: {FaceFigures.Wallpaper}");
         Line(report, $"last minute: {FaceFigures.Frames} frames, {FaceFigures.FrameMicroseconds} us each");
         if (FaceFigures.Fractals > 0)
         {
@@ -171,13 +170,13 @@ internal static class DiagnosticsReport
 
     private static void WriteNetwork(StringBuilder report)
     {
-        WatchNetworkStatus network = WatchNetwork.Status;
+        LinkStatus network = NetworkLink.Status;
         string state = network.State switch
         {
-            WatchNetworkState.NoCard => "no card",
-            WatchNetworkState.Off => "off",
-            WatchNetworkState.Asking => "asking for an address",
-            WatchNetworkState.NoAddress => "no address given",
+            LinkState.NoCard => "no card",
+            LinkState.Off => "off",
+            LinkState.Asking => "asking for an address",
+            LinkState.NoAddress => "no address given",
             _ => "on",
         };
         Line(report, $"state: {state}");
@@ -187,15 +186,15 @@ internal static class DiagnosticsReport
             Line(report, $"problem: {network.Problem}");
         }
 
-        Line(report, $"address: {OrNone(network.Address)}, {(network.Setting.Automatic ? $"from a DHCP server, try {WatchNetwork.Asked}" : "set by hand")}");
+        Line(report, $"address: {OrNone(network.Address)}, {(network.Setting.Automatic ? $"from a DHCP server, try {NetworkLink.Asked}" : "set by hand")}");
         Line(report, $"mask: {OrNone(network.SubnetMask)}");
         Line(report, $"gateway: {OrNone(network.Gateway)}");
         Line(report, $"dns: {OrNone(network.DnsServer)}");
         Line(report, $"hardware address: {OrNone(network.MacAddress)}");
-        string echo = WatchNetwork.EchoMilliseconds switch
+        string echo = NetworkLink.EchoMilliseconds switch
         {
-            WatchNetwork.EchoNotAsked => "not asked",
-            WatchNetwork.EchoLost => "no answer",
+            NetworkLink.EchoNotAsked => "not asked",
+            NetworkLink.EchoLost => "no answer",
             int milliseconds => $"{milliseconds} ms",
         };
         Line(report, $"echo from the gateway: {echo}");
@@ -228,7 +227,7 @@ internal static class DiagnosticsReport
     /// <summary>What the kernel's loop read of the battery last: the chip's bus takes one caller at a time, so nothing is read here.</summary>
     private static void WriteReading(StringBuilder report, Pm5100 chip)
     {
-        if (WatchBattery.Status is not WatchBatteryStatus status || WatchBattery.Estimate is not BatteryEstimate estimate)
+        if (Battery.Status is not BatteryStatus status || Battery.Estimate is not BatteryEstimate estimate)
         {
             Line(report, "battery not known");
             return;
@@ -236,7 +235,7 @@ internal static class DiagnosticsReport
 
         BatteryReading battery = status.Reading;
         Line(report, $"charge: {status.Percent}% shown, {Tenths(estimate.Percent)} counted, {Tenths(estimate.PercentByVoltage)} by the voltage, {Tenths(estimate.RestMillivolts)} mV at rest");
-        Line(report, $"battery: of {chip.BatteryKilohms} kOhm, taken for the one of {WatchBattery.Profile?.Identifier}");
+        Line(report, $"battery: of {chip.BatteryKilohms} kOhm, taken for the one of {Battery.Profile?.Identifier}");
         Line(report, $"voltage: {battery.Millivolts} mV ({battery.Voltage:X4})");
         Line(report, $"current: {Milliamperes(battery.Microamperes)} ({(ushort)battery.Current:X4})");
         Line(report, $"at power on: {battery.MillivoltsAtPowerOn} mV ({battery.VoltageAtPowerOn:X4}), {Milliamperes(battery.MicroamperesAtPowerOn)} ({(ushort)battery.CurrentAtPowerOn:X4})");

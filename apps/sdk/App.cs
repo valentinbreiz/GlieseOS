@@ -3,7 +3,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace PegasiOS.Sdk;
+namespace GlieseOS.Sdk;
 
 /// <summary>
 /// The app itself: the elements of its screen, its events, its timers and its lines in the

@@ -2,7 +2,7 @@
 
 using System;
 
-namespace PegasiOS.Sdk;
+namespace GlieseOS.Sdk;
 
 /// <summary>
 /// The phone's settings, its accent, how Start looks, its time zone, its clock and how it
@@ -49,6 +49,43 @@ public static class Settings
     public static SettingResult SetWallpaper(bool shown)
     {
         return SettingsImports.SetWallpaper(shown);
+    }
+
+    /// <summary>What is behind the time: on a watch's face, and on a phone's Start.</summary>
+    public static WallpaperKind Wallpaper => SettingsImports.Wallpaper();
+
+    /// <summary>Another wallpaper. A phone does not take the animated one.</summary>
+    public static SettingResult SetWallpaper(WallpaperKind kind)
+    {
+        return SettingsImports.SetWallpaperKind(kind);
+    }
+
+    /// <summary>Where the time comes from.</summary>
+    public static TimeSettings Clock => SettingsImports.Clock();
+
+    /// <summary>
+    /// Has the system ask the network for the time, or not any more. What is set of the clock
+    /// lasts until the system restarts, so the answer is <see cref="SettingResult.NotSaved" />.
+    /// </summary>
+    public static SettingResult SetAutomaticTime(bool automatic)
+    {
+        return SettingsImports.SetAutomaticTime(automatic);
+    }
+
+    /// <summary>The time by hand, in minutes of the day, in the device's time zone.</summary>
+    public static SettingResult SetTime(int minutes)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(minutes);
+        return SettingsImports.SetTime((uint)minutes);
+    }
+
+    /// <summary>The date by hand.</summary>
+    public static SettingResult SetDate(int year, int month, int day)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(year);
+        ArgumentOutOfRangeException.ThrowIfNegative(month);
+        ArgumentOutOfRangeException.ThrowIfNegative(day);
+        return SettingsImports.SetDate((uint)year, (uint)month, (uint)day);
     }
 
     /// <summary>

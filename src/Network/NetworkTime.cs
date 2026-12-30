@@ -8,7 +8,7 @@ using GlieseOS.Apps;
 namespace GlieseOS.Network;
 
 /// <summary>
-/// The time, asked of a time server of the network (SNTP, RFC 4330): the watch's own clock
+/// The time, asked of a time server of the network (SNTP, RFC 4330): the device's own clock
 /// starts in 2018, and a server's certificate is not valid that early. A reply is taken when it
 /// is a server's, repeats the number the question had, and is not from before this was written.
 /// </summary>

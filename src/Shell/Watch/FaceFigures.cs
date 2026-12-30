@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using GlieseOS.Settings;
 
 namespace GlieseOS.Shell.Watch;
 
@@ -8,6 +9,9 @@ namespace GlieseOS.Shell.Watch;
 /// </summary>
 internal static class FaceFigures
 {
+    /// <summary>What the face shows behind the time.</summary>
+    public static WallpaperKind Wallpaper { get; set; }
+
     /// <summary>The frames of the last whole minute, and what one took to draw and show.</summary>
     public static int Frames { get; private set; }
 

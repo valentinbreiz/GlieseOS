@@ -1,6 +1,6 @@
 // This code is licensed under the BSD 3-Clause license (see LICENSE for details)
 
-namespace PegasiOS.Sdk;
+namespace GlieseOS.Sdk;
 
 /// <summary>
 /// The phone as a whole, its clock and the date and time, what the system found of the machine
@@ -45,9 +45,17 @@ public static class Phone
     /// <summary>
     /// How the phone's network is set now: its device, its hardware address, and the address,
     /// the subnet mask, the gateway and the DNS server it has, each a text that is empty for
-    /// what the phone does not have. The phone takes its address from a DHCP server the first
-    /// time something needs it: when nothing was downloaded before, the first read asks the
-    /// server and the phone waits for its answer.
+    /// what the device does not have. It asks for its address by itself, and a read waits for
+    /// nothing.
     /// </summary>
     public static NetworkInfo Network => SystemImports.Network();
+
+    /// <summary>Whether the system runs on a watch or on a phone.</summary>
+    public static DeviceForm Form => SystemImports.Form();
+
+    /// <summary>The battery as it is now. Its Present is false when the system knows of none.</summary>
+    public static BatteryInfo Battery => SystemImports.Battery();
+
+    /// <summary>How far the device is on its network, and which one. It changes while an app runs.</summary>
+    public static LinkInfo Link => SystemImports.Link();
 }

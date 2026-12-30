@@ -69,8 +69,8 @@ for manifest in "$APPS"/*/package.xml; do
     rm -rf "$work"
     mkdir -p "$work"
 
-    # 1. The module. PegasiSdk is for an app outside this repository: where the SDK is.
-    if ! dotnet publish "$source/$name.csproj" -c Release -o "$work" -p:PegasiSdk="$SDK/" \
+    # 1. The module. GlieseSdk is for an app outside this repository: where the SDK is.
+    if ! dotnet publish "$source/$name.csproj" -c Release -o "$work" -p:GlieseSdk="$SDK/" \
         --nologo --verbosity quiet > "$work/build.log" 2>&1; then
         cat "$work/build.log" >&2
         exit 1
@@ -104,7 +104,7 @@ for manifest in "$APPS"/*/package.xml; do
     echo "${target#"$ROOT/"}: main.wasm $(stat -c %s "$target/main.wasm") bytes, $(ls "$target" | tr '\n' ' ')"
 
     if [ -z "$notices" ]; then
-        packages="$(dotnet msbuild "$source/$name.csproj" -p:PegasiSdk="$SDK/" -getProperty:NuGetPackageRoot)"
+        packages="$(dotnet msbuild "$source/$name.csproj" -p:GlieseSdk="$SDK/" -getProperty:NuGetPackageRoot)"
         notices="${packages%/}/netwasm.runtime.pack/$NETWASM/LICENSE.txt"
     fi
 done

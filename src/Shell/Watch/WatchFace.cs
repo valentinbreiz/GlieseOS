@@ -12,7 +12,7 @@ namespace GlieseOS.Shell.Watch;
 /// <summary>
 /// The watch's face: the time in the middle of the dial, with AM or PM under it on a clock of
 /// 12 hours, and how full the battery is near the top. Behind them the dial is black, or
-/// shows the wallpaper the settings say (<see cref="FaceWallpaper"/>). The face covers the
+/// shows the wallpaper the settings say (<see cref="WallpaperKind"/>). The face covers the
 /// whole panel, and the dial is the largest circle the panel holds.
 /// </summary>
 internal sealed class WatchFace : Container
@@ -46,7 +46,7 @@ internal sealed class WatchFace : Container
     private FractalShow? _fractals;
 
     /// <summary>The wallpaper the face shows.</summary>
-    private FaceWallpaper _wallpaper;
+    private WallpaperKind _wallpaper;
 
     /// <summary>The minute of the day the clock shows, -1 before the first one, and how it counts the hours.</summary>
     private int _minute = -1;
@@ -82,7 +82,7 @@ internal sealed class WatchFace : Container
         }
 
         int minute = (now.Hour * 60) + now.Minute;
-        bool clock24 = WatchSettings.Clock24;
+        bool clock24 = SystemClock.Counts24;
         if (minute == _minute && clock24 == _clock24)
         {
             return;
@@ -100,7 +100,7 @@ internal sealed class WatchFace : Container
     }
 
     /// <summary>Shows how full the battery is, or nothing of it when it is not known.</summary>
-    public void TakeBattery(WatchBatteryStatus? battery)
+    public void TakeBattery(BatteryStatus? battery)
     {
         bool known = battery is not null;
         bool changed = (battery is not null && _battery.Show(battery)) || known != _battery.Visible;
@@ -111,17 +111,18 @@ internal sealed class WatchFace : Container
         }
     }
 
-    /// <summary>Takes the wallpaper the settings say. Call it when the face comes back.</summary>
-    public void TakeWallpaper()
+    /// <summary>Takes the wallpaper the settings say.</summary>
+    public void TakeWallpaper(WallpaperKind wallpaper)
     {
-        _wallpaper = WatchSettings.Wallpaper;
-        if (_wallpaper == FaceWallpaper.Picture && !_pictureRead)
+        _wallpaper = wallpaper;
+        FaceFigures.Wallpaper = wallpaper;
+        if (_wallpaper == WallpaperKind.Picture && !_pictureRead)
         {
             _pictureRead = true;
             _picture = Wallpaper.Load();
         }
 
-        _fractals = _wallpaper == FaceWallpaper.Animated ? _fractals ?? new FractalShow(Width) : null;
+        _fractals = _wallpaper == WallpaperKind.Animated ? _fractals ?? new FractalShow(Width) : null;
         MarkDirty();
     }
 
@@ -129,7 +130,7 @@ internal sealed class WatchFace : Container
     protected override void DrawBackground()
     {
         Clear(s_background);
-        if (_wallpaper == FaceWallpaper.Picture)
+        if (_wallpaper == WallpaperKind.Picture)
         {
             _picture?.Draw(GetBuffer());
         }

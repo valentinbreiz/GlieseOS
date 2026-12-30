@@ -2,7 +2,7 @@
 
 using System;
 
-namespace PegasiOS.Sdk;
+namespace GlieseOS.Sdk;
 
 /// <summary>
 /// The phone's storage, the folders and the files of its volume: the "storage" interface. An

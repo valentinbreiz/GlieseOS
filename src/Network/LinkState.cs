@@ -1,7 +1,7 @@
 namespace GlieseOS.Network;
 
-/// <summary>How far the watch got onto a network.</summary>
-internal enum WatchNetworkState
+/// <summary>How far the device got onto a network.</summary>
+internal enum LinkState
 {
     /// <summary>The kernel has no network card.</summary>
     NoCard,
@@ -15,6 +15,6 @@ internal enum WatchNetworkState
     /// <summary>None was given: it is asked for again a little later.</summary>
     NoAddress,
 
-    /// <summary>The watch has an address, given or set by hand.</summary>
+    /// <summary>The device has an address, given or set by hand.</summary>
     On,
 }

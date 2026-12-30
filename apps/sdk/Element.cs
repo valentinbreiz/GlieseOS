@@ -2,7 +2,7 @@
 
 using System.Collections.Generic;
 
-namespace PegasiOS.Sdk;
+namespace GlieseOS.Sdk;
 
 /// <summary>
 /// An element of the app's layout, which <see cref="App.Find" /> gives. Asking an element for
@@ -75,6 +75,21 @@ public readonly struct Element
     public string GetText()
     {
         return AppImports.Text(_number);
+    }
+
+    /// <summary>Sets what a TextField shows while it is empty.</summary>
+    public void SetHint(string text)
+    {
+        AppImports.SetHint(_number, text);
+    }
+
+    /// <summary>
+    /// Says what is typed in a TextField: a watch, which has no keyboard, gives the field the
+    /// keys of that. A phone has its keyboard for all of them.
+    /// </summary>
+    public void SetKeys(FieldKeys keys)
+    {
+        AppImports.SetKeys(_number, keys);
     }
 
     /// <summary>
