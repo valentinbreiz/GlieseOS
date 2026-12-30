@@ -52,6 +52,8 @@ The I2C master was written to do nothing the watch does not forgive: it does not
 
 The drivers start only when the device tree the bootloader hands over says the machine is a Pixel Watch 3. Anywhere else, a virtual machine included, nothing is published and no register is touched: the mouse stays the pointer.
 
+The kernel must also be built for a device, with `dotnet build -r linux-arm64` and not `scripts/build.sh`, which is for a virtual machine. That one writes a serial log at an address of QEMU's, and has PCI. The watch has none, but the ACPI tables of its UEFI say it has two buses, at `0x60000000` and `0x60100000`: there the watch has memory of its secure world, and the kernel would look for devices in it.
+
 So on the watch Limine must be given a device tree. `Bootloader/trees/pixel-watch-3.dtb` is one. It names the machine, its interrupt controller and its timer. It goes beside the kernel, with one more line in the entry of `limine.conf`:
 
 ```

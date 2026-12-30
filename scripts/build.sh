@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds the GlieseOS kernel ISO (ARM64), with the serial log a virtual machine shows.
+# Builds the GlieseOS kernel ISO (ARM64) for a virtual machine: with the serial log it shows and
+# with PCI, which a real device must be built without (GlieseOS.csproj says why).
 #
 #   scripts/build.sh [Debug|Release]
 #
@@ -34,6 +35,6 @@ export PATH="$TOOLS:$PATH"
 echo "Building GlieseOS ($CONFIG, linux-arm64) against Cosmos $VERSION"
 # From the project folder: the ISO stage writes bin/ and obj/ under the current directory.
 cd "$ROOT"
-dotnet publish GlieseOS.csproj -c "$CONFIG" -r linux-arm64 -p:CosmosEnableUART=true -o "$OUT" --verbosity minimal
+dotnet publish GlieseOS.csproj -c "$CONFIG" -r linux-arm64 -p:CosmosEnableUART=true -p:CosmosEnablePCI=true -o "$OUT" --verbosity minimal
 
 ls -l "$OUT/GlieseOS.iso"

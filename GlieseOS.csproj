@@ -12,8 +12,15 @@
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">linux-arm64</RuntimeIdentifier>
     <!-- Off: on ARM64 Cosmos writes its serial log to a PL011 at the address QEMU's virt
          machine has one, and neither device is that machine. A build for a virtual machine
-         turns the log on: scripts/build.sh passes -p:CosmosEnableUART=true. -->
-    <CosmosEnableUART Condition="'$(CosmosEnableUART)' == ''">false</CosmosEnableUART>
+         turns the log on: scripts/build.sh passes -p:CosmosEnableUART=true, which wins over
+         this. No condition here: Cosmos.Sdk sets its own values before this file is read, so
+         a test for an empty one is never true. -->
+    <CosmosEnableUART>false</CosmosEnableUART>
+    <!-- Off too, and on in a virtual machine: neither device has PCI. The watch's firmware says
+         it has, in ACPI tables made for another chip, at addresses that are the secure world's
+         memory (docs/touch.md): the kernel would look for devices there. Cosmos has no storage
+         without PCI, and no driver for the disk of either device. -->
+    <CosmosEnablePCI>false</CosmosEnablePCI>
     <!-- The devices' drivers (src/Drivers) are written on Cosmos's driver kit, which is
          experimental: a project that uses it says so with COSMOS0003. -->
     <NoWarn>$(NoWarn);COSMOS0003</NoWarn>
