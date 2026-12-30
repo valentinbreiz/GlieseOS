@@ -407,7 +407,7 @@ A `Label` with `wrap="true"` puts a text longer than the screen is wide on sever
 
 A `Dialog` is not on the screen until the code opens it, with `Show()`. It then covers the screen: a card with its `title`, its `text` and two buttons. The first says `cancel`, or `Cancel` when the attribute is left out, and closes the dialog. The second says `accept`, closes the dialog and raises `onAccept`. A dialog with no `accept` has one button and only tells. `SetText` changes what a dialog says, and Back closes it as its first button does.
 
-A `Dialog` can hold one `TextField`. The phone's keyboard then shows under the dialog and types in the field, and Enter does what the second button does. A watch has no keyboard: `SetKeys` says what the field takes (`FieldKeys.Address`, `Time`, `Date` or `Duration`), and the watch shows the keys of that. A field without it cannot be typed in there. `SetHint` is what the field shows, dimmer, while it is empty.
+A `Dialog` can hold one `TextField`. The phone's keyboard then shows under the dialog and types in the field, and Enter does what the second button does. A watch has no keyboard: `SetKeys` says what the field takes (`FieldKeys.Address`, `Time`, `Date` or `Duration`), and the watch shows keys for an address, and has the numbers of the others picked with its crown or a finger. A picker starts on the field's text, or on its hint while it is empty, and gives a text that is always right: `18:42`, `26/12/2026`, `5:00` or `1:30:00`, and an empty one for a length of nothing. A field without it cannot be typed in there. `SetHint` is what the field shows, dimmer, while it is empty.
 
 ```xml
 <Dialog id="name-dialog" title="New note" accept="Create" onAccept="create">

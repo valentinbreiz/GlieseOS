@@ -320,22 +320,15 @@ internal static class TimekeepingChecks
 
     private static void Lengths()
     {
-        Check.Case("Lengths of time, typed and written");
-        Types("5", "0:05");
-        Types("45", "0:45");
-        Types("500", "5:00");
-        Types("5z", "5:00");
-        Types("0z500", "5:00");
-        Types("13000", "1:30:00");
-        Types("1234567", "12:34:56");
-        Types("12345z", "1:23:45");
-        Types("500<", "0:50");
-        Types("500<<<<", "");
-        Types("13000<", "13:00");
-        string kept = KeyedText.Erase("18:42", FieldKeys.Time);
-        Check.Equal("18:4", kept, "a time loses its last character");
-        Check.Equal(string.Empty, KeyedText.Erase(string.Empty, FieldKeys.Duration), "nothing loses nothing");
+        Check.Case("Lengths of time, picked and written");
+        bool each = true;
+        for (int seconds = 1; seconds < 24 * 60 * 60; seconds++)
+        {
+            string text = PickedText.Write(FieldKeys.Duration, [seconds / 3600, seconds / 60 % 60, seconds % 60]);
+            each &= LengthText.TryRead(text, out int read) && read == seconds;
+        }
 
+        Check.That(each, "each length that can be picked is read back");
         Reads("5:00", 300);
         Reads("0:90", 90);
         Reads("1:30:00", 5400);
@@ -355,17 +348,6 @@ internal static class TimekeepingChecks
         }
 
         Check.That(same, "what rings says a length as the app that set it does");
-    }
-
-    private static void Types(string keys, string expected)
-    {
-        string text = string.Empty;
-        foreach (char key in keys)
-        {
-            text = key == '<' ? KeyedText.Erase(text, FieldKeys.Duration) : KeyedText.Add(text, key, FieldKeys.Duration);
-        }
-
-        Check.That(text == expected, $"'{keys}' types '{expected}', here '{text}'");
     }
 
     private static void Reads(string text, int expected)
