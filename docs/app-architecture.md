@@ -371,7 +371,7 @@ The phone's settings are the kernel's (`src/Settings/SystemSettings.cs`), and th
 |---|---|---|
 | The accent | one of ten colors, by its place in the list `accents` gives | the skin: the buttons, the switches, the pictures of the lists, what is selected |
 | The tiles | the accent on every tile, or three colors in turn | Start |
-| The wallpaper | the picture, nothing, or on a watch the fractals | Start, or the watch's face |
+| The wallpaper | the picture, nothing, or the fractals | Start, or the watch's face |
 | The time zone | a difference with UTC, a whole number of quarters of an hour from -12:00 to +14:00 | the clocks of the status bar and of Start, and `system.time` |
 | The clock | 24 or 12 hours | the clocks of the status bar and of Start |
 | The time | from a time server of the network, or a time and a date set by hand. It lasts until a restart | every clock |

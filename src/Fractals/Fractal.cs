@@ -8,8 +8,8 @@ namespace GlieseOS.Fractals;
 /// (https://github.com/alex-titarenko/beautifulfractals, under the MIT license:
 /// Resources/Fractals/LICENSE.md). The figures of this folder are its own
 /// (BeautifulFractals.Core/Fractals), with three differences: they are drawn a little at a
-/// time, since the watch reads the finger in between, to fill a round panel, and all over it
-/// at once, where the screensaver goes from one edge to the other.
+/// time, since the system reads the finger in between, to fill the plot they are given, and all
+/// over it at once, where the screensaver goes from one edge to the other.
 /// </summary>
 internal abstract class Fractal
 {

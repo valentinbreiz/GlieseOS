@@ -33,14 +33,14 @@ internal sealed class CantorSet : Fractal
                 // bits of the number after it, but the highest, say which way to go from the first.
                 int level = BitOperations.Log2((uint)line + 1);
                 double width = whole;
-                double x = plot.Middle - (whole / 2);
+                double x = plot.MiddleX - (whole / 2);
                 for (int bit = level - 1; bit >= 0; bit--)
                 {
                     width /= 3;
                     x += (((line + 1) >> bit) & 1) * 2 * width;
                 }
 
-                double y = plot.Middle - above + (LineHeight / 2) + (level * LineHeight * 2);
+                double y = plot.MiddleY - above + (LineHeight / 2) + (level * LineHeight * 2);
                 if (width >= LineHeight)
                 {
                     double grown = width * growth / Growths;

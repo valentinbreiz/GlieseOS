@@ -41,15 +41,14 @@ internal abstract class PlaneFractal : Fractal
     {
         PixelFront front = plot.Front;
         front.Clear();
-        int size = plot.Size;
         int times = 0;
 
         // How many pixels will be seen, by those looked at first: the figure then takes the
         // time it is given, however much of it is dark.
         int visible = 0;
-        for (int row = Spacing / 2; row < size; row += Spacing)
+        for (int row = Spacing / 2; row < plot.Height; row += Spacing)
         {
-            for (int column = Spacing / 2; column < size; column += Spacing)
+            for (int column = Spacing / 2; column < plot.Width; column += Spacing)
             {
                 times += Look(plot, column, row, random, out bool isSeen);
                 visible += isSeen ? Spacing * Spacing : 0;
@@ -64,8 +63,8 @@ internal abstract class PlaneFractal : Fractal
         int shown = 0;
         while (front.TryTake(out int pixel, out int rgb))
         {
-            int row = pixel / size;
-            int column = pixel % size;
+            int row = pixel / plot.Width;
+            int column = pixel % plot.Width;
             plot.Put(column, row, rgb);
             shown += IsSeen(rgb) ? 1 : 0;
             times += TimesPerPixel;
@@ -81,22 +80,21 @@ internal abstract class PlaneFractal : Fractal
         }
     }
 
-    /// <summary>Works out the color of a pixel of the circle that has none, and adds it to those to be shown.</summary>
+    /// <summary>Works out the color of a pixel the plot shows that has none, and adds it to those to be shown.</summary>
     /// <returns>How many times the formula was repeated.</returns>
     private int Look(FractalPlot plot, int column, int row, Random random, out bool isSeen)
     {
         isSeen = false;
-        int size = plot.Size;
-        int pixel = (row * size) + column;
+        int pixel = (row * plot.Width) + column;
         if (!plot.Holds(column, row) || !plot.Front.IsNew(pixel))
         {
             return 0;
         }
 
-        // The whole region shows, in the middle of what the square shows of the plane.
-        double step = Math.Max(_width / size, _height / size);
-        double left = _x - (((size * step) - _width) / 2);
-        double top = _y - (((size * step) - _height) / 2);
+        // The whole region shows, in the middle of what the plot shows of the plane.
+        double step = Math.Max(_width / plot.Width, _height / plot.Height);
+        double left = _x - (((plot.Width * step) - _width) / 2);
+        double top = _y - (((plot.Height * step) - _height) / 2);
         int rgb = ColorAt(left + (column * step), top + (row * step), out int iterations);
         plot.Front.Add(pixel, rgb, iterations, iterations >= MaxIterations, random);
         isSeen = IsSeen(rgb);

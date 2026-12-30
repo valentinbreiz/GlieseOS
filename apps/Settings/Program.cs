@@ -46,7 +46,7 @@ internal static class Program
         600, 630, 660, 720, 765, 780, 840
     ];
 
-    /// <summary>The wallpapers in the order of <see cref="WallpaperKind" />: the name of each, and what it shows. The last is a watch's only.</summary>
+    /// <summary>The wallpapers in the order of <see cref="WallpaperKind" />: the name of each, and what it shows.</summary>
     private static readonly string[] s_wallpapers = ["None", "Picture", "Animated"];
     private static readonly string[] s_wallpaperNotes = ["A plain background", "The sky around 51 Pegasi", "Fractals, one after another"];
 
@@ -235,11 +235,11 @@ internal static class Program
         Tell(Settings.SetAccentTiles(s_accentTiles.Checked));
     }
 
-    /// <summary>The wallpaper's row was tapped: the ones the device has, its own chosen.</summary>
+    /// <summary>The wallpaper's row was tapped: the ones there are, the device's chosen.</summary>
     private static void OnWallpapers()
     {
         List<ListRow> rows = [];
-        for (int i = 0; i < (Phone.Form == DeviceForm.Watch ? s_wallpapers.Length : s_wallpapers.Length - 1); i++)
+        for (int i = 0; i < s_wallpapers.Length; i++)
         {
             rows.Add(new ListRow(RowIcon.None, s_wallpapers[i], s_wallpaperNotes[i], string.Empty));
         }

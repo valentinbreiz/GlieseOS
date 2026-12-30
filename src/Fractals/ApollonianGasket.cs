@@ -49,7 +49,7 @@ internal sealed class ApollonianGasket : Fractal
                     break;
             }
 
-            plot.Put(plot.Middle + (x * scale), plot.Middle + (y * scale), Color);
+            plot.Put(plot.MiddleX + (x * scale), plot.MiddleY + (y * scale), Color);
             if (i % PointsPerStep == 0)
             {
                 yield return (float)i / Points;

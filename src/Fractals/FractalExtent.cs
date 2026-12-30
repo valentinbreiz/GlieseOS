@@ -3,7 +3,7 @@ using System;
 namespace GlieseOS.Fractals;
 
 /// <summary>
-/// How large a figure is, so that it fills the round panel: it is gone through once for the
+/// How large a figure is, so that it fills the largest circle the plot holds: it is gone through once for the
 /// middle of the box it is in (<see cref="AddToBox"/>), and once more for how far from there
 /// it goes (<see cref="AddToCircle"/>). It is then drawn with <see cref="X"/> and <see cref="Y"/>.
 /// </summary>
@@ -48,11 +48,11 @@ internal sealed class FractalExtent
     /// <summary>Where a point of the figure is on the plot.</summary>
     public double X(double x)
     {
-        return _plot.Middle + ((x - MiddleX) * Scale);
+        return _plot.MiddleX + ((x - MiddleX) * Scale);
     }
 
     public double Y(double y)
     {
-        return _plot.Middle + ((y - MiddleY) * Scale);
+        return _plot.MiddleY + ((y - MiddleY) * Scale);
     }
 }

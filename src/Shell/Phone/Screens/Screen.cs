@@ -22,6 +22,9 @@ internal abstract class Screen : PhoneView
     /// </summary>
     public RunningProcess? Process { get; protected set; }
 
+    /// <summary>Whether the screen has work left from its last pass, and wants the next one at once.</summary>
+    public virtual bool IsLate => false;
+
     protected PhoneShell Shell { get; }
 
     protected Screen(PhoneShell shell, string name)

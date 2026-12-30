@@ -1,6 +1,6 @@
 namespace GlieseOS.Fractals;
 
-/// <summary>The figures the face can show: the screensaver's own list, BeautifulFractals/Fractals.xml.</summary>
+/// <summary>The figures there are: the screensaver's own list, BeautifulFractals/Fractals.xml.</summary>
 internal static class FractalCatalog
 {
     /// <summary>A new list of all of them.</summary>

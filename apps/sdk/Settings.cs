@@ -54,7 +54,7 @@ public static class Settings
     /// <summary>What is behind the time: on a watch's face, and on a phone's Start.</summary>
     public static WallpaperKind Wallpaper => SettingsImports.Wallpaper();
 
-    /// <summary>Another wallpaper. A phone does not take the animated one.</summary>
+    /// <summary>Another wallpaper.</summary>
     public static SettingResult SetWallpaper(WallpaperKind kind)
     {
         return SettingsImports.SetWallpaperKind(kind);
