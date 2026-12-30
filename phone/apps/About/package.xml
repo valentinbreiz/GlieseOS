@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package name="About" displayName="About" version="1.0.0" author="PegasiOS"
+         description="What the kernel found of the machine it runs on, and who the wallpaper is credited to."
+         main="main.wasm" layout="About.xml">
+  <Uses interface="system" />
+</Package>

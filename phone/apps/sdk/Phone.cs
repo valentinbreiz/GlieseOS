@@ -1,0 +1,53 @@
+// This code is licensed under the BSD 3-Clause license (see LICENSE for details)
+
+namespace PegasiOS.Sdk;
+
+/// <summary>
+/// The phone as a whole, its clock and the date and time, what the system found of the machine
+/// when it started and how its network is set: the "system" interface. An app has it when its
+/// package.xml asks, with &lt;Uses interface="system" /&gt;; without it, the app is not loaded.
+/// </summary>
+public static class Phone
+{
+    /// <summary>Milliseconds since the phone started.</summary>
+    public static uint Uptime => SystemImports.Uptime();
+
+    /// <summary>
+    /// The date and the time it is, in the phone's time zone, which <see cref="Settings" />
+    /// sets. An app reads it here: .NET's DateTime.Now has no clock on the phone and throws.
+    /// </summary>
+    public static LocalTime Time => SystemImports.Time();
+
+    /// <summary>
+    /// The panel the phone draws on: its size in pixels, and the display that drives it, with
+    /// an empty name when the system found none.
+    /// </summary>
+    public static PanelInfo Panel => SystemImports.Panel();
+
+    /// <summary>How many cores of the processor are online.</summary>
+    public static int Cores => (int)SystemImports.Cores();
+
+    /// <summary>The machine's memory, in megabytes.</summary>
+    public static int Ram => (int)SystemImports.Ram();
+
+    /// <summary>
+    /// The phone's storage: the first disk the system found and its size in megabytes, with
+    /// an empty name when it found none.
+    /// </summary>
+    public static DiskInfo Disk => SystemImports.Disk();
+
+    /// <summary>What stands for the finger, as its driver names it. Empty when the system found none.</summary>
+    public static string Pointer => SystemImports.Pointer();
+
+    /// <summary>The kernel the phone runs on, with its version.</summary>
+    public static string Kernel => SystemImports.Kernel();
+
+    /// <summary>
+    /// How the phone's network is set now: its device, its hardware address, and the address,
+    /// the subnet mask, the gateway and the DNS server it has, each a text that is empty for
+    /// what the phone does not have. The phone takes its address from a DHCP server the first
+    /// time something needs it: when nothing was downloaded before, the first read asks the
+    /// server and the phone waits for its answer.
+    /// </summary>
+    public static NetworkInfo Network => SystemImports.Network();
+}

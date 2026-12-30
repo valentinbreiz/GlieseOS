@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package name="Files" displayName="Files" version="1.1.0" author="PegasiOS"
+         description="The folders and the files of the phone's storage: opens a folder, makes one, renames or deletes what is selected, and sets up a disk that has no volume."
+         main="main.wasm" layout="Files.xml">
+  <Uses interface="storage" />
+</Package>

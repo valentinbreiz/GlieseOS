@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cosmic Inw4ders' screen: a WASM-4 console with the game's cartridge in it, the line that
+     says how fast it runs, and the console's gamepad. Program.cs runs the console. -->
+<Screen title="Cosmic Inw4ders">
+  <Wasm4 id="console" cartridge="cosmic-inw4ders.wasm" />
+  <Label id="status" text="WASM-4" color="dim" />
+  <GamePad id="pad" a="X" b="Z" />
+  <Label text="A WASM-4 game by Pierro" color="dim" />
+</Screen>

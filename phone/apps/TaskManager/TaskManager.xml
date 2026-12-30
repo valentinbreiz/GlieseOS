@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Task Manager's screen: the phone in figures, then its processes, the apps first.
+     End task ends the app selected, Switch to shows it. Program.cs fills all of it. -->
+<Screen title="Task Manager">
+  <Card>
+    <Row id="cpu" label="CPU" />
+    <Row id="memory" label="Memory" />
+    <Row id="uptime" label="Up time" />
+    <Row id="threads" label="Threads" />
+    <Row id="collections" label="Collections" />
+  </Card>
+  <Label text="Processes" color="dim" />
+  <ListBox id="processes" rows="5" onChange="select" />
+  <Stack orientation="horizontal" spacing="24">
+    <Button text="End task" onClick="endTask" />
+    <Button text="Switch to" onClick="switchTo" />
+  </Stack>
+  <Label id="status" color="dim" />
+</Screen>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- About's screen: what the kernel found of the machine, one row per fact, how the phone's
+     network is set, and under them who the wallpaper is credited to. Program.cs fills the
+     first two cards. -->
+<Screen title="About">
+  <Card>
+    <Row id="display" label="Display" />
+    <Row id="cpu" label="CPU" />
+    <Row id="memory" label="Memory" />
+    <Row id="storage" label="Storage" />
+    <Row id="touch" label="Touch" />
+    <Row id="kernel" label="Kernel" />
+  </Card>
+  <Card>
+    <Row id="network" label="Network" />
+    <Row id="macAddress" label="MAC address" />
+    <Row id="address" label="IP address" />
+    <Row id="subnetMask" label="Subnet mask" />
+    <Row id="gateway" label="Gateway" />
+    <Row id="dnsServer" label="DNS server" />
+  </Card>
+  <Card>
+    <Row label="Wallpaper" text="ESO/Digitized Sky Survey 2" />
+  </Card>
+</Screen>

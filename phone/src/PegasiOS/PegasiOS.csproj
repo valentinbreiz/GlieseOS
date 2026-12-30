@@ -1,0 +1,83 @@
+<Project Sdk="Cosmos.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>PegasiOS</RootNamespace>
+    <CosmosKernelClass>PegasiOS.Kernel</CosmosKernelClass>
+    <!-- The PinePhone is an ARM64 device: a bare `dotnet build` targets it; an explicit -r still wins. -->
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">linux-arm64</RuntimeIdentifier>
+    <!-- A kernel is published trimmed, not through PublishAot, so the defaults of an application
+         with a JIT stay in place. These are the two values a NativeAOT publish sets: the kernel
+         cannot generate code, and a library that asks is told so. They came with WACS 0.16,
+         which validated a module with FluentValidation: its expression trees, with those
+         defaults, built their delegates from generic thunks the kernel image held no code for,
+         and loading a module threw. WACS 0.18 validates with rules of its own. -->
+    <DynamicCodeSupport>false</DynamicCodeSupport>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.Linq.Expressions.CanEmitObjectArrayDelegate" Value="false" Trim="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Cosmos.Kernel" Version="$(PegasiCosmosVersion)" />
+    <PackageReference Include="Cosmos.Kernel.System" Version="$(PegasiCosmosVersion)" />
+  </ItemGroup>
+
+  <!-- The WebAssembly interpreter the apps run in (src/PegasiOS/Wasm): pure C#, from nuget.org. -->
+  <ItemGroup>
+    <PackageReference Include="WACS" Version="$(PegasiWacsVersion)" />
+  </ItemGroup>
+
+  <!-- What the phone downloads its packages with (src/PegasiOS/Network): Cosmos's HTTP client,
+       with TLS and the roots a server's certificate is checked against, from nuget.org. -->
+  <ItemGroup>
+    <PackageReference Include="Cosmos.Network.Http" Version="3.0.0" />
+  </ItemGroup>
+
+  <!-- Every embedded file named *.wasm is validated here, on the machine that builds, by the
+       kernel's own engine (src/PegasiOS.WasmValidator compiles src/PegasiOS/Wasm for it). A
+       module that is not valid stops the build. So the kernel loads such a file without
+       validating it again (EmbeddedFiles.ReadModule): validating is most of the time a module
+       takes to load, and its result is the same every time. It runs on every build, whatever
+       starts it, and is never skipped as up to date: an image never holds a file of that name
+       that was not checked. -->
+  <PropertyGroup>
+    <WasmValidatorProject>$(MSBuildThisFileDirectory)../PegasiOS.WasmValidator/PegasiOS.WasmValidator.csproj</WasmValidatorProject>
+    <!-- The dotnet that runs this build, when it says which one it is. -->
+    <WasmValidatorHost Condition="'$(DOTNET_HOST_PATH)' != ''">&quot;$(DOTNET_HOST_PATH)&quot;</WasmValidatorHost>
+    <WasmValidatorHost Condition="'$(WasmValidatorHost)' == ''">dotnet</WasmValidatorHost>
+  </PropertyGroup>
+  <Target Name="ValidateWasmModules" BeforeTargets="BeforeBuild" Condition="'$(DesignTimeBuild)' != 'true'">
+    <!-- Taken from what is embedded, so that no file gets into the image around the check. -->
+    <ItemGroup>
+      <WasmModuleFile Include="@(EmbeddedResource)" Condition="'%(Extension)' == '.wasm'" />
+    </ItemGroup>
+    <Exec Condition="'@(WasmModuleFile)' != ''" Command="$(WasmValidatorHost) run --project &quot;$(WasmValidatorProject)&quot; --configuration Release -- @(WasmModuleFile->'&quot;%(Identity)&quot;', ' ')" WorkingDirectory="$(MSBuildThisFileDirectory)" />
+  </Target>
+
+  <!-- Every file under Resources/ (the wallpaper, the shell's skin) is embedded as
+       "PegasiOS/<path under Resources, '/'-separated>", the name EmbeddedFiles reads it under. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\**\*">
+      <LogicalName>PegasiOS/$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/'))%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
+  <!-- The UI kit the shell and its components are built on: Aura.UI, which has a
+       repository of its own. It is built from a clone of that repository next
+       to this one. It is not published as a package, and the Aura.UI on
+       nuget.org is another library, so nothing is restored in its place.
+       A clone somewhere else: -p:AuraUIProject=<path to Aura.UI.csproj>. -->
+  <PropertyGroup>
+    <AuraUIProject Condition="'$(AuraUIProject)' == ''">$(MSBuildThisFileDirectory)../../../Aura.UI/src/Aura.UI/Aura.UI.csproj</AuraUIProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(AuraUIProject)" />
+  </ItemGroup>
+  <Target Name="CheckAuraUIClone" BeforeTargets="Restore;CollectPackageReferences;BeforeBuild" Condition="!Exists('$(AuraUIProject)')">
+    <Error Text="Aura.UI was not found at $(AuraUIProject). Clone the Aura.UI repository next to PegasiOS, or pass -p:AuraUIProject=&lt;path to Aura.UI.csproj&gt;." />
+  </Target>
+
+</Project>

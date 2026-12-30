@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package name="TaskManager" displayName="Tasks" version="1.0.0" author="PegasiOS"
+         description="The phone's processes and their share of the CPU, its memory and its up time: ends an app, or shows one."
+         main="main.wasm" layout="TaskManager.xml">
+  <Uses interface="system" />
+  <Uses interface="memory" />
+  <Uses interface="processes" />
+</Package>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package name="CosmicInw4ders" displayName="Inw4ders" version="1.0.0" author="PegasiOS"
+         description="Cosmic Inw4ders, a space shooter by Pierro for the WASM-4 console: the game's own cartridge, in a console for the phone."
+         main="main.wasm" layout="CosmicInw4ders.xml">
+  <Uses interface="system" />
+  <Uses interface="wasm4" />
+</Package>

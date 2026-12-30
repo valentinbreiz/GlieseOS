@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package name="TextEditor" displayName="Text Editor" version="1.0.0" author="PegasiOS"
+         description="Writes and changes texts on the phone's storage: a new one from its tile, or the one tapped in Files."
+         main="main.wasm" layout="TextEditor.xml">
+  <Uses interface="storage" />
+  <Opens ending="txt" />
+  <Opens ending="md" />
+  <Opens ending="log" />
+  <Opens ending="ini" />
+  <Opens ending="cfg" />
+  <Opens ending="conf" />
+  <Opens ending="json" />
+  <Opens ending="xml" />
+  <Opens ending="csv" />
+  <Opens ending="yaml" />
+  <Opens ending="yml" />
+  <Opens ending="htm" />
+  <Opens ending="html" />
+</Package>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Text Editor's screen: the text, under the name of its file, and a bar of commands
+     under it. A tap on the text puts the caret there and shows the keyboard, and Back hides
+     the keyboard first. The system raises "open" when Files has it open a file. The dialogs
+     open over the screen when Program.cs asks. -->
+<Screen title="Text Editor" onBack="back" onOpen="open">
+  <Page id="document" title="New text">
+    <TextArea id="text" onChange="changed" />
+  </Page>
+  <CommandBar>
+    <Command id="save" icon="save" text="Save" onClick="save" />
+    <Command icon="add" text="New" onClick="new" />
+  </CommandBar>
+  <Dialog id="save-as-dialog" title="Save as" text="In Documents." accept="Save" onAccept="save-as">
+    <TextField id="save-as-name" />
+  </Dialog>
+  <Dialog id="discard-dialog" title="Discard the changes?" accept="Discard" onAccept="discard" />
+  <Dialog id="notice-dialog" title="Text Editor" cancel="OK" />
+</Screen>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package name="Settings" displayName="Settings" version="1.0.0" author="PegasiOS"
+         description="The phone's settings: its accent color and Start's picture, its time zone and clock, and how it takes its network address."
+         main="main.wasm" layout="Settings.xml">
+  <Uses interface="settings" />
+  <Uses interface="system" />
+</Package>

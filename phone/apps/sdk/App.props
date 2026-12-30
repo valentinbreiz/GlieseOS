@@ -1,0 +1,32 @@
+<Project>
+
+  <!--
+    What an app's project imports. An app is C# with .NET's own types (string, List<T>,
+    exceptions, a garbage collector), compiled by NetWasm into one WebAssembly module that
+    carries what it uses of them. The module reaches the phone through wit/pegasi.wit and
+    nothing else: NetWasm writes the C# of each interface from that file, and the classes
+    beside this one are what an app calls.
+
+    The version of NetWasm is in global.json, with Cosmos's.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-netwasm</TargetFramework>
+    <OutputType>CoreModule</OutputType>
+    <NetWasmWitPath>$(MSBuildThisFileDirectory)wit</NetWasmWitPath>
+    <NetWasmWorld>pegasi:os@0.1.0/program</NetWasmWorld>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+    <!-- NetWasm has part of .NET's library. A call to what it lacks stops the build here,
+         where it would otherwise compile into code that throws on the phone. -->
+    <NetWasmMissingApiAsError>true</NetWasmMissingApiAsError>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <NetWasmWit Include="$(MSBuildThisFileDirectory)wit" World="pegasi:os@0.1.0/program" Namespace="PegasiOS.Sdk" />
+    <Compile Include="$(MSBuildThisFileDirectory)*.cs" LinkBase="Sdk" />
+    <!-- Where an app starts: the Start method of its Program class (Exports.cs calls it). -->
+    <Using Include="$(RootNamespace).Program" Alias="AppProgram" />
+  </ItemGroup>
+
+</Project>

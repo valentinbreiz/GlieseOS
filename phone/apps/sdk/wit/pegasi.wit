@@ -1,0 +1,620 @@
+// What PegasiOS gives an app, and what it calls in one. This file is the contract between the
+// two: NetWasm writes an app's side of it in C# (apps/sdk/App.props), and the kernel's side is
+// src/PegasiOS/Apps/Interfaces. An interface is a permission: an app gets "app", and each of the
+// others its package.xml asks for with <Uses interface="..." />.
+package pegasi:os@0.1.0;
+
+/// The app itself: the elements of its layout, its events, its timers and the log.
+interface app {
+  /// The number of the element with that id in the app's layout. An id the layout does not
+  /// have stops the app.
+  find: func(id: string) -> u32;
+
+  /// What a Label, a Button or a Command says, the value on the right of a Row, the text a
+  /// TextField or a TextArea holds, what a Dialog says under its title, what a ListBox says
+  /// while it has no row, or the title the screen has while a Page is shown. A text is 4096
+  /// bytes at most, and 64 KiB for a TextArea, which then has its caret at its start.
+  set-text: func(element: u32, text: string);
+
+  /// What set-text sets, as it is now: in a TextField or a TextArea, what was typed.
+  text: func(element: u32) -> string;
+
+  /// The rows of a ListBox, each one line. In a row, a tab separates the title, on the
+  /// left, from the detail, on the right. It clears the selection and the marks.
+  set-items: func(element: u32, items: list<string>);
+
+  /// The pictures of the system a row of a ListBox can have on its left.
+  enum row-icon {
+    none,
+    folder,
+    /// A file that is none of the kinds after it.
+    file,
+    document,
+    music,
+    picture,
+    text,
+    video,
+    /// An app.
+    app,
+    /// A painter's palette: the phone's colors and how Start looks.
+    personalization,
+    /// A clock: the date and the time.
+    time,
+    /// The globe: the network.
+    network,
+  }
+
+  /// A row of a ListBox that has more than a title.
+  record list-row {
+    icon: row-icon,
+    title: string,
+    /// A second line under the title, dimmer. Empty for none.
+    note: string,
+    /// What the right of the row says, dimmer. Empty for nothing.
+    detail: string,
+  }
+
+  /// The rows of a ListBox, 1024 at most. It clears the selection and the marks. The list
+  /// stays where it was scrolled to, as far as the new rows go.
+  set-rows: func(element: u32, rows: list<list-row>);
+
+  /// Rows after the ones a ListBox has. Its selection, its marks and the place it is
+  /// scrolled to stay. With the list's onEnd event, which says the list is near its last
+  /// row, it fills a long list as it is read, a part in each call.
+  add-rows: func(element: u32, rows: list<list-row>);
+
+  /// Scrolls a ListBox no further than it takes to show a row whole.
+  show-row: func(element: u32, index: s32);
+
+  /// Starts the marking of a ListBox, or stops it. While a list is marking, each row has a
+  /// box, and a tap marks the row or clears its mark where it would select the row. A list
+  /// that starts or stops marking has no mark.
+  set-marking: func(element: u32, marking: bool);
+
+  /// Marks a row of a ListBox that is marking, or clears its mark. An index of -1 is every
+  /// row. It raises no event.
+  set-mark: func(element: u32, index: s32, marked: bool);
+
+  /// The rows of a ListBox that are marked, from 0, in order.
+  marks: func(element: u32) -> list<s32>;
+
+  /// Shows a CommandBar, shows a Page in place of the one that is shown, or opens a Dialog
+  /// over the screen, in place of the one that is open. It raises no event.
+  show: func(element: u32);
+
+  /// Hides a CommandBar, whose place the other elements take, or closes a Dialog. It raises
+  /// no event. A Page is not hidden: showing another takes its place.
+  hide: func(element: u32);
+
+  /// Whether a Command can be tapped. One that cannot is dimmed.
+  set-enabled: func(element: u32, enabled: bool);
+
+  /// Leaves the app's screen for the one it was opened from, once the action that asked
+  /// returns, and the app ends, as it does when Back leaves its main page. An app whose
+  /// layout names an event for Back (onBack) is the one that leaves its screen.
+  leave: func();
+
+  /// The row selected in a ListBox, or the color chosen in a Swatches, from 0, or -1 for none.
+  selected-index: func(element: u32) -> s32;
+
+  /// Selects a row of a ListBox, or a color of a Swatches, or none with -1. It raises no event.
+  select: func(element: u32, index: s32);
+
+  /// Whether a Switch is on.
+  checked: func(element: u32) -> bool;
+
+  /// Turns a Switch on or off. It raises no event.
+  set-checked: func(element: u32, state: bool);
+
+  /// The colors of a Swatches, each its red, green and blue, a byte each: 0xRRGGBB. It
+  /// chooses none. More colors than the Swatches has room for stops the app.
+  set-colors: func(element: u32, colors: list<u32>);
+
+  /// Runs an action of the app each time its layout raises that event (onClick="endTask").
+  /// An action is a number of the app's own, which "run" is called with.
+  on: func(event: string, action: u32);
+
+  /// Runs an action of the app on that period, the first time one period from now, while
+  /// the app is on the screen.
+  every: func(milliseconds: u32, action: u32);
+
+  /// A line in the kernel's log, after the app's name.
+  log: func(text: string);
+
+  /// The buttons of a GamePad.
+  flags pad-buttons {
+    left,
+    right,
+    up,
+    down,
+    /// The first action button, which the layout names: X or the space bar on a keyboard.
+    a,
+    /// The second action button: Z or C on a keyboard.
+    b,
+  }
+
+  /// The buttons of a GamePad that are held now, by a finger or by a key.
+  buttons: func(element: u32) -> pad-buttons;
+
+  /// The path of the file the system gave the app to open last, from the root of the phone's
+  /// volume: another app asked it to open the file (storage.open), and the system raised the
+  /// event the Screen names for it (onOpen). Empty until it gives one.
+  opened-file: func() -> string;
+}
+
+/// The phone as a whole: its clock, the date and the time, what the kernel found of the machine
+/// when it started, and how its network is set.
+interface system {
+  /// A date and a time of the phone's time zone.
+  record local-time {
+    year: u32,
+    /// From 1, January, to 12.
+    month: u32,
+    /// From 1.
+    day: u32,
+    /// From 0 to 23.
+    hour: u32,
+    minute: u32,
+    second: u32,
+    /// From 0, Sunday, to 6, Saturday.
+    weekday: u32,
+  }
+
+  /// The panel the phone draws on.
+  record panel-info {
+    /// Its width, in pixels.
+    width: u32,
+    /// Its height, in pixels.
+    height: u32,
+    /// The display that drives it, as its driver names it. Empty when the kernel found none.
+    display: string,
+  }
+
+  /// A disk of the phone.
+  record disk-info {
+    /// The disk, as its driver names it. Empty when the kernel found none.
+    name: string,
+    /// Its size, in megabytes.
+    megabytes: u32,
+  }
+
+  /// How the phone's network is set. A text is empty for what the phone does not have: all of
+  /// them when the kernel found no network device, the last four while the phone has no
+  /// address.
+  record network-info {
+    /// The network device, as its driver names it.
+    device: string,
+    /// The device's hardware address: six bytes in hexadecimal, a colon between them.
+    mac-address: string,
+    /// The phone's IPv4 address.
+    address: string,
+    /// The mask of the network that address is in.
+    subnet-mask: string,
+    /// Where the phone sends what is not for its own network.
+    gateway: string,
+    /// The server the phone asks for the address of a name.
+    dns-server: string,
+  }
+
+  /// Milliseconds since the kernel started. It wraps after 49 days.
+  uptime: func() -> u32;
+
+  /// The date and the time it is, in the phone's time zone (settings).
+  time: func() -> local-time;
+
+  /// The panel the phone draws on.
+  panel: func() -> panel-info;
+
+  /// How many cores of the processor are online.
+  cores: func() -> u32;
+
+  /// The machine's memory, in megabytes.
+  ram: func() -> u32;
+
+  /// The phone's storage: the first disk the kernel found.
+  disk: func() -> disk-info;
+
+  /// What stands for the finger, as its driver names it. Empty when the kernel found none.
+  pointer: func() -> string;
+
+  /// The kernel the phone runs on, with its version.
+  kernel: func() -> string;
+
+  /// How the phone's network is set now. The phone takes its address from a DHCP server the
+  /// first time something needs it: when nothing was downloaded before, the first call asks
+  /// the server and the phone waits for its answer, five seconds at most for each of the
+  /// two it gives. After that a call tells what the phone has, and only a download asks
+  /// again.
+  network: func() -> network-info;
+}
+
+/// The phone's settings: its accent, how Start looks, its time zone, its clock and how it takes
+/// its network address. A change is in force when the function returns, and the shell shows it
+/// on the next frame. The system keeps the settings on the phone's storage and reads them when
+/// the phone starts: a storage with no volume keeps nothing.
+interface settings {
+  /// A color the phone can take as its accent: the color of its buttons, its switches and the
+  /// pictures of its lists, and of every tile when the tiles take it.
+  record accent-color {
+    name: string,
+    /// Its red, green and blue, a byte each: 0xRRGGBB.
+    color: u32,
+  }
+
+  /// How the phone looks and counts time.
+  record phone-settings {
+    /// The accent, as its place in what accents gives.
+    accent: u32,
+    /// Every tile of Start takes the accent. The tiles take three colors in turn otherwise.
+    accent-tiles: bool,
+    /// Start shows its picture behind the tiles.
+    wallpaper: bool,
+    /// The difference between the phone's time and UTC, in minutes: 60 for UTC+01:00.
+    time-offset: s32,
+    /// The clock counts 24 hours. It counts 12, with AM and PM, otherwise.
+    clock24: bool,
+  }
+
+  /// How the phone takes its network address. The four texts are what the user set by hand:
+  /// they are kept while a server gives the address, and empty when nothing was ever set.
+  record address-settings {
+    /// A DHCP server gives the phone its address.
+    automatic: bool,
+    address: string,
+    subnet-mask: string,
+    gateway: string,
+    dns-server: string,
+  }
+
+  /// What became of a change.
+  enum setting-result {
+    /// It is in force, and kept on the phone's storage.
+    saved,
+    /// It is in force until the phone restarts: the storage has no volume, or refused to keep it.
+    not-saved,
+    /// It is no value the setting takes: nothing changed.
+    invalid,
+  }
+
+  /// The colors the phone has for its accent, in the order a picker shows them.
+  accents: func() -> list<accent-color>;
+
+  /// The settings as they are now.
+  read: func() -> phone-settings;
+
+  /// How the phone takes its network address now. system.network tells the address it has.
+  address: func() -> address-settings;
+
+  /// Whether a change is kept: the storage has a volume to keep it on.
+  kept: func() -> bool;
+
+  /// The accent, by its place in what accents gives.
+  set-accent: func(index: u32) -> setting-result;
+
+  set-accent-tiles: func(accent-tiles: bool) -> setting-result;
+
+  set-wallpaper: func(shown: bool) -> setting-result;
+
+  /// The time zone, as its difference with UTC in minutes: a whole number of quarters of an
+  /// hour, from -720 (UTC-12:00) to 840 (UTC+14:00).
+  set-time-offset: func(minutes: s32) -> setting-result;
+
+  set-clock24: func(clock24: bool) -> setting-result;
+
+  /// Has a DHCP server give the phone its address: the address set by hand goes at once, and
+  /// the phone asks a server the next time something needs the network.
+  set-automatic-address: func() -> setting-result;
+
+  /// Gives the phone an address by hand, at once. The address and the subnet mask are IPv4
+  /// addresses, four numbers from 0 to 255 with a dot between two, and the mask is ones then
+  /// zeros. The gateway and the DNS server are addresses too, or empty for none.
+  set-manual-address: func(address: string, subnet-mask: string, gateway: string, dns-server: string) -> setting-result;
+}
+
+/// The kernel's page allocator and its collector, in figures.
+interface memory {
+  total-pages: func() -> u32;
+  free-pages: func() -> u32;
+  /// The size of a page, in bytes.
+  page-size: func() -> u32;
+  /// The garbage collections so far.
+  collections: func() -> u32;
+}
+
+/// The phone's processes as a task manager shows them, and the two things it does to one.
+interface processes {
+  record process {
+    id: s32,
+    name: string,
+    /// It is an app: it has a screen and can be ended.
+    app: bool,
+    /// It runs now. An app that does not waits where it was.
+    running: bool,
+    /// The time the kernel's loop spent in it since it started, in milliseconds.
+    cpu-time: u32,
+  }
+
+  /// What became of a request to end or to show a process.
+  enum request-result {
+    done,
+    /// No process has that id any more.
+    not-found,
+    /// The process has no screen and runs as long as the phone.
+    part-of-system,
+  }
+
+  /// The time the times of the processes are compared with, in milliseconds: a share of the
+  /// CPU is how much a process's time grew between two reads, over how much this clock did.
+  clock: func() -> u32;
+
+  /// The processes: the shell first, then the apps in the order they started.
+  all: func() -> list<process>;
+
+  /// Ends an app. One that ends itself goes once the action that asked returns.
+  end: func(id: s32) -> request-result;
+
+  /// Puts an app on the screen.
+  switch-to: func(id: s32) -> request-result;
+
+  /// How many threads the kernel has.
+  thread-count: func() -> u32;
+}
+
+/// The phone's storage: the folders and the files of its volume. A path names a place of the
+/// volume from its root, "/", with one "/" before each name ("/Documents/Notes"): an app has
+/// no name for anything outside the volume. A name is not empty, is not made of dots alone,
+/// has 255 characters at most and holds no "\" and no control character.
+interface storage {
+  /// What the storage is ready for.
+  enum storage-state {
+    /// A volume is there: its folders and its files can be read and changed.
+    ready,
+    /// The system found no disk.
+    no-disk,
+    /// The disk holds no partition, and nothing but zeros where a partition table or a volume
+    /// would say what it is: set-up makes a volume on it.
+    blank,
+    /// The disk holds something the phone does not read. It is left as it is.
+    unreadable,
+  }
+
+  /// What became of a request.
+  enum file-result {
+    done,
+    /// Nothing has that path, or the folder it would be in is not there.
+    not-found,
+    /// Something has that path already.
+    already-exists,
+    /// The text is not a path of the volume, names its root where a root cannot be, or ends
+    /// with a name the volume does not keep as it is written.
+    bad-path,
+    /// The storage is not in the state the request needs: see state.
+    not-ready,
+    /// The volume or the disk refused.
+    failed,
+    /// The file, or the text to write, is larger than read-text or write-text take: 64 KiB.
+    too-large,
+    /// The file holds something else than a text in UTF-8.
+    not-text,
+    /// No app of the phone opens a file whose name ends that way.
+    no-app,
+  }
+
+  /// What a folder holds under one name.
+  record folder-entry {
+    name: string,
+    /// A folder. A file otherwise.
+    folder: bool,
+    /// A file's size, in bytes. 0 for a folder.
+    size: u64,
+  }
+
+  /// The order a folder is listed in. Folders come before files in each.
+  enum folder-order {
+    /// By name, without regard to case.
+    name,
+    /// The largest files first. Folders, which have no size, by name.
+    size,
+  }
+
+  /// A part of what a folder holds.
+  record folder-listing {
+    /// done, or why there are no entries.
+    %result: file-result,
+    /// The entries asked for, as far as the folder goes.
+    entries: list<folder-entry>,
+    /// How many entries the folder holds in all.
+    total: u32,
+  }
+
+  /// What a text file holds.
+  record text-file {
+    /// done, or why there is no text.
+    %result: file-result,
+    /// The text, empty unless the result is done.
+    text: string,
+  }
+
+  /// What the storage is ready for now.
+  state: func() -> storage-state;
+
+  /// Lays a volume on a blank disk, with the phone's folders in it. It answers not-ready for
+  /// a disk in any other state, which is left as it is.
+  set-up: func() -> file-result;
+
+  /// A part of what a folder holds: of the folder listed in that order, the entries from
+  /// the place "first", from 0, and "count" of them at most. The system gives 1024 entries
+  /// at most in one answer. An app reads a long folder a part at a time: taking an entry in
+  /// costs its code far more than listing it costs the system. It answers not-found for a
+  /// path no folder has.
+  read-folder: func(path: string, order: folder-order, first: u32, count: u32) -> folder-listing;
+
+  /// Makes an empty folder. The folder it goes in must be there. The phone's volume is FAT,
+  /// which keeps no name with one of " * : < > ? | in it, with a space at either end or with a
+  /// dot at the end: such a name is a bad-path.
+  create-folder: func(path: string) -> file-result;
+
+  /// Deletes a file, or a folder with all it holds. The volume's root is a bad-path. When
+  /// it answers failed, a part of what the folder held may be gone.
+  delete: func(path: string) -> file-result;
+
+  /// Gives a file or a folder another name, in the folder it is in. The name is one name,
+  /// with no "/" in it: nothing moves to another folder. It answers already-exists when
+  /// something else in the folder has that name, and bad-path for a name the volume does not
+  /// keep as it is written, as create-folder does.
+  rename: func(path: string, name: string) -> file-result;
+
+  /// What a text file holds, 64 KiB at most: too-large for a larger file, and not-text for one
+  /// whose bytes are not UTF-8, or hold a zero. The byte order mark a file may start with is
+  /// not part of the text. It answers not-found when no file has the path: a folder has none.
+  /// The text goes into the app's memory, which costs the app some 7.5 million instructions
+  /// for 64 KiB: load-text puts it in a TextArea for nothing.
+  read-text: func(path: string) -> text-file;
+
+  /// Writes a text to a file, in UTF-8, 64 KiB at most. The folder it goes in must be there.
+  /// With replace, it takes the place of the file that has the path; without it, it answers
+  /// already-exists when something has the path. It answers bad-path for a name the volume
+  /// does not keep as it is written, as create-folder does, and already-exists for a folder.
+  write-text: func(path: string, text: string, replace: bool) -> file-result;
+
+  /// Puts what a text file holds in a TextArea of the app's layout, as read-text reads it,
+  /// without the text passing through the app's memory. The TextArea keeps the ends of the
+  /// file's lines: a file whose lines end with a carriage return and a line feed shows line
+  /// feeds alone, and save-text writes them back as they were. The TextArea is as it was when
+  /// the result is not done. An element that is no TextArea stops the app.
+  load-text: func(path: string, element: u32) -> file-result;
+
+  /// Writes what a TextArea of the app's layout holds to a file, as write-text writes a text,
+  /// without the text passing through the app's memory: with the ends of lines of the file
+  /// load-text put in it, and line feeds after set-text. An element that is no TextArea stops
+  /// the app.
+  save-text: func(path: string, element: u32, replace: bool) -> file-result;
+
+  /// Has the system show the app that opens a file, with that file, once the action that
+  /// asked returns: the app of the first package whose manifest names the ending of the
+  /// file's name (<Opens ending="txt" />), the ones the phone comes with first. It answers
+  /// not-found when no file has the path, and no-app when no app opens it, or it is a folder.
+  open: func(path: string) -> file-result;
+}
+
+/// The phone's packages, for a package manager: the apps an online repository offers, the
+/// ones the phone has, and installing, removing or opening one. A package is named by the
+/// name of its manifest: letters and digits. The app gives no address: the system downloads
+/// from the repository it has, and from nowhere an app says. A function that downloads
+/// returns once it is done: the phone waits for it. An install takes seconds, and shows how
+/// far it is on a Button of the app's layout.
+interface packages {
+  /// What the phone has of a package.
+  enum package-state {
+    /// The repository has it, and the phone does not.
+    available,
+    /// It is on the phone's storage: it has a tile, and can be removed.
+    installed,
+    /// It is part of the system: the phone comes with it, and keeps it.
+    built-in,
+  }
+
+  /// What became of a request.
+  enum package-result {
+    done,
+    /// The phone has no network.
+    no-network,
+    /// The repository was not reached, or did not answer with what was asked for.
+    unreachable,
+    /// What the repository gave is not what it should be: a list that is no list, a package
+    /// that is no package, that is not the one the list tells of, or whose code is not valid.
+    invalid,
+    /// No package has that name: in the list, to install one, or on the phone, to remove or
+    /// open one.
+    not-found,
+    /// The package is part of the system: it is neither installed nor removed.
+    part-of-system,
+    /// The phone's storage has no volume ready: a package is installed on it.
+    no-storage,
+    /// The volume refused.
+    failed,
+  }
+
+  /// A package, as the repository's list tells of it and as the phone has it.
+  record package-info {
+    name: string,
+    /// The name under the app's tile.
+    display-name: string,
+    description: string,
+    author: string,
+    /// The version the repository offers. Empty for a package its list does not have.
+    version: string,
+    /// The version the phone has. Empty when it has none.
+    installed-version: string,
+    state: package-state,
+    /// The size of the package, in bytes: of its download for one the repository lists, of
+    /// its file on the phone otherwise. 0 when it is not known.
+    size: u32,
+    /// The interfaces of the system the package asks for: everything its app can do outside
+    /// its own screen.
+    uses: list<string>,
+  }
+
+  /// The address of the repository.
+  repository: func() -> string;
+
+  /// Downloads the repository's list. The list stays as it was when it fails. It answers
+  /// done, no-network, unreachable or invalid.
+  refresh: func() -> package-result;
+
+  /// The packages, by the name under their tile: the ones of the list read last, each with
+  /// what the phone has of it, then the ones on the phone the list does not have.
+  all: func() -> list<package-info>;
+
+  /// Downloads a package of the list, checks it and puts it on the phone's storage, in place
+  /// of the one of that name: it gets a tile. "progress" is a Button of the app's layout:
+  /// while the phone waits, the system fills it from the left as the install goes, and the
+  /// Button takes no tap. It is as it was once the function returns. An element that is no
+  /// Button stops the app.
+  install: func(name: string, progress: u32) -> package-result;
+
+  /// Takes a package off the phone's storage: its app ends, and its tile goes.
+  remove: func(name: string) -> package-result;
+
+  /// Shows the app of a package the phone has, once the action that asked returns.
+  open: func(name: string) -> package-result;
+}
+
+/// The WASM-4 consoles of the app's layout (wasm4.org), its Wasm4 elements. A console runs a
+/// cartridge, a file of the app's package: a game written for WASM-4, as its author built it.
+/// The system runs the cartridge beside the app, and the app is the console around it: it
+/// says when the frames run and which buttons are held.
+interface wasm4 {
+  /// The buttons of a console's gamepad, by the names WASM-4 gives them.
+  flags wasm4-buttons {
+    x,
+    z,
+    left,
+    right,
+    up,
+    down,
+  }
+
+  /// Runs frames of a console's cartridge, six at most, with those buttons held, and shows
+  /// the screen the last one left. A cartridge is written for 60 frames a second. One that
+  /// stops stops the app; one that never returns from a frame holds the phone.
+  run: func(element: u32, frames: u32, buttons: wasm4-buttons);
+}
+
+world program {
+  import app;
+  import system;
+  import settings;
+  import memory;
+  import processes;
+  import storage;
+  import packages;
+  import wasm4;
+
+  /// Called once, when the app is loaded: it fills its screen and asks for its events and
+  /// its timers.
+  export start: func();
+
+  /// Runs an action the app gave a number to, with app.on or app.every.
+  export run: func(action: u32);
+}
