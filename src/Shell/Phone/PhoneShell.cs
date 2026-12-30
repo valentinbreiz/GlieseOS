@@ -84,7 +84,8 @@ internal sealed class PhoneShell : IShell
 
     public uint IdleWait => Current.IsLate ? 0 : UsualWait;
 
-    public long CollectPeriod => 2000;
+    /// <summary>At once when another app is shown: the memory of the one that was, or of the one that was loaded, is counted then.</summary>
+    public long CollectPeriod => Processes.IsCountDue ? 0 : 2000;
 
     public int Width { get; }
 
@@ -434,6 +435,9 @@ internal sealed class PhoneShell : IShell
         {
             components[i].MarkDirty();
         }
+
+        // Another wallpaper or accent is the shell's memory, not that of the app that chose it.
+        Processes.Settle();
     }
 
     /// <summary>Marks where the finger is on the frame that was composed, and puts the frame on the panel.</summary>

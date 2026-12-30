@@ -24,6 +24,18 @@ public static class Processes
         return ProcessesImports.All();
     }
 
+    /// <summary>
+    /// The memory a process holds, in kilobytes. An app's is all it takes of the system: its
+    /// code, what runs it, its own memory and what its screen is drawn with. The shell's is what
+    /// is in use and no app holds, so that all of them make what <see cref="Memory" /> says is
+    /// used. 0 for an app that just started, which was not counted yet, and for an id no
+    /// process has.
+    /// </summary>
+    public static uint MemoryOf(int id)
+    {
+        return ProcessesImports.Memory(id);
+    }
+
     /// <summary>Ends an app. One that ends itself goes once the action that asked returns.</summary>
     public static RequestResult End(int id)
     {

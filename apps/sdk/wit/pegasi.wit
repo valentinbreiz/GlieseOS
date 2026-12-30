@@ -584,6 +584,12 @@ interface processes {
   /// The processes: the shell first, then the apps in the order they started.
   all: func() -> list<process>;
 
+  /// The memory a process holds, in kilobytes. An app's is all it takes of the system: its
+  /// code, what runs it, its own memory and what its screen is drawn with. The shell's is what is
+  /// in use and no app holds. It is counted every few seconds. 0 for an app that was not counted
+  /// yet, and for an id no process has.
+  memory: func(id: s32) -> u32;
+
   /// Ends an app. One that ends itself goes once the action that asked returns.
   end: func(id: s32) -> request-result;
 

@@ -36,6 +36,8 @@
     <Compile Include="..\..\apps\Clock\TimeText.cs" Link="Clock\%(Filename)%(Extension)" />
     <Compile Include="..\..\apps\Clock\WorldCity.cs" Link="Clock\%(Filename)%(Extension)" />
     <Compile Include="..\..\apps\Clock\WorldClock.cs" Link="Clock\%(Filename)%(Extension)" />
+    <Compile Include="..\..\apps\TaskManager\TextFormats.cs" Link="Processes\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Processes\*.cs" Link="Processes\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Fractals\*.cs" Exclude="..\..\src\Fractals\FractalShow.cs" Link="Fractals\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\IRegisters.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\IDelay.cs" Link="Drivers\%(Filename)%(Extension)" />

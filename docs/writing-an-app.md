@@ -473,11 +473,11 @@ Everything an app does outside its own code goes through the classes of `GlieseO
 | `Settings` | `settings` | the phone's settings: `Accents`, `Current`, `Address`, `Kept`, and `SetAccent(index)`, `SetAccentTiles(on)`, `SetWallpaper(shown)`, `SetTimeOffset(minutes)`, `SetClock24(on)`, `SetAutomaticAddress()` and `SetManualAddress(address, subnetMask, gateway, dnsServer)` |
 | `Alarms` | `alarms` | what rings with the app closed: `All()`, `Add(minutes)`, `SetTime(id, minutes)`, `SetDays(id, days)`, `SetEnabled(id, on)` and `Remove(id)` for the alarms, `Timer`, `StartTimer(milliseconds)`, `PauseTimer()`, `ResumeTimer()`, `ExtendTimer(milliseconds)` and `CancelTimer()` for the timer |
 | `Memory` | `memory` | the kernel's page allocator and its collector in figures: `TotalPages`, `FreePages`, `PageSize`, `Collections` |
-| `Processes` | `processes` | what the phone runs: `All()`, `Clock`, `ThreadCount`, and `End(id)` and `SwitchTo(id)`, which end an app and show one |
+| `Processes` | `processes` | what the phone runs: `All()`, `MemoryOf(id)`, `Clock`, `ThreadCount`, and `End(id)` and `SwitchTo(id)`, which end an app and show one |
 | `Storage` | `storage` | the folders and the files of the phone's storage: `State`, `ReadFolder(path, order, first, count)`, `CreateFolder(path)`, `Rename(path, name)`, `Delete(path)`, `ReadText(path)`, `WriteText(path, text, replace)`, `LoadText(path, area)`, `SaveText(path, area, replace)`, `Open(path)`, and `SetUp()`, which makes a volume on a blank disk |
 | `Packages` | `packages` | the apps the online repository offers and the ones the phone has: `Repository`, `Refresh()`, `All()`, and `Install(name, button)`, `Remove(name)` and `Open(name)` |
 
-`Processes.All()` gives an array of `Process` (`Id`, `Name`, `App`, `Running`, `CpuTime`), and `End` and `SwitchTo` answer a `RequestResult` (`Done`, `NotFound`, `PartOfSystem`). The Task Manager, in `apps/TaskManager/`, uses all of it.
+`Processes.All()` gives an array of `Process` (`Id`, `Name`, `App`, `Running`, `CpuTime`), `MemoryOf` is the memory one holds, in kilobytes, 0 for an app that just started, and `End` and `SwitchTo` answer a `RequestResult` (`Done`, `NotFound`, `PartOfSystem`). The Task Manager, in `apps/TaskManager/`, uses all of it.
 
 `Phone.Panel` is a `PanelInfo`: the `Width` and the `Height` of the phone's panel in pixels, and `Display`, the name of the display that drives it. `Phone.Disk` is a `DiskInfo`: the `Name` of the first disk and its size in `Megabytes`. `Phone.Ram` is in megabytes too. A name is the one a driver gave, and it is empty for a part the system did not find, as `Phone.Pointer` is on a phone with nothing that stands for the finger.
 
@@ -680,6 +680,7 @@ The other limits are far from what a screen needs, and going past one stops the 
 | Read how the network is set, and whether the device is on it | `Phone.Network`, `Phone.Link` |
 | Read the memory's figures | `Memory.TotalPages`, `Memory.FreePages`, `Memory.PageSize`, `Memory.Collections` |
 | List what the phone runs | `Processes.All()` |
+| Read the memory of an app | `Processes.MemoryOf(id)` |
 | End an app, or show one | `Processes.End(id)`, `Processes.SwitchTo(id)` |
 | Read what the storage is ready for | `Storage.State` |
 | List a part of a folder of the storage | `Storage.ReadFolder(path, order, first, count)` |

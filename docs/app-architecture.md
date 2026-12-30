@@ -204,7 +204,7 @@ NetWasm leaves out an import the code never reaches. So a module's imports are w
 | `settings` | the settings: the accents there are, the accent, the tiles, the wallpaper, the time zone, the clock, the time from the network or by hand, and an address from a DHCP server or one set by hand; changing each | an app whose manifest names it |
 | `alarms` | the alarms, 20 at most, and the timer, which ring with the app closed; adding, changing and removing them | an app whose manifest names it |
 | `memory` | the page allocator and the collector, in figures | an app whose manifest names it |
-| `processes` | what the phone runs and the CPU time of each; ending an app, showing one | an app whose manifest names it |
+| `processes` | what the phone runs, the CPU time and the memory of each; ending an app, showing one | an app whose manifest names it |
 | `storage` | the folders and the files of the phone's volume: what a folder holds, a part at a time; making one, renaming, deleting; reading and writing a text file, in the app's memory or in a TextArea; opening a file in the app that opens its kind; setting up a blank disk | an app whose manifest names it |
 | `packages` | the apps the online repository offers and the ones the phone has; installing one from the repository, removing one, opening one | an app whose manifest names it |
 | `wasm4` | the WASM-4 consoles of the app's layout: running the frames of a cartridge of its package | an app whose manifest names it |
@@ -282,7 +282,9 @@ Every app whose module is loaded is a process, and so is the shell. `ProcessTabl
 
 They all run on the one loop, which tells the table where its time went. What a pass spends in the screen shown (its components, its app's code, the drawing of its screen) is that app's. The rest of the pass is the shell's. The time the loop waits is nobody's.
 
-The `processes` interface reads that table and does two things to a process: end it and show it. The shell cannot be ended. An app that asks for its own end is running at that moment, and a module cannot be dropped under its own code: it goes once the call returns.
+Memory is told apart the same way. Only the app shown runs, so what the heap grows by while it is shown is its own: its module, what the engine makes of it, the memory of the module, what its screen is drawn with. The kernel reads the heap right after each collection, when no garbage is left in it, and collects at once when an app is opened, left or ended (`ProcessTable.CountMemory`). The shell has the rest of the memory in use, with the room the collector keeps free. So the processes together make the `Memory` the Task Manager shows. In the PinePhone virtual machine most apps hold 8 to 12 MB, of which the picture of the screen is 3.6 MB and the module's own memory 0.3 MB once started.
+
+The `processes` interface reads that table (`processes.all`, and `processes.memory` for one process) and does two things to a process: end it and show it. The shell cannot be ended. An app that asks for its own end is running at that moment, and a module cannot be dropped under its own code: it goes once the call returns.
 
 ## The storage
 
@@ -544,7 +546,7 @@ Measured on the Task Manager in the PinePhone virtual machine, which emulates th
 
 | | |
 |---|---|
-| The module | 74 KB, from 331 lines of C# |
+| The module | 74 KB, from about 350 lines of C# |
 | Loading it | 140 to 210 ms |
 | Its `start` | 10 to 60 ms |
 | A refresh of its screen, once a second | 7 ms |

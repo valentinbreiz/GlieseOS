@@ -12,9 +12,13 @@ internal sealed class ProcessRow
     /// <summary>Its share of the CPU, in thousandths; -1 until it was sampled twice.</summary>
     public int Share { get; }
 
-    public ProcessRow(Process process, int share)
+    /// <summary>The memory it holds, in kilobytes; 0 until it was counted.</summary>
+    public uint Memory { get; }
+
+    public ProcessRow(Process process, int share, uint memory)
     {
         Process = process;
         Share = share;
+        Memory = memory;
     }
 }

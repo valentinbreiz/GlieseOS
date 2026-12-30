@@ -5,6 +5,7 @@ using Cosmos.Kernel.System.Diagnostics;
 using Cosmos.Kernel.System.Graphics;
 using Cosmos.Kernel.System.Input;
 using GlieseOS.Drivers.Touch;
+using GlieseOS.Processes;
 using GlieseOS.Settings;
 using GlieseOS.Storage;
 using GlieseOS.Timekeeping;
@@ -41,8 +42,10 @@ internal sealed partial class WatchShell
     /// </summary>
     public uint IdleWait => 0;
 
-    /// <summary>Never under a finger, which would feel it.</summary>
-    public long CollectPeriod => Gui.Pointer.IsLeftButtonDown ? long.MaxValue : RunsModule ? ModuleCollectPeriod : RestCollectPeriod;
+    /// <summary>Never under a finger, which would feel it, and at once when an app was opened or left: its memory is counted then.</summary>
+    public long CollectPeriod => Gui.Pointer.IsLeftButtonDown ? long.MaxValue : Processes.IsCountDue ? 0 : RunsModule ? ModuleCollectPeriod : RestCollectPeriod;
+
+    public ProcessTable Processes => _system.Processes;
 
     /// <summary>Starts the kit on the watch's panel, and the shell on the kit.</summary>
     public static WatchShell Start(Canvas canvas, IFileStore storage, SystemSettings settings)
@@ -91,7 +94,7 @@ internal sealed partial class WatchShell
 
     public void EndPass(long busyTicks)
     {
-        _system.Processes.EndPass(busyTicks);
+        Processes.EndPass(busyTicks);
     }
 
     /// <summary>Writes the time, how many frames the minute that ended had, and how long one took to draw and show.</summary>

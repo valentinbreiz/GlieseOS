@@ -94,11 +94,14 @@ public class Kernel : Sys.Kernel
                 long started = Stopwatch.GetTimestamp();
 
                 // The collector otherwise runs only as the last resort of an allocation that
-                // found no memory: the garbage of the frames would pile up until then.
+                // found no memory: the garbage of the frames would pile up until then. What is
+                // left after one is what the processes hold.
                 long now = Environment.TickCount64;
                 if (now - collected >= shell.CollectPeriod)
                 {
                     MemoryDiagnostics.Collect();
+                    GCMemoryInfo heap = GC.GetGCMemoryInfo();
+                    shell.Processes.CountMemory(heap.HeapSizeBytes - heap.FragmentedBytes);
                     collected = now;
                 }
 
