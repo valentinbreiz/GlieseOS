@@ -3,8 +3,9 @@ using System;
 namespace GlieseOS.Fractals;
 
 /// <summary>
-/// The square a figure is drawn on, as wide as the panel, and the circle of it the panel
-/// shows. Its pixels are kept from one frame to the next, so that a figure adds to them.
+/// What a figure is drawn on: the whole of a rectangle, or the circle a watch's panel shows of
+/// a square (<see cref="Round"/>). Its pixels are kept from one frame to the next, so that a
+/// figure adds to them.
 /// <para>
 /// The time is written over the figure, in white: no color is lighter than half of white, so
 /// that it is read on any. The dark colors are as the figure has them.
@@ -21,10 +22,12 @@ internal sealed class FractalPlot
     private const int KeptPart = 63;
     private const int Narrowing = 3;
 
-    /// <summary>Half the width of the circle at each row.</summary>
-    private readonly int[] _halves;
+    /// <summary>Half the width of the circle at each row, null for a plot that shows whole.</summary>
+    private readonly int[]? _halves;
 
-    public int Size { get; }
+    public int Width { get; }
+
+    public int Height { get; }
 
     /// <summary>The pixels, row after row, each opaque.</summary>
     public int[] Pixels { get; }
@@ -32,25 +35,41 @@ internal sealed class FractalPlot
     /// <summary>What a figure that is a color for each pixel has still to show. It is kept from one figure to the next.</summary>
     public PixelFront Front { get; }
 
-    /// <summary>Where the middle of the circle is, across and down.</summary>
-    public double Middle => Size / 2.0;
+    /// <summary>Where the middle of the plot is, across and down.</summary>
+    public double MiddleX => Width / 2.0;
 
-    /// <summary>The radius of the circle a figure that has an outline is drawn within.</summary>
-    public double Radius => Size / 2.0 * (1.0 - Margin);
+    public double MiddleY => Height / 2.0;
 
-    public FractalPlot(int size)
+    /// <summary>The radius of the circle a figure that has an outline is drawn within: the largest the plot holds, less the margin.</summary>
+    public double Radius => Math.Min(Width, Height) / 2.0 * (1.0 - Margin);
+
+    /// <summary>A plot that shows whole.</summary>
+    public FractalPlot(int width, int height) : this(width, height, null)
     {
-        Size = size;
-        Pixels = new int[size * size];
-        Front = new PixelFront(size * size);
-        _halves = new int[size];
+    }
+
+    private FractalPlot(int width, int height, int[]? halves)
+    {
+        Width = width;
+        Height = height;
+        Pixels = new int[width * height];
+        Front = new PixelFront(width * height);
+        _halves = halves;
+        Clear();
+    }
+
+    /// <summary>The plot of a round panel of that size.</summary>
+    public static FractalPlot Round(int size)
+    {
+        int[] halves = new int[size];
+        double middle = size / 2.0;
         for (int row = 0; row < size; row++)
         {
-            double down = row + 0.5 - Middle;
-            _halves[row] = (int)Math.Ceiling(Math.Sqrt((Middle * Middle) - (down * down)));
+            double down = row + 0.5 - middle;
+            halves[row] = (int)Math.Ceiling(Math.Sqrt((middle * middle) - (down * down)));
         }
 
-        Clear();
+        return new FractalPlot(size, size, halves);
     }
 
     /// <summary>A color as the plot takes it: 0xRRGGBB.</summary>
@@ -64,29 +83,23 @@ internal sealed class FractalPlot
         Array.Fill(Pixels, Opaque);
     }
 
-    /// <summary>The first column of the circle in a row, and the one after the last.</summary>
-    public int First(int row)
-    {
-        return Math.Max(0, (Size / 2) - _halves[row]);
-    }
-
-    public int End(int row)
-    {
-        return Math.Min(Size, (Size / 2) + _halves[row]);
-    }
-
-    /// <summary>Whether a pixel is in the circle.</summary>
+    /// <summary>Whether a pixel is one the plot shows.</summary>
     public bool Holds(int x, int y)
     {
-        return (uint)y < (uint)Size && x >= First(y) && x < End(y);
+        if ((uint)x >= (uint)Width || (uint)y >= (uint)Height)
+        {
+            return false;
+        }
+
+        return _halves is null || (x >= (Width / 2) - _halves[y] && x < (Width / 2) + _halves[y]);
     }
 
     /// <summary>Colors a pixel. What is off the plot is left out.</summary>
     public void Put(int x, int y, int rgb)
     {
-        if ((uint)x < (uint)Size && (uint)y < (uint)Size)
+        if ((uint)x < (uint)Width && (uint)y < (uint)Height)
         {
-            Pixels[(y * Size) + x] = Opaque | Subdue(rgb);
+            Pixels[(y * Width) + x] = Opaque | Subdue(rgb);
         }
     }
 

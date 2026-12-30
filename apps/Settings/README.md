@@ -11,7 +11,7 @@ Its first page lists the parts of the phone that have settings, each with what i
 
 | Page | What it changes |
 |---|---|
-| Personalization | the accent color, one of ten; whether every app of the list, or tile of Start, takes it; the wallpaper: none, the picture, or on a watch the fractals |
+| Personalization | the accent color, one of ten; whether every app of the list, or tile of Start, takes it; the wallpaper: none, the picture, or the fractals |
 | Date & time | the time from a server of the network, or a time and a date typed by hand; the time zone, one of 38, each shown with the time it is there; a clock of 24 or 12 hours |
 | Network | an address from a DHCP server, or one set by hand: the IP address, the subnet mask, the gateway and the DNS server, each typed in a dialog |
 

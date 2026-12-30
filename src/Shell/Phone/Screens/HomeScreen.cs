@@ -14,7 +14,7 @@ namespace GlieseOS.Shell.Phone.Screens;
 /// <summary>
 /// The first screen: the clock, the date and a tile for each app the phone has, over the
 /// wallpaper. The tiles are made again when the phone gets or loses an app. The settings say
-/// whether the wallpaper is shown, whether the tiles take the accent, and how the clock counts.
+/// what the wallpaper is, whether the tiles take the accent, and how the clock counts.
 /// </summary>
 internal sealed class HomeScreen : Screen
 {
@@ -31,7 +31,10 @@ internal sealed class HomeScreen : Screen
 
     private readonly SystemSettings _settings;
     private readonly ScaledLabel _clock;
+
+    /// <summary>The date, dim, and in white over the fractals, which can be any color. One of the two is shown.</summary>
     private readonly Label _date;
+    private readonly Label _whiteDate;
 
     /// <summary>The rows of tiles, the first and the last of a row against the screen's margins.</summary>
     private readonly GridNode _tiles;
@@ -40,7 +43,12 @@ internal sealed class HomeScreen : Screen
     private Wallpaper? _wallpaper;
 
     private bool _wallpaperRead;
-    private bool _wallpaperShown;
+
+    /// <summary>The fractals, null while they are not the wallpaper. They go on while the screen is the one shown.</summary>
+    private FractalWallpaper? _fractals;
+
+    /// <summary>What is behind the tiles now: nothing when the picture could not be read.</summary>
+    private WallpaperKind _shown = WallpaperKind.None;
 
     /// <summary>The tiles, left to right and top to bottom.</summary>
     private readonly List<AppTile> _appTiles = [];
@@ -55,12 +63,15 @@ internal sealed class HomeScreen : Screen
     {
         _settings = shell.Settings;
         _accentTiles = _settings.AccentTiles;
-        ShowWallpaper(_settings.Wallpaper != WallpaperKind.None);
-
         _clock = new ScaledLabel("00:00", Theme.Colors.Text, ClockScale, 0, 0);
         _date = new Label(string.Empty, LabelKind.Dim, room: ContentWidth);
         Add(_clock, Alignment.Center, ClockTopMargin);
         Add(_date, Alignment.Center);
+        _whiteDate = new Label(string.Empty, LabelKind.Body, room: ContentWidth)
+        {
+            Visible = false
+        };
+        Add(_whiteDate, Alignment.Center);
 
         _tiles = new GridNode
         {
@@ -74,6 +85,7 @@ internal sealed class HomeScreen : Screen
         }
 
         AddNode(_tiles);
+        ShowWallpaper(_settings.Wallpaper);
         Arrange();
     }
 
@@ -117,7 +129,7 @@ internal sealed class HomeScreen : Screen
     /// <summary>Takes what the settings say of the screen: the wallpaper, the tiles' colors and the clock.</summary>
     public void ApplySettings()
     {
-        ShowWallpaper(_settings.Wallpaper != WallpaperKind.None);
+        ShowWallpaper(_settings.Wallpaper);
         if (_settings.AccentTiles != _accentTiles)
         {
             _accentTiles = _settings.AccentTiles;
@@ -129,8 +141,15 @@ internal sealed class HomeScreen : Screen
         MarkDirty();
     }
 
+    public override bool IsLate => _fractals is not null && _fractals.IsLate;
+
     public override void Tick(DateTime now)
     {
+        if (_fractals is not null && _fractals.Step())
+        {
+            MarkDirty();
+        }
+
         if (now.Minute == _minute)
         {
             return;
@@ -144,6 +163,7 @@ internal sealed class HomeScreen : Screen
             // Another width: center them again.
             _clock.Text = time;
             _date.Text = date;
+            _whiteDate.Text = date;
             Arrange();
             return;
         }
@@ -151,34 +171,42 @@ internal sealed class HomeScreen : Screen
         _clock.Text = time;
     }
 
-    /// <summary>The part of the wallpaper under the screen, when it is shown.</summary>
+    /// <summary>The wallpaper under the tiles: the part of the picture that is under the screen, or the fractals.</summary>
     protected override void DrawBackground()
     {
-        if (_wallpaperShown)
+        if (_shown == WallpaperKind.Picture)
         {
             _wallpaper?.DrawUnder(GetBuffer(), AbsoluteX, AbsoluteY);
         }
+        else
+        {
+            _fractals?.Draw(GetBuffer());
+        }
     }
 
-    /// <summary>Shows the wallpaper, reading it the first time, or the skin's plain background.</summary>
-    private void ShowWallpaper(bool shown)
+    /// <summary>Shows a wallpaper, reading the picture the first time, or the skin's plain background.</summary>
+    private void ShowWallpaper(WallpaperKind wallpaper)
     {
-        if (shown && !_wallpaperRead)
+        if (wallpaper == WallpaperKind.Picture && !_wallpaperRead)
         {
             _wallpaperRead = true;
             _wallpaper = Wallpaper.Load(Shell.Width, Shell.Height);
         }
 
         // The screen starts with the skin's background.
-        bool showing = shown && _wallpaper is not null;
-        if (showing == _wallpaperShown)
+        WallpaperKind shown = wallpaper == WallpaperKind.Picture && _wallpaper is null ? WallpaperKind.None : wallpaper;
+        if (shown == _shown)
         {
             return;
         }
 
         // The wallpaper covers the screen: the skin's background would never show under it.
-        _wallpaperShown = showing;
-        SetNormalFrame(showing ? null : Theme.GetFrame("window.screen"));
+        _shown = shown;
+        _fractals = shown == WallpaperKind.Animated ? new FractalWallpaper(Width, Height) : null;
+        _date.Visible = _fractals is null;
+        _whiteDate.Visible = _fractals is not null;
+        Arrange();
+        SetNormalFrame(shown == WallpaperKind.None ? Theme.GetFrame("window.screen") : null);
         MarkDirty();
     }
 }

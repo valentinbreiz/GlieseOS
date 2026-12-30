@@ -48,7 +48,6 @@ internal sealed class SystemSettings
     private const string Animated = "animated";
 
     private readonly IFileStore _storage;
-    private readonly DeviceForm _form;
 
     /// <summary>Moves each time a setting changes: the shell compares it with the one it last read.</summary>
     public int Revision { get; private set; }
@@ -76,10 +75,9 @@ internal sealed class SystemSettings
     /// <summary>Whether a change is kept: the storage has a volume to keep it on.</summary>
     public bool Kept => _storage.State == StorageState.Ready && _storage is not MemoryStore;
 
-    private SystemSettings(IFileStore storage, DeviceForm form)
+    private SystemSettings(IFileStore storage)
     {
         _storage = storage;
-        _form = form;
     }
 
     /// <summary>
@@ -89,7 +87,7 @@ internal sealed class SystemSettings
     /// <param name="form">What the device is: a watch's apps are in the accent and its face is plain, unless a kept setting says otherwise.</param>
     public static SystemSettings Load(IFileStore storage, DeviceForm form)
     {
-        SystemSettings settings = new(storage, form)
+        SystemSettings settings = new(storage)
         {
             AccentTiles = form == DeviceForm.Watch,
             Wallpaper = form == DeviceForm.Watch ? WallpaperKind.None : WallpaperKind.Picture
@@ -143,10 +141,10 @@ internal sealed class SystemSettings
         return Save($"accent tiles {OnOff(accentTiles)}");
     }
 
-    /// <summary>What is behind the time. A phone does not take the animated one.</summary>
+    /// <summary>What is behind the time.</summary>
     public SettingResult SetWallpaper(WallpaperKind wallpaper)
     {
-        if (!Takes(wallpaper))
+        if (wallpaper is not (WallpaperKind.None or WallpaperKind.Picture or WallpaperKind.Animated))
         {
             return SettingResult.Invalid;
         }
@@ -281,7 +279,7 @@ internal sealed class SystemSettings
                     AccentTiles = known ? accentTiles : AccentTiles;
                     break;
                 case "wallpaper":
-                    known = TryWallpaper(value, out WallpaperKind wallpaper) && Takes(wallpaper);
+                    known = TryWallpaper(value, out WallpaperKind wallpaper);
                     Wallpaper = known ? wallpaper : Wallpaper;
                     break;
                 case "time-offset":
@@ -327,11 +325,6 @@ internal sealed class SystemSettings
         }
 
         Address = new AddressSettings(automatic, address, subnetMask, gateway, dnsServer);
-    }
-
-    private bool Takes(WallpaperKind wallpaper)
-    {
-        return wallpaper is WallpaperKind.None or WallpaperKind.Picture || (wallpaper == WallpaperKind.Animated && _form == DeviceForm.Watch);
     }
 
     private static bool TryWallpaper(string text, out WallpaperKind wallpaper)

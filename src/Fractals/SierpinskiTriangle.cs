@@ -26,11 +26,11 @@ internal sealed class SierpinskiTriangle : Fractal
             // From the largest triangles to the smallest, those of a size in any order.
             foreach (int triangle in AnyOrder((int)Math.Pow(Corners, level), random))
             {
-                // A triangle is known by the circle around it: the first is the largest the circle
-                // of the panel holds, a corner up. Each digit of a triangle's number, in base 3,
+                // A triangle is known by the circle around it: the first is the largest the plot
+                // holds, a corner up. Each digit of a triangle's number, in base 3,
                 // is the corner it is at, the largest triangle's first.
-                double x = plot.Middle;
-                double y = plot.Middle;
+                double x = plot.MiddleX;
+                double y = plot.MiddleY;
                 double radius = plot.Radius;
                 int number = triangle;
                 for (int i = 0; i < level; i++)

@@ -48,6 +48,9 @@ internal sealed class PhoneShell : IShell
     private const int RingThickness = 3;
     private const int PressedRingThickness = 8;
 
+    /// <summary>What the loop waits after a pass that changed nothing, in milliseconds.</summary>
+    private const uint UsualWait = 10;
+
     private readonly Canvas _canvas;
     private readonly StatusBar _statusBar;
     private readonly NavigationBar _navigationBar;
@@ -79,7 +82,7 @@ internal sealed class PhoneShell : IShell
 
     private bool _drawn;
 
-    public uint IdleWait => 10;
+    public uint IdleWait => Current.IsLate ? 0 : UsualWait;
 
     public long CollectPeriod => 2000;
 

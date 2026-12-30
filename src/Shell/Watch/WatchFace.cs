@@ -122,7 +122,7 @@ internal sealed class WatchFace : Container
             _picture = Wallpaper.Load();
         }
 
-        _fractals = _wallpaper == WallpaperKind.Animated ? _fractals ?? new FractalShow(Width) : null;
+        _fractals = _wallpaper == WallpaperKind.Animated ? _fractals ?? new FractalShow(FractalPlot.Round(Width)) : null;
         MarkDirty();
     }
 

@@ -30,8 +30,8 @@ internal sealed class SierpinskiCarpet : Fractal
             {
                 // Each digit of a square's number, in base 8, is the ninth it is in, the largest square's first.
                 double side = whole;
-                double x = plot.Middle - (whole / 2);
-                double y = plot.Middle - (whole / 2);
+                double x = plot.MiddleX - (whole / 2);
+                double y = plot.MiddleY - (whole / 2);
                 int number = square;
                 for (int i = 0; i < level; i++)
                 {

@@ -8,7 +8,7 @@ namespace GlieseOS.Fractals;
 
 /// <summary>
 /// The figures one after another, in an order taken at random, as the screensaver shows them:
-/// each is drawn on a black panel, stays whole for a while, and the next one comes.
+/// each is drawn on black, stays whole for a while, and the next one comes.
 /// <para>
 /// The drawing is done in the kernel's own loop, a little at each pass (<see cref="Step"/>):
 /// as much as the time asks for, so that a simple figure is seen being drawn, and no more
@@ -18,7 +18,7 @@ namespace GlieseOS.Fractals;
 /// </summary>
 internal sealed class FractalShow
 {
-    /// <summary>How long a figure takes to be drawn, when the watch can, and how long it stays.</summary>
+    /// <summary>How long a figure takes to be drawn, when the device can, and how long it stays.</summary>
     private const int DrawMilliseconds = 6000;
     private const int StayMilliseconds = 3000;
 
@@ -45,13 +45,16 @@ internal sealed class FractalShow
     /// <summary>Whether something was drawn since the last frame.</summary>
     private bool _changed;
 
+    /// <summary>Whether the last pass had more to draw than it had time for: the next one is then wanted at once.</summary>
+    public bool IsLate { get; private set; }
+
     /// <summary>The picture as it is now, row after row.</summary>
     public int[] Pixels => _plot.Pixels;
 
-    /// <param name="size">The width and the height of the panel.</param>
-    public FractalShow(int size)
+    /// <param name="plot">What the figures are drawn on, which the show then keeps for itself.</param>
+    public FractalShow(FractalPlot plot)
     {
-        _plot = new FractalPlot(size);
+        _plot = plot;
         _index = _figures.Length;
         Next();
     }
@@ -81,6 +84,7 @@ internal sealed class FractalShow
     /// <param name="due">How far it should be, from 0 to 1.</param>
     private void Draw(long start, double due)
     {
+        IsLate = false;
         while (_drawing is not null && _drawn <= due)
         {
             _changed = true;
@@ -95,6 +99,7 @@ internal sealed class FractalShow
 
             if (Stopwatch.GetElapsedTime(start).TotalMilliseconds >= WorkMilliseconds)
             {
+                IsLate = _drawing is not null && _drawn <= due;
                 break;
             }
         }
@@ -120,7 +125,7 @@ internal sealed class FractalShow
         return true;
     }
 
-    /// <summary>Starts the next figure on a black panel. After the last one they come in another order.</summary>
+    /// <summary>Starts the next figure on black. After the last one they come in another order.</summary>
     private void Next()
     {
         _index++;

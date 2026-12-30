@@ -85,7 +85,7 @@ Two benches run on Linux with `dotnet run`: `tests/TouchBench` has the touch dri
 | `src/Hardware/` | what the kernel found of the machine, whether it is a watch or a phone, and its battery |
 | `src/Drivers/` | the drivers, by what they drive |
 | `src/Wasm/`, `src/Wasm4/` | the WebAssembly engine, and the WASM-4 console |
-| `src/Fractals/` | the figures of the watch's animated wallpaper |
+| `src/Fractals/` | the figures of the animated wallpaper |
 | `src/Diagnostics/` | the report a watch gives on its network, in a build that asks for it |
 | `Resources/` | the wallpapers, the skin, the font, the screen an alarm rings on and the built packages of the apps the system comes with, which the kernel embeds |
 | `packages/` | the built packages of the other apps, which the Store installs once they are published |

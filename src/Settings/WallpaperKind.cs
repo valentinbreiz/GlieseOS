@@ -14,6 +14,6 @@ internal enum WallpaperKind
     /// <summary>The sky around 51 Pegasi.</summary>
     Picture,
 
-    /// <summary>Fractals, one after another. On a watch only.</summary>
+    /// <summary>Fractals, one after another.</summary>
     Animated
 }

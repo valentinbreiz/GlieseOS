@@ -23,8 +23,8 @@ internal sealed class CantorDust : Fractal
         {
             // Each digit of a grain's number, in base 4, is the corner it is in, the largest square's first.
             double side = whole;
-            double x = plot.Middle - (whole / 2);
-            double y = plot.Middle - (whole / 2);
+            double x = plot.MiddleX - (whole / 2);
+            double y = plot.MiddleY - (whole / 2);
             int number = order[drawn];
             for (int level = 0; level < Levels; level++)
             {

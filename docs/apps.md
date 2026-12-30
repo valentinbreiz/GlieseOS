@@ -112,7 +112,7 @@ The time and the date are the network's while the switch of Date & time is on: t
 
 `src/Timekeeping/SystemClock.cs` is that clock. The machine's own, which Cosmos reads once at the start, is no time at all on the watch: its firmware gives the 31st of December 2018 plus what the processor's counter counted, which goes on across a restart. So the kernel's clock is moved to the time a server of the network gives, in UTC, and the time zone is the one thing left to choose. When no server gave it, a time set by hand moves the kernel's clock too, since the Store checks a certificate's dates against it. All of it is kept in memory, and nothing is written to the machine.
 
-Personalization has two choices beside the accent. The apps of the list are in it, or in three colors in turn. The face has a wallpaper: none, the picture, or an animated one, which the phone does not have.
+Personalization has two choices beside the accent. The apps of the list are in it, or in three colors in turn. The face has a wallpaper: none, the picture, or an animated one.
 
 <p align="center">
   <img src="images/watch-settings.png" width="860" alt="In a virtual machine: a time typed on its keys, the page of the date and the time once both were set, the list of the apps in three colors, and the face with its picture on a clock of 12 hours">
@@ -130,10 +130,12 @@ The animated wallpaper is [Beautiful Fractals](https://github.com/alex-titarenko
 
 - A figure is drawn a little at a time, in the kernel's own loop. A pass works on it for 8 ms at most, then reads the finger. The heaviest regions of the Mandelbrot set take longer than their six seconds.
 - A figure appears all over the panel at once, where the screensaver goes from one edge to the other. The sets that are a color for each pixel grow from their finest parts (`PixelFront.cs`), a curve is drawn by 24 pens, and squares, triangles and grains come in any order.
-- A figure that has an outline is made to fill the circle of the panel.
+- A figure that has an outline is made to fill the circle of the panel, or on a phone the largest one its screen holds. The others cover the whole of the screen.
 - The background is black, and no color is lighter than half of white, so that the time is read over any figure.
 
-The figures go on only while the face is shown. `tests/WifiBench` draws all of them on Linux and checks each: `FractalChecks.cs`.
+The phone has them behind its home screen (`src/Shell/Phone/FractalWallpaper.cs`), worked out at half the screen's width and height: it has seven times the pixels of the watch's dial. The date is then in white.
+
+The figures go on only while the face, or the home screen, is shown. `tests/WifiBench` draws all of them on Linux and checks each: `FractalChecks.cs`.
 
 ## Trying it in a virtual machine
 

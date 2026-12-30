@@ -7,7 +7,7 @@ namespace GlieseOS.Fractals;
 /// The pixels of a <see cref="PlaneFractal"/> whose color is known and that are still to be
 /// shown, next to those that are. The one whose formula was repeated the most comes first, give
 /// or take some chance: a figure grows from its finest parts, wherever they are, into the
-/// plain ones, and no edge of it is seen going across the panel.
+/// plain ones, and no edge of it is seen going across the plot.
 /// </summary>
 internal sealed class PixelFront
 {
@@ -17,8 +17,8 @@ internal sealed class PixelFront
     /// <summary>How much of its place a pixel can lose by chance.</summary>
     private const double Chance = 0.5;
 
-    /// <summary>The part of the pixels there is room for. No figure has as many waiting.</summary>
-    private const int Room = 4;
+    /// <summary>One pixel in that many has room to wait. No figure has more waiting than a third of them.</summary>
+    private const int Room = 2;
 
     private readonly bool[] _known;
     private readonly PriorityQueue<(int Pixel, int Rgb), int> _waiting;

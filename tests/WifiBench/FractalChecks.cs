@@ -5,10 +5,14 @@ using GlieseOS.Fractals;
 
 namespace GlieseOS.Tests;
 
-/// <summary>The fractals of the face: that each is drawn whole, a little at a time, all over the panel at once and where it shows it, and what an L-system's text is.</summary>
+/// <summary>The fractals of the wallpaper: that each is drawn whole, a little at a time, all over the panel at once and where it shows it, on a watch and on a phone, and what an L-system's text is.</summary>
 internal static class FractalChecks
 {
     private const int Panel = 408;
+
+    /// <summary>What a phone's figures are drawn on: half of its screen between the two bars.</summary>
+    private const int PhoneWidth = 360;
+    private const int PhoneHeight = 656;
     private const int Seed = 5;
 
     /// <summary>The fewest pixels a figure has: the smallest is Cantor's dust.</summary>
@@ -36,13 +40,26 @@ internal static class FractalChecks
 
     public static void Run()
     {
-        Check.Case("The fractals of the face");
+        Check.Case("The fractals of a watch's face");
         Fractal[] figures = FractalCatalog.CreateAll();
         Check.Equal(64, figures.Length, "the screensaver's list is whole");
         for (int i = 0; i < figures.Length; i++)
         {
-            Draws(figures[i], i);
+            Draws(figures[i], i, FractalPlot.Round(Panel));
         }
+
+        Check.Case("The fractals of a phone's Start");
+        for (int i = 0; i < figures.Length; i++)
+        {
+            Draws(figures[i], i, new FractalPlot(PhoneWidth, PhoneHeight));
+        }
+
+        Check.Case("What a plot shows");
+        FractalPlot round = FractalPlot.Round(Panel);
+        FractalPlot whole = new(PhoneWidth, PhoneHeight);
+        Check.That(round.Holds(Panel / 2, 0) && !round.Holds(0, 0) && !round.Holds(Panel - 1, Panel - 1), "a round one not its corners");
+        Check.That(whole.Holds(0, 0) && whole.Holds(PhoneWidth - 1, PhoneHeight - 1), "another one all of them");
+        Check.That(!whole.Holds(-1, 0) && !whole.Holds(PhoneWidth, 0) && !whole.Holds(0, -1) && !whole.Holds(0, PhoneHeight), "and nothing past its edges");
 
         Check.Case("The text of an L-system");
         Reads("FX", [('X', "X+YF"), ('Y', "FX-Y")], 6);
@@ -59,7 +76,7 @@ internal static class FractalChecks
         Check.That(ColorPalette.Rainbow.ColorAt(-1) == 0xFF00FF && ColorPalette.OrangeBlue.ColorAt(double.NaN) == 0, "the first one before 0, and for no number");
 
         Check.Case("What is drawn off the plot");
-        FractalPlot plot = new(16);
+        FractalPlot plot = new(16, 16);
         plot.Put(-1, 3, 0xFFFFFF);
         plot.Put(16, 3, 0xFFFFFF);
         plot.Put(3, -1, 0xFFFFFF);
@@ -71,9 +88,8 @@ internal static class FractalChecks
         Check.Equal(16, Lit(plot, 0, out _), "a line that crosses it is drawn from edge to edge");
     }
 
-    private static void Draws(Fractal figure, int index)
+    private static void Draws(Fractal figure, int index, FractalPlot plot)
     {
-        FractalPlot plot = new(Panel);
         if (figure is PlaneFractal)
         {
             // A pixel that is drawn is opaque, be it black.
@@ -109,7 +125,7 @@ internal static class FractalChecks
         }
 
         string name = $"{index}, {figure.Name}";
-        Check.That(lit >= FewestPixels && outside == 0, $"{name}: {lit} pixels, {outside} of them outside the circle{(fills ? ", which it fills" : string.Empty)}");
+        Check.That(lit >= FewestPixels && outside == 0, $"{name}: {lit} pixels, {outside} of them where there are none");
         Check.That(forward && last > 0.9f && steps >= FewestSteps / 2, $"{name}: {steps} steps, none back, the last at {last:0.00}");
         Check.That(dark && bytes <= MostBytes, $"{name}: no color too light, {bytes} bytes left behind");
 
@@ -123,7 +139,7 @@ internal static class FractalChecks
         Check.That(least >= EarlyPart, $"{name}: a quarter of the way, {least:0.0000} at least of each quarter of the panel");
         if (fills)
         {
-            Check.That(IsFilled(plot), $"{name}: every pixel of the circle is drawn, and no other");
+            Check.That(IsFilled(plot), $"{name}: every pixel the plot shows is drawn, and no other");
         }
     }
 
@@ -136,7 +152,7 @@ internal static class FractalChecks
             int rgb = plot.Pixels[i] & 0xFFFFFF;
             if (Math.Max(rgb >> 16, Math.Max((rgb >> 8) & 0xFF, rgb & 0xFF)) >= DarkPart)
             {
-                seen[(i / plot.Size / (plot.Size / 2) * 2) + (i % plot.Size / (plot.Size / 2))]++;
+                seen[(i / plot.Width / (plot.Height / 2) * 2) + (i % plot.Width / (plot.Width / 2))]++;
             }
         }
 
@@ -147,7 +163,7 @@ internal static class FractalChecks
     {
         for (int i = 0; i < plot.Pixels.Length; i++)
         {
-            if (plot.Holds(i % plot.Size, i / plot.Size) != (plot.Pixels[i] != 0))
+            if (plot.Holds(i % plot.Width, i / plot.Width) != (plot.Pixels[i] != 0))
             {
                 return false;
             }
@@ -156,12 +172,13 @@ internal static class FractalChecks
         return true;
     }
 
-    /// <summary>How many pixels are not black, and how many of those are further from the middle than the circle and that margin.</summary>
+    /// <summary>How many pixels are not black, and how many of those the plot does not show, that margin aside.</summary>
     private static int Lit(FractalPlot plot, int margin, out int outside)
     {
         int lit = 0;
         outside = 0;
-        double radius = (plot.Size / 2.0) + 1 + margin;
+        double radius = plot.MiddleX + 1 + margin;
+        bool round = !plot.Holds(0, 0);
         for (int i = 0; i < plot.Pixels.Length; i++)
         {
             if ((plot.Pixels[i] & 0xFFFFFF) == 0)
@@ -170,9 +187,9 @@ internal static class FractalChecks
             }
 
             lit++;
-            double across = (i % plot.Size) + 0.5 - plot.Middle;
-            double down = (i / plot.Size) + 0.5 - plot.Middle;
-            if ((across * across) + (down * down) > radius * radius)
+            double across = (i % plot.Width) + 0.5 - plot.MiddleX;
+            double down = (i / plot.Width) + 0.5 - plot.MiddleY;
+            if (round && (across * across) + (down * down) > radius * radius)
             {
                 outside++;
             }
