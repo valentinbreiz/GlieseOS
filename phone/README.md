@@ -21,9 +21,12 @@ PegasiOS is at its first steps: a kernel that boots in a virtual machine shaped 
 
 ## Build and run
 
-You need the [.NET 10 SDK](https://dotnet.microsoft.com/download), the Cosmos tools (`dotnet tool install -g Cosmos.Tools`, then `cosmos install`) and the [Aura.UI](https://github.com/aura-systems/Aura.UI) repository cloned next to this one, as `../Aura.UI`.
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download), the Cosmos tools (`dotnet tool install -g Cosmos.Tools`, then `cosmos install`) and the [Aura.UI](https://github.com/aura-systems/Aura.UI) repository cloned next to this one. PegasiOS is in the folder `phone/` of the [GlieseOS](../README.md) repository, and is built from there:
 
 ```bash
+git clone https://github.com/aura-systems/Aura.UI
+git clone https://github.com/valentinbreiz/GlieseOS
+cd GlieseOS/phone
 make build    # output-arm64/PegasiOS.iso
 make run      # build, then boot it in a QEMU window
 make shot     # build, boot without a window, save the screen to out/home.png

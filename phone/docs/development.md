@@ -1,12 +1,12 @@
 # Building and running
 
-This page builds PegasiOS, boots it in the PinePhone virtual machine and checks a change without a window, then says where things are in the tree. [The PinePhone](pinephone.md) has what the virtual machine reproduces of the phone.
+This page builds PegasiOS, boots it in the PinePhone virtual machine and checks a change without a window, then says where things are in the tree. PegasiOS is in the folder `phone/` of the GlieseOS repository: the commands and the paths of its pages are from that folder. [The PinePhone](pinephone.md) has what the virtual machine reproduces of the phone.
 
 ## Requirements
 
 - The [.NET 10 SDK](https://dotnet.microsoft.com/download).
 - The Cosmos tools (clang, lld, xorriso, QEMU with the ARM64 firmware): `dotnet tool install -g Cosmos.Tools`, then `cosmos install`.
-- The Aura.UI repository cloned next to this one, as `../Aura.UI`: the kernel builds the UI kit from that clone. A build without it stops with a message that says so.
+- The Aura.UI repository cloned next to GlieseOS's, which is `../../Aura.UI` from `phone/`: the kernel builds the UI kit from that clone. A build without it stops with a message that says so.
 - To build the apps again (`make apps`), and only for that: the .NET SDK 10.0.303 or later. See [Writing an app in C#](writing-an-app.md#what-you-need).
 
 ## Build
@@ -29,7 +29,7 @@ QEMU opens two windows: the tall one is the phone's panel, the other is the firm
 
 The mouse stands in for the finger: the pointer is where the finger is, a click is a tap. Escape is Back.
 
-The phone's disk is `emmc.img`, a sparse file of 32 GB at the root of the repository. `make run` and `vm-drive.py` create it blank when it is not there, and it keeps what the phone writes: delete it to start from a blank disk again. `--emmc PATH` gives either of them another image, which is how a check starts from a disk it knows.
+The phone's disk is `emmc.img`, a sparse file of 32 GB in `phone/`. `make run` and `vm-drive.py` create it blank when it is not there, and it keeps what the phone writes: delete it to start from a blank disk again. `--emmc PATH` gives either of them another image, which is how a check starts from a disk it knows.
 
 The virtual machine has a network, behind QEMU's own NAT: the Store reaches the online repository through it. `--offline` boots either of them without one, as the phone itself is today.
 
@@ -56,7 +56,7 @@ The shell and the apps write what they do on the serial line (`[PegasiOS] screen
 | `src/PegasiOS/Resources/` | the wallpaper, the skin, the font and the built packages of the apps the phone comes with, which the kernel embeds |
 | `packages/` | the built packages of the other apps, which the Store installs once they are published |
 | `src/PegasiOS.WasmValidator/` | validates a module with the kernel's engine, where the kernel is built |
-| `../Aura.UI` | the UI kit, in a repository of its own: the touch components are under its `src/Aura.UI/Touch/`, and what reads and shows the apps' screens under `src/Aura.UI/Screens/` |
+| `../../Aura.UI` | the UI kit, in a repository of its own: the touch components are under its `src/Aura.UI/Touch/`, and what reads and shows the apps' screens under `src/Aura.UI/Screens/` |
 | `apps/` | the sources of the apps that come as packages, each with a README, the game's with its cartridge, and `sdk/`, what their code is compiled with: the system's interfaces in WIT and the classes an app calls |
 | `scripts/` | build, the PinePhone virtual machine, the screen driver, the script that draws the skin, the one that builds the apps, the one that publishes them |
 | `docs/` | these pages |

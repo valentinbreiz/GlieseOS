@@ -15,7 +15,7 @@ PegasiOS must build on your machine first: [Building and running](development.md
 
 An app's code is compiled by [NetWasm](https://github.com/zion-sati/netwasm), which asks for more:
 
-- A .NET 10 SDK that is 10.0.303 or later. `dotnet --version`, run in the repository, says which one a build uses. With an older one `make apps` stops on `error NWSDK086: NetWasm needs .NET SDK 10.0.303 or newer`. The kernel builds with it too, so one SDK does for both.
+- A .NET 10 SDK that is 10.0.303 or later. `dotnet --version`, run in `phone/`, says which one a build uses. With an older one `make apps` stops on `error NWSDK086: NetWasm needs .NET SDK 10.0.303 or newer`. The kernel builds with it too, so one SDK does for both.
 - NetWasm itself, which the first `make apps` fetches from nuget.org: 1.2 GB of packages.
 
 NetWasm's compiler is not open source. The NetWasm Community License makes it free of charge for a person, for an open source project that is not commercial and for a small organization, and asks the others for a commercial agreement. Read it (`LICENSE.txt` in the `NetWasm.Sdk` package) before you build an app with it. What the compiler puts in a module is under the MIT and Apache-2.0 licenses.

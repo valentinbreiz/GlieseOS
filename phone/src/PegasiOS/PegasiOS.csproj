@@ -67,17 +67,18 @@
 
   <!-- The UI kit the shell and its components are built on: Aura.UI, which has a
        repository of its own. It is built from a clone of that repository next
-       to this one. It is not published as a package, and the Aura.UI on
-       nuget.org is another library, so nothing is restored in its place.
+       to this one, which is GlieseOS's: the phone is in its folder phone/. It
+       is not published as a package, and the Aura.UI on nuget.org is another
+       library, so nothing is restored in its place.
        A clone somewhere else: -p:AuraUIProject=<path to Aura.UI.csproj>. -->
   <PropertyGroup>
-    <AuraUIProject Condition="'$(AuraUIProject)' == ''">$(MSBuildThisFileDirectory)../../../Aura.UI/src/Aura.UI/Aura.UI.csproj</AuraUIProject>
+    <AuraUIProject Condition="'$(AuraUIProject)' == ''">$(MSBuildThisFileDirectory)../../../../Aura.UI/src/Aura.UI/Aura.UI.csproj</AuraUIProject>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="$(AuraUIProject)" />
   </ItemGroup>
   <Target Name="CheckAuraUIClone" BeforeTargets="Restore;CollectPackageReferences;BeforeBuild" Condition="!Exists('$(AuraUIProject)')">
-    <Error Text="Aura.UI was not found at $(AuraUIProject). Clone the Aura.UI repository next to PegasiOS, or pass -p:AuraUIProject=&lt;path to Aura.UI.csproj&gt;." />
+    <Error Text="Aura.UI was not found at $(AuraUIProject). Clone the Aura.UI repository next to GlieseOS, or pass -p:AuraUIProject=&lt;path to Aura.UI.csproj&gt;." />
   </Target>
 
 </Project>

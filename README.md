@@ -24,6 +24,10 @@ The watch's WiFi chip has drivers: the SD controller it is soldered on, the chip
 
 The watch's power chip has drivers too, which only read: the battery's voltage and current, and what the charger does. The face shows how full the battery is, and About the details. [docs/battery.md](docs/battery.md) says how the percentage is worked out.
 
+## The phone
+
+[phone/](phone/README.md) holds PegasiOS, the phone's system, whose first target is the PinePhone. It is a kernel of its own, with its own build, apps and pages. The rest of this repository is the watch's.
+
 ## Boot chain
 
 A concise sequence of what runs and who loads what when deploying and booting GlieseOS:
