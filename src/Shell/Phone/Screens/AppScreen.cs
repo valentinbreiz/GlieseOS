@@ -53,11 +53,17 @@ internal sealed class AppScreen : Screen
     /// <summary>The screen says that the app is opening: its code is read in the next pass.</summary>
     private bool _opening;
 
+    /// <summary>The screen has its picture: it is made when the screen is first opened, and stays when the app ends.</summary>
+    private bool _hasPicture;
+
     /// <summary>The file the system gives the app to open once it is loaded, null for none.</summary>
     private string? _fileToOpen;
 
     /// <summary>The package the app is of.</summary>
     public AppPackage Package { get; }
+
+    /// <summary>The memory of the screen's picture, in bytes.</summary>
+    private long PictureBytes => (long)Width * Height * sizeof(int);
 
     public AppScreen(PhoneShell shell, AppPackage package) : base(shell, package.DisplayName)
     {
@@ -70,6 +76,10 @@ internal sealed class AppScreen : Screen
         Unload();
         Shell.Close(this);
         Dispose();
+        if (_hasPicture)
+        {
+            Shell.Processes.SetAside(-PictureBytes);
+        }
     }
 
     /// <summary>
@@ -112,6 +122,13 @@ internal sealed class AppScreen : Screen
     {
         if (!_loaded)
         {
+            if (!_hasPicture)
+            {
+                GetBuffer();
+                Shell.Processes.SetAside(PictureBytes);
+                _hasPicture = true;
+            }
+
             if (!Package.IsValidated && !_opening)
             {
                 // Reading the code will take seconds: a frame says so first.
@@ -221,7 +238,7 @@ internal sealed class AppScreen : Screen
             _app = app;
             layout.Event = app.Raise;
             layout.Answers = app.HasAction;
-            Process = Shell.Processes.Start(layout.Title, End, () => Shell.Open(this));
+            Process = Shell.Processes.Start(layout.Title, End, () => Shell.Open(this), PictureBytes);
             Shell.Processes.Foreground = Process;
 
             Log.WriteString("[GlieseOS] app ");

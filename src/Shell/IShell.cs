@@ -1,5 +1,7 @@
 // This code is licensed under the BSD 3-Clause license (see LICENSE for details)
 
+using GlieseOS.Processes;
+
 namespace GlieseOS.Shell;
 
 /// <summary>
@@ -13,6 +15,9 @@ internal interface IShell
 
     /// <summary>How long after a collection the loop asks for the next one, in milliseconds.</summary>
     long CollectPeriod { get; }
+
+    /// <summary>What the device runs, which the loop tells where its time and its memory went.</summary>
+    ProcessTable Processes { get; }
 
     /// <summary>Reads the finger and the time, and moves what is shown.</summary>
     /// <returns>True when a frame has to be drawn.</returns>

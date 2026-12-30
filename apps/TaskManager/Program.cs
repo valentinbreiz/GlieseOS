@@ -6,8 +6,8 @@ using GlieseOS.Sdk;
 namespace TaskManager;
 
 /// <summary>
-/// Task Manager: the phone's processes and their share of the CPU, its memory and its up
-/// time. It ends an app, or shows one. The screen is TaskManager.xml; this class fills it,
+/// Task Manager: the phone's processes, their share of the CPU and the memory each holds, its
+/// memory and its up time. It ends an app, or shows one. The screen is TaskManager.xml; this class fills it,
 /// once a second, and answers its buttons.
 /// <para>
 /// The system gives times that only grow: a share of the CPU is how much a process's time
@@ -179,7 +179,7 @@ internal static class Program
         {
             if (process.App == apps)
             {
-                s_rows.Add(new ProcessRow(process, ShareOf(process, elapsed)));
+                s_rows.Add(new ProcessRow(process, ShareOf(process, elapsed), Processes.MemoryOf(process.Id)));
             }
         }
     }
@@ -230,11 +230,12 @@ internal static class Program
                 selected = items.Count;
             }
 
+            // What is not measured yet is left out, and so is the share of an app that waits: it
+            // takes none, and the longest names need the room.
             string state = process.Running ? "Running" : "Suspended";
-            string time = TextFormats.Clock(process.CpuTime / 1000);
-            items.Add(row.Share >= 0
-                ? $"{process.Name}\t{state}  {TextFormats.Percent((uint)row.Share)}  {time}"
-                : $"{process.Name}\t{state}  {time}");
+            string share = process.Running && row.Share >= 0 ? $"  {TextFormats.Percent((uint)row.Share)}" : string.Empty;
+            string memory = row.Memory > 0 ? $"  {TextFormats.Megabytes(row.Memory)}" : string.Empty;
+            items.Add($"{process.Name}\t{state}{share}{memory}  {TextFormats.Clock(process.CpuTime / 1000)}");
         }
 
         s_list.SetItems(items);

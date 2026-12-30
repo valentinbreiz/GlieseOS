@@ -41,7 +41,7 @@ internal static class InterfaceFactory
             case MemoryInterface.Name:
                 return MemoryInterface.Create();
             case ProcessesInterface.Name:
-                return ProcessesInterface.Create(services.Processes, Clock, CountThreads, writer);
+                return ProcessesInterface.Create(services.Processes, Clock, UsedMemory, CountThreads, writer);
             case StorageInterface.Name:
                 return StorageInterface.Create(services.Storage, services.Packages, writer, element);
             case PackagesInterface.Name:
@@ -63,6 +63,12 @@ internal static class InterfaceFactory
     private static long Clock()
     {
         return Stopwatch.GetTimestamp() * 1000 / Stopwatch.Frequency;
+    }
+
+    /// <summary>The memory in use, in bytes, as the "memory" interface has it in pages.</summary>
+    private static long UsedMemory()
+    {
+        return (long)((MemoryDiagnostics.TotalPages - MemoryDiagnostics.FreePages) * MemoryDiagnostics.PageSizeBytes);
     }
 
     private static int CountThreads()

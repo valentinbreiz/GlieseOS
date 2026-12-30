@@ -272,7 +272,7 @@ internal sealed partial class WatchShell : IShell
         long milliseconds = start * 1000 / Stopwatch.Frequency;
         _view.Update();
         _app?.Module?.Tick(milliseconds);
-        _system.Processes.ChargeForeground(Stopwatch.GetTimestamp() - start);
+        Processes.ChargeForeground(Stopwatch.GetTimestamp() - start);
 
         // What the app's code did or asked for, once it has returned.
         AppHost? shown = _shown;
@@ -346,8 +346,8 @@ internal sealed partial class WatchShell : IShell
         }
 
         AppHost? app = null;
-        RunningProcess process = _system.Processes.Start(package.DisplayName, () => app?.Leave(), static () => { });
-        _system.Processes.Foreground = process;
+        RunningProcess process = Processes.Start(package.DisplayName, () => app?.Leave(), static () => { });
+        Processes.Foreground = process;
         _process = process;
         try
         {
@@ -372,7 +372,7 @@ internal sealed partial class WatchShell : IShell
         _app = null;
         if (_process is not null)
         {
-            _system.Processes.Remove(_process);
+            Processes.Remove(_process);
             _process = null;
         }
     }

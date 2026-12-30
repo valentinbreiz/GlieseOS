@@ -23,6 +23,16 @@ internal sealed class RunningProcess
     /// <summary>The time the loop spent in the process since it started, in Stopwatch ticks. It only grows.</summary>
     public long CpuTicks { get; internal set; }
 
+    /// <summary>
+    /// What the app holds of the kernel's heap, in bytes, as it was last counted
+    /// (<see cref="ProcessTable.CountMemory"/>). 0 until it is, and for the shell, whose memory
+    /// is what no app holds.
+    /// </summary>
+    public long MemoryBytes { get; internal set; }
+
+    /// <summary>The memory it has that the heap's growth does not tell (<see cref="ProcessTable.SetAside"/>), in bytes.</summary>
+    internal long SetAsideBytes { get; init; }
+
     /// <summary>Ends the process. Null for the shell, which runs as long as the kernel.</summary>
     internal Action? End { get; }
 

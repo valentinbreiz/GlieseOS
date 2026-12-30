@@ -89,6 +89,7 @@ internal static class Program
         AddressChecks.Run();
         ClockChecks.Run();
         TimekeepingChecks.Run();
+        ProcessChecks.Run();
         StoreChecks.Run();
         BatteryChecks.Run();
         FractalChecks.Run();
