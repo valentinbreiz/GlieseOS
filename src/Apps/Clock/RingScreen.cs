@@ -1,16 +1,16 @@
 using Aura.UI.Screens;
 using GlieseOS.Timekeeping;
 
-namespace GlieseOS.Shell.Watch.Clock;
+namespace GlieseOS.Apps.Clock;
 
 /// <summary>
-/// What the watch shows over everything else while an alarm or the timer rings. The kernel has
-/// no driver for the watch's speaker nor for its vibrator, so what rings is the panel: the whole
-/// of it goes from black to the accent and back. It stays until it is answered.
+/// What a device shows over everything else while an alarm or the timer rings. The kernel has
+/// no driver for a speaker nor for a vibrator, so what rings is the panel: it goes from dark
+/// to the accent and back. It stays until it is answered.
 /// </summary>
 internal sealed class RingScreen
 {
-    private const string LayoutFile = "Watch/Ringing.xml";
+    private const string LayoutFile = "Clock/Ringing.xml";
 
     /// <summary>How long the panel is lit, then how long it is not, in milliseconds: one flash a second, slow enough for any eye.</summary>
     private const long HalfPeriod = 500;
@@ -22,9 +22,10 @@ internal sealed class RingScreen
     /// <summary>Whether it was answered.</summary>
     public bool IsOver { get; private set; }
 
-    public RingScreen(Ring ring, int panel)
+    /// <param name="width">The width a component of the screen spans.</param>
+    public RingScreen(Ring ring, int width)
     {
-        Host = new AppHost("Ringing", panel, "Ringing.xml", EmbeddedFiles.ReadText(LayoutFile));
+        Host = new AppHost("Ringing", width, "Ringing.xml", EmbeddedFiles.ReadText(LayoutFile));
         Host.On("stop", OnStop);
         Host.On("later", OnLater);
 

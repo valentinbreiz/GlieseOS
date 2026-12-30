@@ -4,7 +4,7 @@ using Aura.UI.Screens;
 using Aura.UI.Touch;
 using GlieseOS.Timekeeping;
 
-namespace GlieseOS.Shell.Watch.Clock;
+namespace GlieseOS.Apps.Clock;
 
 /// <summary>The alarms: their list, the page of one, and the page of the days it rings on.</summary>
 internal sealed class AlarmsPart : ClockPart
@@ -17,6 +17,8 @@ internal sealed class AlarmsPart : ClockPart
     /// <summary>The alarm whose page is shown, null on the list.</summary>
     private Alarm? _alarm;
     private bool _onDays;
+
+    private int MostAlarms => Math.Min(AlarmBook.MaxAlarms, MostRows);
 
     public override string Title => "Alarms";
 
@@ -200,14 +202,14 @@ internal sealed class AlarmsPart : ClockPart
             Timekeeper.Ringer.ForgetSnooze(_alarm);
             Timekeeper.Alarms.SetTime(_alarm, minutes);
         }
-        else
+        else if (Timekeeper.Alarms.Alarms.Count < MostAlarms)
         {
             _alarm = Timekeeper.Alarms.Add(minutes);
         }
 
         if (_alarm is null)
         {
-            Notice($"The watch keeps {AlarmBook.MaxAlarms} alarms. Delete one first.");
+            Notice($"There is room for {MostAlarms} alarms. Delete one first.");
             return;
         }
 

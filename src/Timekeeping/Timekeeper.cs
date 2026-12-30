@@ -6,7 +6,7 @@ namespace GlieseOS.Timekeeping;
 
 /// <summary>
 /// What the device times: its alarms, its timer, its stopwatch and its world clock. They are the
-/// watch's and not an app's, since an app that is left ends: Clock shows them, and they go on
+/// system's and not an app's, since an app that is left ends: Clock shows them, and they go on
 /// without it. They are kept in memory, so they last until the device restarts.
 /// </summary>
 internal static class Timekeeper
@@ -26,7 +26,7 @@ internal static class Timekeeper
     /// <summary>The processor's counter, in milliseconds. Setting the clock does not move it.</summary>
     public static long Milliseconds => (long)System.Diagnostics.Stopwatch.GetElapsedTime(0).TotalMilliseconds;
 
-    /// <summary>Has what is due ring. Call it once a pass, whatever the device shows.</summary>
+    /// <summary>Has what is due ring. The kernel's loop calls it at each pass, whatever the device shows.</summary>
     /// <param name="now">The time the device shows.</param>
     public static void Update(DateTime now)
     {

@@ -204,7 +204,7 @@ internal sealed class SystemSettings
     {
         if (!Kept)
         {
-            Report($"{change}, not kept: the storage has no volume");
+            Report(_storage is MemoryStore ? $"{change}, until a restart: the storage is the memory" : $"{change}, not kept: the storage has no volume");
             return SettingResult.NotSaved;
         }
 

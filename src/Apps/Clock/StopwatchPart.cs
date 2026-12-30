@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using Aura.UI.Touch;
 using GlieseOS.Timekeeping;
 
-namespace GlieseOS.Shell.Watch.Clock;
+namespace GlieseOS.Apps.Clock;
 
 /// <summary>The stopwatch and its laps, the last one first.</summary>
 internal sealed class StopwatchPart : ClockPart

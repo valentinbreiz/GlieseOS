@@ -16,6 +16,14 @@ internal static class ClockText
     private const int MinutesInHour = 60;
     private const int MonthsInYear = 12;
 
+    private static readonly string[] s_days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+    private static readonly string[] s_months =
+    [
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December"
+    ];
+
     /// <summary>A time of the day as the clock writes it: "09:41", or "9:41 AM".</summary>
     public static string Time(int hour, int minute, bool clock24)
     {
@@ -38,6 +46,15 @@ internal static class ClockText
     public static string Half(int hour)
     {
         return hour < 12 ? "AM" : "PM";
+    }
+
+    /// <summary>
+    /// The day in full: "Wednesday 18 November 2026". Written out by hand: the kernel has one
+    /// culture, and the names it would give are the same ones.
+    /// </summary>
+    public static string Date(DateTime now)
+    {
+        return $"{s_days[(int)now.DayOfWeek]} {now.Day} {s_months[now.Month - 1]} {now.Year}";
     }
 
     /// <summary>A date as it is typed: "26/12/2026".</summary>

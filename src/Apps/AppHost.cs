@@ -2,16 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Aura.UI.Screens;
-using GlieseOS.Apps;
-using GlieseOS.Shell.Phone.Screens;
 
-namespace GlieseOS.Shell.Watch;
+namespace GlieseOS.Apps;
 
 /// <summary>
-/// An app on the watch: the screen its layout file gives it, and the code that answers its
-/// events: a WebAssembly module of GlieseOS's (<see cref="Module"/>), or a class of the watch,
-/// which names what it answers (<see cref="On"/>). Both reach the elements of the screen by the
-/// ids the layout gives them.
+/// An app's screen, which its layout file gives, and the code that answers its events: a
+/// package's WebAssembly module (<see cref="Module"/>), or a class of the system, which names
+/// what it answers (<see cref="On"/>). Both reach the elements of the screen by the ids the
+/// layout gives them. A shell puts the screen on its panel.
 /// </summary>
 internal sealed class AppHost
 {
@@ -20,14 +18,14 @@ internal sealed class AppHost
     /// <summary>The app's screen, which the UI kit builds from its layout file.</summary>
     public ScreenLayout Screen { get; }
 
-    /// <summary>The app's module, null for an app that is a class of the watch.</summary>
+    /// <summary>The app's module, null for an app that is a class of the system.</summary>
     public WasmApp? Module { get; set; }
 
     /// <summary>The app's name, for the log.</summary>
     public string Name { get; }
 
-    /// <summary>The width and the height of the watch's panel.</summary>
-    public int PanelSize { get; }
+    /// <summary>How many rows of a card the screen shows at most: a phone's does not scroll, and a watch's does.</summary>
+    public int MostCardRows { get; }
 
     /// <summary>What the app's code wants called at each pass while its screen is shown, null for nothing.</summary>
     public Action? Passed { get; set; }
@@ -35,14 +33,15 @@ internal sealed class AppHost
     /// <summary>What the app's code wants called when the minute changes, null for nothing.</summary>
     public Action? MinuteChanged { get; set; }
 
+    /// <param name="width">The width a component spans: the watch's panel, or a phone's between its margins.</param>
     /// <param name="file">The name of the layout file, for a message.</param>
     /// <param name="xml">The file's text.</param>
-    /// <exception cref="InvalidDataException">The file is wrong, or has an element the watch does not draw.</exception>
-    public AppHost(string name, int panelSize, string file, string xml)
+    /// <exception cref="InvalidDataException">The file is wrong, or has an element the kit does not draw.</exception>
+    public AppHost(string name, int width, string file, string xml, int mostCardRows = int.MaxValue)
     {
         Name = name;
-        PanelSize = panelSize;
-        Screen = ScreenLayout.Parse(file, xml, panelSize);
+        MostCardRows = mostCardRows;
+        Screen = ScreenLayout.Parse(file, xml, width);
         Screen.Event = Raise;
         Screen.Answers = Answers;
     }

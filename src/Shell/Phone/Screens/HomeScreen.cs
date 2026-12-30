@@ -7,6 +7,7 @@ using Aura.UI.Layout;
 using Aura.UI.Touch;
 using GlieseOS.Settings;
 using GlieseOS.Shell.Phone.Components;
+using GlieseOS.Timekeeping;
 
 namespace GlieseOS.Shell.Phone.Screens;
 
@@ -136,8 +137,8 @@ internal sealed class HomeScreen : Screen
         }
 
         _minute = now.Minute;
-        string time = Clock.Time(now, _settings.Clock24);
-        string date = Clock.Date(now);
+        string time = ClockText.Time(now.Hour, now.Minute, _settings.Clock24);
+        string date = ClockText.Date(now);
         if (time.Length != _clock.Text.Length || date != _date.Text)
         {
             // Another width: center them again.

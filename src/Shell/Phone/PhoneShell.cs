@@ -36,7 +36,8 @@ namespace GlieseOS.Shell.Phone;
 /// far it is.
 /// </para>
 /// <para>
-/// Every tile opens a package: the shell has no screen of its own but Home. A package the
+/// A tile opens Clock, which is the system's own, or a package. An alarm, or the timer, rings
+/// over whatever is shown, and Home does not answer it. A package the
 /// phone gets or loses while it runs gets or loses its screen and its tile at the end of the
 /// pass.
 /// </para>
@@ -53,7 +54,12 @@ internal sealed class PhoneShell : IShell
     private readonly PackageManager _packages;
     private readonly HomeScreen _home;
 
-    /// <summary>The screen of each package the phone has, in the order of the tiles.</summary>
+    private readonly ClockScreen _clock;
+
+    /// <summary>What rings over the rest, null for nothing.</summary>
+    private RingingScreen? _ring;
+
+    /// <summary>The screen of each package the phone has, in the order of the tiles, which come after Clock's.</summary>
     private readonly List<AppScreen> _apps = [];
 
     /// <summary>What <see cref="PackageManager.Revision"/> was when the screens and the tiles were last made.</summary>
@@ -126,6 +132,10 @@ internal sealed class PhoneShell : IShell
         Gui.BottomInset = NavigationBar.BarHeight;
 
         _home = new HomeScreen(this);
+        _clock = new ClockScreen(this)
+        {
+            Visible = false
+        };
         _history.Add(_home);
         SyncApps();
         _navigationBar.CanGoBack = false;
@@ -255,6 +265,7 @@ internal sealed class PhoneShell : IShell
         DateTime now = SystemClock.Now;
         Gui.Pointer.Update();
         KeyboardInput.Update();
+        StepRing();
 
         // The app shown is the one that runs: what its screen takes in a pass, here and when
         // the frame is drawn, is its time.
@@ -284,7 +295,7 @@ internal sealed class PhoneShell : IShell
         if (now.Minute != _minute)
         {
             _minute = now.Minute;
-            _statusBar.Time = Clock.Time(now, Settings.Clock24);
+            _statusBar.Time = ClockText.Time(now.Hour, now.Minute, Settings.Clock24);
         }
 
         // A tap on a bar may have opened another screen: this one's turn is over then.
@@ -315,6 +326,34 @@ internal sealed class PhoneShell : IShell
         changed |= _navigationBar.HasChanged();
         changed |= _mark.Follow();
         return changed;
+    }
+
+    /// <summary>
+    /// Shows what rings over the screen shown, which comes back once it was answered. Home, or
+    /// anything else that takes its place, brings it back.
+    /// </summary>
+    private void StepRing()
+    {
+        if (_ring is not null && _ring.IsOver)
+        {
+            RingingScreen answered = _ring;
+            _ring = null;
+            Leave(answered);
+            answered.Dispose();
+        }
+
+        if (_ring is null && Timekeeper.Ringer.Current is Ring ring)
+        {
+            _ring = new RingingScreen(this, ring)
+            {
+                Visible = false
+            };
+        }
+
+        if (_ring is not null)
+        {
+            Open(_ring);
+        }
     }
 
     /// <summary>Composes the bars and the screen, marks where the finger is and shows the frame.</summary>
@@ -378,7 +417,7 @@ internal sealed class PhoneShell : IShell
 
         _apps.Clear();
         _apps.AddRange(kept);
-        _home.SetApps(_apps);
+        _home.SetApps([_clock, .. _apps]);
     }
 
     /// <summary>

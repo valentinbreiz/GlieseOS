@@ -3,15 +3,20 @@ using Aura.UI.Screens;
 using Aura.UI.Touch;
 using GlieseOS.Timekeeping;
 
-namespace GlieseOS.Shell.Watch.Clock;
+namespace GlieseOS.Apps.Clock;
 
 /// <summary>
-/// Clock: alarms, a timer, a stopwatch and the time in other cities. It is an app of the watch's
-/// own and not a package: an app that is left ends, and an alarm has to ring all the same. So
-/// what is timed is the watch's (<see cref="Timekeeper"/>), and this shows it and changes it.
+/// Clock: alarms, a timer, a stopwatch and the time in other cities. It is an app of the
+/// system's own and not a package: an app that is left ends, and an alarm has to ring all the
+/// same. So what is timed is the system's (<see cref="Timekeeper"/>), and this shows it and
+/// changes it, on a watch and on a phone.
 /// </summary>
-internal sealed class ClockApp : IWatchApp
+internal sealed class ClockApp : ISystemApp
 {
+    /// <summary>The app's name, and the path of its layout among the files embedded in the kernel.</summary>
+    public const string Name = "Clock";
+    public const string LayoutFile = "Clock/Clock.xml";
+
     /// <summary>How often the first page looks at what its parts say, in milliseconds.</summary>
     private const long SummaryPeriod = 250;
 

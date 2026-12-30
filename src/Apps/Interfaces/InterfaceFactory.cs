@@ -6,7 +6,6 @@ using System.IO;
 using Aura.UI.Screens;
 using Cosmos.Kernel.System.Diagnostics;
 using GlieseOS.Apps.Abi;
-using GlieseOS.Shell.Phone;
 using GlieseOS.Timekeeping;
 using GlieseOS.Wasm;
 

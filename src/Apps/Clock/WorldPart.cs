@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using Aura.UI.Touch;
 using GlieseOS.Timekeeping;
 
-namespace GlieseOS.Shell.Watch.Clock;
+namespace GlieseOS.Apps.Clock;
 
 /// <summary>The time in other cities, and the page that adds one.</summary>
 internal sealed class WorldPart : ClockPart
@@ -73,7 +73,7 @@ internal sealed class WorldPart : ClockPart
         }
 
         Element("cities-card").SetCardRows(rows);
-        Element("world-note").Text = $"The watch is on {ClockText.Offset(SystemClock.TimeOffset)}, the time zone of Settings.";
+        Element("world-note").Text = $"Here it is {ClockText.Offset(SystemClock.TimeOffset)}, the time zone of Settings.";
     }
 
     private void FillOthers()
@@ -91,6 +91,12 @@ internal sealed class WorldPart : ClockPart
 
     private void OnAdd()
     {
+        if (Timekeeper.World.Chosen.Count >= MostRows)
+        {
+            Notice($"There is room for {MostRows} cities. Tap one to remove it first.");
+            return;
+        }
+
         _adding = true;
         FillOthers();
         Show("cities");
@@ -133,7 +139,7 @@ internal sealed class WorldPart : ClockPart
     }
 
     /// <summary>The time in a city now.</summary>
-    /// <param name="day">The day there, after the time: nothing when it is the watch's.</param>
+    /// <param name="day">The day there, after the time: nothing when it is the one here.</param>
     private static string TimeIn(WorldCity city, out string day)
     {
         DateTime utc = SystemClock.Utc;
@@ -143,7 +149,7 @@ internal sealed class WorldPart : ClockPart
         return ClockText.Time(there.Hour, there.Minute, SystemClock.Counts24);
     }
 
-    /// <summary>How far a city's clock is from the watch's: "+8 h", "-3 h 30", "same time".</summary>
+    /// <summary>How far a city's clock is from the one here: "+8 h", "-3 h 30", "same time".</summary>
     private static string Difference(WorldCity city)
     {
         int minutes = city.OffsetAt(SystemClock.Utc) - SystemClock.TimeOffset;

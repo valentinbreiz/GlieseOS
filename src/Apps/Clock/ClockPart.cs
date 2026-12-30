@@ -1,6 +1,6 @@
 using Aura.UI.Screens;
 
-namespace GlieseOS.Shell.Watch.Clock;
+namespace GlieseOS.Apps.Clock;
 
 /// <summary>A part of Clock: a row of its first page, and the pages under it.</summary>
 internal abstract class ClockPart
@@ -37,6 +37,9 @@ internal abstract class ClockPart
     public virtual void Pass()
     {
     }
+
+    /// <summary>How many rows a card of the part can have.</summary>
+    protected int MostRows => _app.MostCardRows;
 
     protected ScreenElement Element(string id)
     {

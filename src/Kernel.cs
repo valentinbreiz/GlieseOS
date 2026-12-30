@@ -103,6 +103,7 @@ public class Kernel : Sys.Kernel
                 }
 
                 Battery.Step();
+                Timekeeper.Update(SystemClock.Now);
                 bool changed = shell.Update();
                 if (changed)
                 {

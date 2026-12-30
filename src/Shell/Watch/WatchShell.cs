@@ -9,13 +9,11 @@ using Aura.UI.Touch;
 using Cosmos.Kernel.System.Diagnostics;
 using Cosmos.Kernel.System.Graphics;
 using GlieseOS.Apps;
+using GlieseOS.Apps.Clock;
 using GlieseOS.Hardware;
 using GlieseOS.Packages;
 using GlieseOS.Processes;
 using GlieseOS.Settings;
-using GlieseOS.Shell.Phone;
-using GlieseOS.Shell.Phone.Screens;
-using GlieseOS.Shell.Watch.Clock;
 using GlieseOS.Storage;
 using GlieseOS.Timekeeping;
 
@@ -26,13 +24,13 @@ namespace GlieseOS.Shell.Watch;
 /// <list type="bullet">
 /// <item>A tap on the face shows the apps.</item>
 /// <item>A tap on an app opens it. Its screen is a layout file of GlieseOS, drawn for the
-/// watch (<see cref="WatchView"/>). Clock is the watch's own; the others
-/// are the packages the phone has too (<see cref="AppSystem"/>).</item>
+/// watch (<see cref="WatchView"/>). Clock is the system's own, and the
+/// others are packages (<see cref="AppSystem"/>): the apps the phone has.</item>
 /// <item>A screen pulled aside from the panel's left edge is Back: it goes from a page of an
 /// app to the one above, from an app to the list, and from the list to the face. An app that
 /// is left ends: it starts afresh the next time it is opened.</item>
 /// <item>A package's app that stops, or that cannot be opened, leaves a screen that says why.
-/// An app of the watch's own whose code throws leaves the list.</item>
+/// Clock leaves the list when its code throws.</item>
 /// <item>An alarm, or the timer, rings over whatever is shown, which comes back as it was once
 /// the ring was answered (<see cref="RingScreen"/>).</item>
 /// </list>
@@ -47,16 +45,13 @@ internal sealed partial class WatchShell : IShell
     /// <summary>The screen that says why an app is not there.</summary>
     private const string NoticeLayout = "<Screen title=\"\"><Label id=\"notice\" wrap=\"true\" /></Screen>";
 
-    /// <summary>The watch's own apps, in the order of their rows: each has its layout under Resources/Apps/. The packages come after.</summary>
-    private static readonly string[] s_apps = ["Clock"];
-
     /// <summary>The accents the apps take in turn in their list, when they are not in the watch's: those of the phone's tiles.</summary>
     private static readonly Accent[] s_tiles = [Accent.Palette[0], Accent.Palette[2], Accent.Palette[5]];
 
     private readonly Canvas _canvas;
     private readonly AppSystem _system;
 
-    /// <summary>The packages of the list, in the order of their rows.</summary>
+    /// <summary>The packages of the list, in the order of their rows, which come after Clock's.</summary>
     private readonly List<AppPackage> _packages = [];
 
     private readonly WatchFace _face;
@@ -159,7 +154,6 @@ internal sealed partial class WatchShell : IShell
             _ring?.Host.Screen.Time = Time;
         }
 
-        Timekeeper.Update(now);
         if (_ring is null && Timekeeper.Ringer.Current is Ring ring)
         {
             _ringOverFace = _face.Visible;
@@ -326,12 +320,7 @@ internal sealed partial class WatchShell : IShell
     private void ShowApps()
     {
         AppHost launcher = new("Apps", _panel, "Apps", AppsLayout);
-        List<ListRow> rows = [];
-        for (int i = 0; i < s_apps.Length; i++)
-        {
-            rows.Add(RowOf(s_apps[i], rows.Count));
-        }
-
+        List<ListRow> rows = [RowOf(ClockApp.Name, 0)];
         _packages.Clear();
         _packages.AddRange(_system.Packages.GetPackages());
         for (int i = 0; i < _packages.Count; i++)
@@ -356,18 +345,17 @@ internal sealed partial class WatchShell : IShell
     /// <summary>Opens the app of a row of the list: its layout is read, and its code fills it.</summary>
     private void Open(int index)
     {
-        if (index >= s_apps.Length)
+        if (index > 0)
         {
-            Open(_packages[index - s_apps.Length], null);
+            Open(_packages[index - 1], null);
             return;
         }
 
-        string name = s_apps[index];
-        AppHost app = new(name, _panel, $"{name}.xml", EmbeddedFiles.ReadText($"Watch/{name}.xml"));
-        CodeOf(name).Start(app);
+        AppHost app = new(ClockApp.Name, _panel, ClockApp.LayoutFile, EmbeddedFiles.ReadText(ClockApp.LayoutFile));
+        new ClockApp().Start(app);
         _app = app;
         Show(app);
-        WriteScreen(name);
+        WriteScreen(ClockApp.Name);
     }
 
     /// <summary>Opens the app of a package, in place of the one that is open.</summary>
@@ -455,16 +443,6 @@ internal sealed partial class WatchShell : IShell
             Gui.Windows.DrawWindows();
             _canvas.Display();
         }
-    }
-
-    /// <summary>The code of an app of the watch's own, which fills its layout as a module does.</summary>
-    private static IWatchApp CodeOf(string name)
-    {
-        return name switch
-        {
-            "Clock" => new ClockApp(),
-            _ => throw new InvalidOperationException($"The watch has no code for {name}.")
-        };
     }
 
     private void ShowFace(DateTime now)

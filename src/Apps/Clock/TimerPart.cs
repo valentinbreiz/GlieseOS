@@ -3,7 +3,7 @@ using Aura.UI.Screens;
 using Aura.UI.Touch;
 using GlieseOS.Timekeeping;
 
-namespace GlieseOS.Shell.Watch.Clock;
+namespace GlieseOS.Apps.Clock;
 
 /// <summary>The timer: the lengths to start it with, then what is left of it.</summary>
 internal sealed class TimerPart : ClockPart
