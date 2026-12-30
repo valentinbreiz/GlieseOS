@@ -3,10 +3,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using Aura.UI;
-using Aura.UI.Components;
-using Aura.UI.Layout;
-using Aura.UI.Touch;
+using Aura.UI.Screens;
 using Cosmos.Kernel.System.Diagnostics;
 using PegasiOS.Apps;
 using PegasiOS.Apps.Interfaces;
@@ -32,35 +29,17 @@ namespace PegasiOS.Shell.Screens;
 /// the reason under it: the shell goes on. Opening it again starts it again.
 /// </para>
 /// <para>
-/// While a dialog of the app's layout is open, the screen shows a layer with it and nothing
-/// else takes the finger. Back leaves the dialog first, then hides the keyboard, then is the
-/// app's when its layout names an event for it, and otherwise leaves the screen and ends the
-/// app, as the app's own leave does.
-/// </para>
-/// <para>
-/// While a text area of the layout edits, the keyboard is at the screen's bottom, on the
-/// navigation bar, as a dialog's is: the layout is placed above it, its CommandBar with it,
-/// and the text area is shorter.
+/// The kit's view (<see cref="PhoneView"/>) shows the layout, its dialogs and the keyboard, and
+/// gives Back to the first of them that takes it. When none does, the shell leaves the screen
+/// and the app ends, as the app's own leave does.
 /// </para>
 /// </summary>
 internal sealed class AppScreen : Screen
 {
-    /// <summary>The most lines the reason an app is not running takes on the screen. The log has all of it.</summary>
-    private const int NoticeLines = 4;
 
     private readonly IWasmEngine _engine = WasmEngines.Create();
 
-    private AppLayout? _layout;
     private WasmApp? _app;
-
-    /// <summary>The title at the top of the app's screen: the layout's, or the one of the page it shows.</summary>
-    private ScaledLabel? _title;
-
-    /// <summary>What shows the layout's dialogs over the screen, null for a layout that has none.</summary>
-    private DialogLayer? _dialogs;
-
-    /// <summary>The keyboard the text areas of the layout type with, null for a layout that has none.</summary>
-    private TouchKeyboard? _keyboard;
 
     /// <summary>
     /// True once the screen tried to load its app, until the app is unloaded: a failed load is
@@ -126,109 +105,7 @@ internal sealed class AppScreen : Screen
         if (_loaded && _app is null)
         {
             Unload();
-            return;
         }
-
-        // The shell showed every component the screen holds: what was hidden is hidden again,
-        // and the keyboard is there only while a text area edits.
-        AppLayout? layout = _layout;
-        layout?.HideHidden();
-        _dialogs?.Arrange();
-        if (layout is not null && _keyboard is not null)
-        {
-            _keyboard.Visible = layout.IsEditing;
-            Place(layout);
-        }
-    }
-
-    /// <summary>
-    /// The components take the finger, and their events run the app's code. While a dialog is
-    /// open, it is the only one that does.
-    /// </summary>
-    public override void Update()
-    {
-        DialogLayer? dialogs = _dialogs;
-        if (dialogs?.Open is null)
-        {
-            base.Update();
-        }
-        else
-        {
-            dialogs.Update();
-        }
-
-        Settle();
-    }
-
-    /// <summary>While a dialog is open, only its layer is drawn again: what changes under it shows when it closes.</summary>
-    public override bool RefreshDirty()
-    {
-        DialogLayer? dialogs = _dialogs;
-        if (dialogs?.Open is null)
-        {
-            return base.RefreshDirty();
-        }
-
-        bool dirty = IsDirty() || ForceDirty;
-        dirty |= dialogs.RefreshDirty();
-        if (dirty)
-        {
-            MarkDirty();
-        }
-
-        return dirty;
-    }
-
-    public override void Draw()
-    {
-        DialogLayer? dialogs = _dialogs;
-        if (dialogs?.Open is null)
-        {
-            base.Draw();
-            return;
-        }
-
-        // The layer covers the screen, with the screen as it was when the dialog opened.
-        dialogs.Draw(this);
-        dialogs.MarkCleaned();
-    }
-
-    /// <summary>
-    /// Back leaves the dialog that is open, then hides the keyboard of a text area. With
-    /// neither, it runs the app's code when the layout names an event for it and the app
-    /// answers it: the app then leaves its screen itself.
-    /// </summary>
-    public override bool TakesBack()
-    {
-        WasmApp? app = _app;
-        AppLayout? layout = _layout;
-        if (app is null || layout is null)
-        {
-            return false;
-        }
-
-        Dialog? open = layout.OpenDialog;
-        if (open is not null)
-        {
-            open.Cancel();
-            Settle();
-            return true;
-        }
-
-        if (layout.StopEditing())
-        {
-            return true;
-        }
-
-        string? back = layout.BackEvent;
-        if (back is null || !app.HasAction(back))
-        {
-            return false;
-        }
-
-        app.Raise(back);
-        Settle();
-        return true;
     }
 
     public override void Tick(DateTime now)
@@ -239,15 +116,14 @@ internal sealed class AppScreen : Screen
             {
                 // Reading the code will take seconds: a frame says so first.
                 _opening = true;
-                Add(new Label($"Opening {Package.DisplayName}...", Palette.DimText, 0, 0), Alignment.Start);
-                Arrange();
+                ShowNotice($"Opening {Package.DisplayName}...");
                 return;
             }
 
             if (_opening)
             {
                 _opening = false;
-                RemoveComponents();
+                RemoveAll();
             }
 
             _loaded = true;
@@ -258,20 +134,17 @@ internal sealed class AppScreen : Screen
         if (_app is not null)
         {
             _app.Tick(Stopwatch.GetTimestamp() * 1000 / Stopwatch.Frequency);
-            Settle();
+            Refresh();
         }
     }
 
     /// <summary>
-    /// Does what the app's code asked for or caused while it ran, once it has returned: the
-    /// app stopped, the app asked for its own end, a component wants another size, a dialog was
-    /// opened or closed, or the app asked to leave its screen.
+    /// Does what the app's code asked for or caused while it ran, once it has returned: the app
+    /// stopped, asked for its own end, changed what its screen shows, or asked to leave it.
     /// </summary>
-    private void Settle()
+    public override void Refresh()
     {
-        WasmApp? app = _app;
-        AppLayout? layout = _layout;
-        if (app is null || layout is null)
+        if (_app is not WasmApp app)
         {
             return;
         }
@@ -287,23 +160,8 @@ internal sealed class AppScreen : Screen
         }
         else
         {
-            // The page shown may be another, with a title of its own.
-            bool retitled = false;
-            if (_title is ScaledLabel title && title.Text != layout.ShownTitle)
-            {
-                title.Text = layout.ShownTitle;
-                retitled = true;
-            }
-
-            // A tap on a text area, or Back, shows or hides the keyboard.
-            bool keyboard = ShowKeyboard(layout);
-            if (keyboard || retitled || layout.ChangedSincePlaced())
-            {
-                Place(layout);
-            }
-
-            ShowDialogs(layout);
-            if (layout.LeaveRequested)
+            base.Refresh();
+            if (Screen is ScreenLayout { LeaveRequested: true } layout)
             {
                 layout.LeaveRequested = false;
                 Shell.Leave(this);
@@ -316,7 +174,7 @@ internal sealed class AppScreen : Screen
     {
         string? path = _fileToOpen;
         WasmApp? app = _app;
-        AppLayout? layout = _layout;
+        ScreenLayout? layout = Screen;
         if (path is null || app is null || layout is null)
         {
             return;
@@ -330,60 +188,15 @@ internal sealed class AppScreen : Screen
         Log.WriteString("\n");
 
         app.Open(path, layout.OpenEvent);
-        Settle();
-    }
-
-    /// <summary>Puts the layer over the screen with the dialog the layout has open, or takes it off.</summary>
-    private void ShowDialogs(AppLayout layout)
-    {
-        DialogLayer? dialogs = _dialogs;
-        Dialog? wanted = layout.OpenDialog;
-        if (dialogs is null || ReferenceEquals(wanted, dialogs.Open))
-        {
-            return;
-        }
-
-        dialogs.Hide();
-        if (wanted is not null)
-        {
-            // A dialog brings its own keyboard: a text area that edits stops first, and the
-            // screen's keyboard goes.
-            layout.StopEditing();
-            if (ShowKeyboard(layout))
-            {
-                Place(layout);
-            }
-
-            // The screen as it is now, without the layer, for the layer to dim.
-            base.Draw();
-            dialogs.Show(wanted, GetBuffer());
-        }
-
-        MarkDirty();
-    }
-
-    /// <summary>Shows the keyboard while a text area of the layout edits, and hides it otherwise.</summary>
-    /// <returns>True when it was shown or hidden: the layout is to be placed again.</returns>
-    private bool ShowKeyboard(AppLayout layout)
-    {
-        TouchKeyboard? keyboard = _keyboard;
-        bool wanted = layout.IsEditing;
-        if (keyboard is null || keyboard.Visible == wanted)
-        {
-            return false;
-        }
-
-        keyboard.Visible = wanted;
-        MarkDirty();
-        return true;
+        Refresh();
     }
 
     private void Load()
     {
-        AppLayout? layout = null;
+        ScreenLayout? layout = null;
         try
         {
-            layout = AppLayout.Parse(Package.Layout, Package.ReadLayout(), ContentWidth, LoadCartridge);
+            layout = ScreenLayout.Parse(Package.Layout, Package.ReadLayout(), ContentWidth, new GameElements(LoadCartridge).Build);
 
             // The code of an installed package is validated here, the first time it is read.
             bool validated = Package.IsValidated;
@@ -403,40 +216,12 @@ internal sealed class AppScreen : Screen
             WasmApp app = new(_engine, module, layout, Package.Interfaces, Shell.Services, WriteLine);
             milliseconds = (Stopwatch.GetTimestamp() - start) * 1000 / Stopwatch.Frequency;
 
-            // The app is whole: its layout goes on the screen, and its dialogs over it. The
-            // keyboard of its text areas, at the bottom, is updated before them: a key tapped
-            // reaches the text in the same pass.
-            _title = AddTitle(layout.ShownTitle);
-            if (layout.HasTextArea)
-            {
-                _keyboard = new TouchKeyboard(0, Height - TouchKeyboard.BoardHeight, Width);
-                _keyboard.Visible = false;
-                AddChild(_keyboard);
-                layout.UseKeyboard(_keyboard);
-            }
-
-            foreach (Component component in layout.Components)
-            {
-                AddChild(component);
-            }
-
-            foreach (LayoutNode node in layout.Nodes)
-            {
-                AddNode(node);
-            }
-
-            if (layout.Dialogs.Count > 0)
-            {
-                _dialogs = new DialogLayer(Width, Height, layout.Dialogs);
-                AddChild(_dialogs);
-            }
-
-            Place(layout);
-
-            _layout = layout;
+            // The app is whole: its layout goes on the screen.
+            Show(layout);
             _app = app;
             layout.Event = app.Raise;
-            Process = Shell.Processes.Start(layout.Title, End, Show);
+            layout.Answers = app.HasAction;
+            Process = Shell.Processes.Start(layout.Title, End, () => Shell.Open(this));
             Shell.Processes.Foreground = Process;
 
             Log.WriteString("[PegasiOS] app ");
@@ -462,7 +247,7 @@ internal sealed class AppScreen : Screen
             }
 
             // What the app's start showed, hid or opened is in place for the first picture.
-            Settle();
+            Refresh();
             GiveFile();
         }
         catch (Exception ex)
@@ -470,7 +255,7 @@ internal sealed class AppScreen : Screen
             // A missing file, a wrong layout, a cartridge that was not loaded, an interface
             // the system does not have, a module that is not valid or imports what its package
             // was not granted. A layout that was built and never reached the screen is freed.
-            if (_layout is null)
+            if (Screen is null)
             {
                 layout?.Dispose();
             }
@@ -526,19 +311,11 @@ internal sealed class AppScreen : Screen
         Shell.Close(this);
     }
 
-    private void Show()
-    {
-        Shell.Open(this);
-    }
-
     /// <summary>Ends the app for good, with the reason on the screen and in the log. Its last picture stays.</summary>
     private void Stop(string what, string reason)
     {
         _app = null;
         _ending = false;
-        _dialogs?.Hide();
-        _layout?.StopEditing();
-        _keyboard?.Visible = false;
         EndProcess();
 
         Log.WriteString("[PegasiOS] app ");
@@ -548,24 +325,18 @@ internal sealed class AppScreen : Screen
         Log.WriteString(reason);
         Log.WriteString("\n");
 
-        string notice = string.Join('\n', TextLines.Wrap(what + reason, Gui.Font, ContentWidth, NoticeLines));
-        Add(new Label(notice, Palette.DimText, 0, 0), Alignment.Start);
-        Arrange();
+        ShowNotice(what + reason);
     }
 
     /// <summary>Drops the app and its components: the screen is as before it was first opened.</summary>
     private void Unload()
     {
         _app = null;
-        _layout = null;
-        _title = null;
-        _dialogs = null;
-        _keyboard = null;
         _loaded = false;
         _ending = false;
         _opening = false;
         EndProcess();
-        RemoveComponents();
+        RemoveAll();
     }
 
     private void EndProcess()
@@ -575,13 +346,6 @@ internal sealed class AppScreen : Screen
             Shell.Processes.Remove(Process);
             Process = null;
         }
-    }
-
-    /// <summary>Places the layout, above the keyboard while it is shown.</summary>
-    private void Place(AppLayout layout)
-    {
-        Arrange(_keyboard is { Visible: true } ? TouchKeyboard.BoardHeight : 0);
-        layout.MarkPlaced();
     }
 
     private void WriteLine(string line)

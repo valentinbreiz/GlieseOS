@@ -427,7 +427,7 @@ def frames():
             Frame("check.swatch.on", Picture(40, 40, (WHITE, outline(box(0, 0, 40, 40, 14.5), 5))), 19, 19, 19, 19),
             Frame("check.swatch.pressed", Picture(40, 40, (DIM, outline(box(0, 0, 40, 40, 14.5), 5))), 19, 19, 19, 19),
         ]),
-        ("NavigationButton: what lights up under the finger, and the two glyphs", [
+        ("NavigationBar: what lights up under the finger, and the glyphs of its two buttons", [
             Frame("button.navigation.pressed", rounded(SURFACE_PRESSED, 36, 16), 17, 17, 17, 17),
             Frame("button.navigation.back", Picture(20, 26, (WHITE, back)), place=("center", "center")),
             Frame("button.navigation.back.disabled", Picture(20, 26, (OFF, back)), place=("center", "center")),

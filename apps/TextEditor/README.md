@@ -54,9 +54,9 @@ What the Text Editor stands on in the kernel:
 | Path | What it holds |
 |---|---|
 | [`src/PegasiOS/Apps/Interfaces/StorageInterface.cs`](../../src/PegasiOS/Apps/Interfaces/StorageInterface.cs) | `load-text`, `save-text`, `read-text`, `write-text` and `open` |
-| [`src/PegasiOS/Apps/LineEnds.cs`](../../src/PegasiOS/Apps/LineEnds.cs) | the ends of a file's lines, which a text area keeps |
 | [`src/PegasiOS/Packages/PackageManager.cs`](../../src/PegasiOS/Packages/PackageManager.cs) | the app a file opens in |
-| [`src/PegasiOS/Shell/Layout/Elements/TextAreaElement.cs`](../../src/PegasiOS/Shell/Layout/Elements/TextAreaElement.cs) | the `TextArea` of a layout |
-| [`src/PegasiOS/Shell/Screens/AppScreen.cs`](../../src/PegasiOS/Shell/Screens/AppScreen.cs) | a file given to an app once it is loaded, and Back that hides the keyboard |
+| [`Screens/Elements/TextAreaElement.cs`](https://github.com/aura-systems/Aura.UI/blob/main/src/Aura.UI/Screens/Elements/TextAreaElement.cs), in the UI kit | the `TextArea` of a layout, which keeps the ends of a file's lines |
+| [`src/PegasiOS/Shell/Screens/AppScreen.cs`](../../src/PegasiOS/Shell/Screens/AppScreen.cs) | a file given to an app once it is loaded |
+| [`Screens/PhoneView.cs`](https://github.com/aura-systems/Aura.UI/blob/main/src/Aura.UI/Screens/PhoneView.cs), in the UI kit | the keyboard that comes and goes with the text, and Back that hides it |
 
-The text area is the UI kit's: `TextArea`, in [Aura.UI](https://github.com/aura-systems/Aura.UI)'s `src/Aura.UI/Touch/`.
+The text area is the UI kit's: `TextArea`, in [Aura.UI](https://github.com/aura-systems/Aura.UI)'s `src/Aura.UI/Touch/Typing/`.

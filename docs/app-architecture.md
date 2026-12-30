@@ -35,7 +35,7 @@ flowchart TB
     end
     subgraph kernel["In the kernel"]
         screen["AppScreen<br/>the app on the screen"]
-        layout["AppLayout<br/>the UI kit's touch components"]
+        layout["ScreenLayout<br/>the UI kit's touch components"]
         app["WasmApp<br/>the loaded app: events, timers, limits"]
         interfaces["app, which every app has<br/>system, settings, memory, processes, storage, packages, wasm4,<br/>which the manifest names"]
         engine["IWasmEngine<br/>WACS"]
@@ -63,10 +63,10 @@ flowchart TB
 | `src/PegasiOS/Apps/AppPackage.cs` | reads a manifest, from the image or from an installed package's file |
 | `src/PegasiOS/Packages/` | the phone's packages: the ones of the image, the ones installed, the repository's list, and what installs and removes one |
 | `src/PegasiOS/Network/` | what downloads (`PhoneNetwork.cs`), and how the network is set (`NetworkConfiguration.cs`), which `system` hands out |
-| `src/PegasiOS/Shell/Layout/` | builds a layout's components, and under `Elements/` the elements the code reaches by `id` |
+| `src/Aura.UI/Screens/`, in the UI kit's repository | reads a layout and builds its components (`ScreenLayout.cs`), shows it with its dialogs and its keyboard (`PhoneView.cs`), and under `Elements/` the elements the code reaches by `id`. `IScreen.cs` is the app's screen as its code reaches it |
+| `src/PegasiOS/Shell/Layout/` | the two elements the kit does not have, those of the games: `Wasm4` and `GamePad` |
 | `src/PegasiOS/Shell/Screens/AppScreen.cs` | an app on the screen: loads it, stops it, unloads it |
 | `src/PegasiOS/Apps/WasmApp.cs` | a loaded app: its events, its timers and its limits |
-| `src/PegasiOS/Apps/IAppView.cs`, `AppElement.cs` | the app's screen as its code reaches it, which a layout is |
 | `src/PegasiOS/Apps/Abi/` | the border: the names on a module (`AppAbi.cs`), and how a text or a list crosses (`AppReader.cs`, `AppWriter.cs`) |
 | `src/PegasiOS/Apps/Interfaces/` | what a module imports: `AppInterface.cs`, the `app` interface every app has, and the `*Interface.cs` a manifest can ask for, which `InterfaceFactory.cs` makes by name |
 | `src/PegasiOS/Hardware/` | what the kernel found of the machine when it started (`PhoneFacts.cs`, which `PhoneFactsReader.cs` reads), which `system` hands out |
@@ -215,7 +215,7 @@ A tap on a button of an app goes this way:
 ```mermaid
 sequenceDiagram
     participant C as The components
-    participant L as AppLayout
+    participant L as ScreenLayout
     participant A as WasmApp
     participant I as AppInterface
     participant M as The module
@@ -375,7 +375,7 @@ The phone's settings are the kernel's (`Settings/PhoneSettings.cs`), and the `se
 
 A change is checked, then in force when the function returns, then written to the storage: `/System/Settings.txt`, a line a setting, which the kernel reads when it starts, before the shell draws anything. It answers `saved`, `not-saved` when the storage has no volume or refused to write the file, and `invalid` for a value the setting does not take, which changes nothing. An app that asks for something no setting takes goes on: what it gave is an answer, not a mistake of the border. A line of the file the kernel does not read is left out with a line in the log, and an address set by hand that is no address leaves the phone asking a server.
 
-The shell does not wait for a call to draw a change. A setting that changed moves a revision of the settings, and the shell compares it with its own at the end of each pass: when they differ, it paints the skin's sheet in the accent, makes Start again and writes the clock. The skin is drawn once, in blue, by `scripts/make-skin.py`, which also writes `PegasiAccent.png`: for each pixel of the sheet, how much of it is the accent (red) and how much the color of a pressed button (green). Painting the sheet in another accent moves each pixel by those shares of the difference between the two colors, channel by channel (`Shell/AccentPainter.cs`). For each of the three other accents tried (green, red, slate), the script's own drawing in that accent and the blue sheet painted with the mask differ by one level of a channel at most, on 583 to 699 of the sheet's 88,894 pixels that are drawn.
+The shell does not wait for a call to draw a change. A setting that changed moves a revision of the settings, and the shell compares it with its own at the end of each pass: when they differ, it paints the skin's sheet in the accent, makes Start again and writes the clock. The skin is drawn once, in blue, by `scripts/make-skin.py`, which also writes `PegasiAccent.png`: for each pixel of the sheet, how much of it is the accent (red) and how much the color of a pressed button (green). Painting the sheet in another accent moves each pixel by those shares of the difference between the two colors, channel by channel (`Theme.UseAccent`, in the UI kit). For each of the three other accents tried (green, red, slate), the script's own drawing in that accent and the blue sheet painted with the mask differ by one level of a channel at most, on 583 to 699 of the sheet's 88,894 pixels that are drawn.
 
 The phone's clock is taken as UTC. A time zone is only a difference with it: the phone has no table of the world's zones and of their summer times.
 

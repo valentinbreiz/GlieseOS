@@ -1,7 +1,7 @@
 // This code is licensed under the BSD 3-Clause license (see LICENSE for details)
 
 using System;
-using Aura.UI;
+using Aura.UI.Drawing;
 using Cosmos.Kernel.System.Diagnostics;
 using Cosmos.Kernel.System.Graphics.Fonts;
 

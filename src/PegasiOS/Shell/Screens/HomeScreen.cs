@@ -31,16 +31,18 @@ internal sealed class HomeScreen : Screen
     private readonly PhoneSettings _settings;
     private readonly ScaledLabel _clock;
     private readonly Label _date;
-    private readonly Container _tiles;
 
-    /// <summary>The tiles' place in the screen's layout, which is told their height: it grows with their rows.</summary>
-    private readonly ControlNode _tilesNode;
+    /// <summary>The rows of tiles, the first and the last of a row against the screen's margins.</summary>
+    private readonly GridNode _tiles;
 
     /// <summary>The picture, read the first time it is shown: a phone whose settings hide it never reads it.</summary>
     private Wallpaper? _wallpaper;
 
     private bool _wallpaperRead;
     private bool _wallpaperShown;
+
+    /// <summary>The tiles, left to right and top to bottom.</summary>
+    private readonly List<AppTile> _appTiles = [];
 
     /// <summary>The apps the tiles stand for, to make them again in other colors.</summary>
     private IReadOnlyList<Screen> _apps = [];
@@ -54,19 +56,23 @@ internal sealed class HomeScreen : Screen
         _accentTiles = _settings.AccentTiles;
         ShowWallpaper(_settings.Wallpaper);
 
-        _clock = new ScaledLabel("00:00", Palette.Text, ClockScale, 0, 0);
-        _date = new Label(string.Empty, Palette.DimText, 0, 0);
+        _clock = new ScaledLabel("00:00", Theme.Colors.Text, ClockScale, 0, 0);
+        _date = new Label(string.Empty, LabelKind.Dim, room: ContentWidth);
         Add(_clock, Alignment.Center, ClockTopMargin);
         Add(_date, Alignment.Center);
 
-        _tiles = new Container(0, 0, ContentWidth, AppTile.TileHeight);
-        _tilesNode = new ControlNode(_tiles)
+        _tiles = new GridNode
         {
             HorizontalAlignment = Alignment.Stretch,
-            Margin = new Thickness(0, TilesTopMargin, 0, 0)
+            Margin = new Thickness(0, TilesTopMargin, 0, 0),
+            ColumnSpacing = (ContentWidth - (AppTile.TileWidth * TilesPerRow)) / (TilesPerRow - 1)
         };
-        AddChild(_tiles);
-        AddNode(_tilesNode);
+        for (int i = 0; i < TilesPerRow; i++)
+        {
+            _tiles.Columns.Add(AppTile.TileWidth);
+        }
+
+        AddNode(_tiles);
         Arrange();
     }
 
@@ -74,31 +80,34 @@ internal sealed class HomeScreen : Screen
     public void SetApps(IReadOnlyList<Screen> apps)
     {
         _apps = apps;
-        for (int i = 0; i < _tiles.Children.Count; i++)
+        for (int i = 0; i < _appTiles.Count; i++)
         {
-            _tiles.Children[i].Dispose();
+            Children.Remove(_appTiles[i]);
+            _appTiles[i].Dispose();
         }
 
+        _appTiles.Clear();
         _tiles.Children.Clear();
 
-        // The rows the tiles take. The layout is told, and so is the container: the layout
-        // places nothing while the screen is not the one shown.
-        int rows = Math.Max(1, (apps.Count + TilesPerRow - 1) / TilesPerRow);
-        _tilesNode.Height = rows * AppTile.TileHeight;
-        _tiles.SetSize(ContentWidth, rows * AppTile.TileHeight);
-
-        // Tiles left to right, the first and the last of a row against the margins.
-        int gap = (ContentWidth - (AppTile.TileWidth * TilesPerRow)) / (TilesPerRow - 1);
+        RowNode row = new();
         for (int i = 0; i < apps.Count; i++)
         {
             Screen app = apps[i];
-            int x = i % TilesPerRow * (AppTile.TileWidth + gap);
-            int y = i / TilesPerRow * AppTile.TileHeight;
             string frame = _accentTiles ? AccentTileFrame : s_tileFrames[i % s_tileFrames.Length];
-            _tiles.AddChild(new AppTile(app.Name, frame, x, y)
+            AppTile tile = new(app.Name, frame)
             {
                 Click = () => Shell.Open(app)
-            });
+            };
+            _appTiles.Add(tile);
+            AddChild(tile);
+
+            if (i % TilesPerRow == 0)
+            {
+                row = new RowNode();
+                _tiles.Children.Add(row);
+            }
+
+            row.Children.Add(new ComponentNode(tile));
         }
 
         Arrange();
@@ -168,7 +177,7 @@ internal sealed class HomeScreen : Screen
 
         // The wallpaper covers the screen: the skin's background would never show under it.
         _wallpaperShown = showing;
-        SetNormalFrame(showing ? null : TouchSkin.GetFrame("window.screen"));
+        SetNormalFrame(showing ? null : Theme.GetFrame("window.screen"));
         MarkDirty();
     }
 }

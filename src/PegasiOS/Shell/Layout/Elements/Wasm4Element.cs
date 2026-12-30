@@ -1,6 +1,8 @@
 // This code is licensed under the BSD 3-Clause license (see LICENSE for details)
 
 using Aura.UI;
+using Aura.UI.Input;
+using Aura.UI.Screens;
 using PegasiOS.Apps;
 using PegasiOS.Shell.Components;
 using PegasiOS.Wasm4;
@@ -11,7 +13,7 @@ namespace PegasiOS.Shell.Layout.Elements;
 /// A Wasm4 of a layout: a WASM-4 console with a cartridge of the app's package in it, and its
 /// screen. The console is the system's, and it runs when the app's code says so.
 /// </summary>
-internal sealed class Wasm4Element : AppElement
+internal sealed class Wasm4Element : ScreenElement, ICartridgeScreen
 {
     private readonly Wasm4View _view;
     private readonly Wasm4Console _console;
@@ -22,7 +24,7 @@ internal sealed class Wasm4Element : AppElement
         _console = console;
     }
 
-    public override void RunFrames(int frames, Wasm4Buttons buttons)
+    public string? RunFrames(int frames, Wasm4Buttons buttons)
     {
         // A finger on the console's screen is its pointer.
         PointerManager pointer = Gui.Pointer;
@@ -37,9 +39,6 @@ internal sealed class Wasm4Element : AppElement
 
         // A cartridge that stopped keeps its last screen, which is shown before the app stops.
         _view.Show(_console);
-        if (_console.Fault is not null)
-        {
-            throw new AppException($"the cartridge stopped: {_console.Fault}");
-        }
+        return _console.Fault;
     }
 }

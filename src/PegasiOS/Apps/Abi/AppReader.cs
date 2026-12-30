@@ -3,6 +3,7 @@
 using System;
 using System.Buffers.Binary;
 using System.Text;
+using Aura.UI.Touch;
 using PegasiOS.Wasm;
 
 namespace PegasiOS.Apps.Abi;
