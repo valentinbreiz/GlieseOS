@@ -22,7 +22,7 @@ internal sealed class AboutSample : IWatchApp
         app.Find("memory").Text = "2048 MB";
         app.Find("storage").Text = "mmc0 32 GB";
         app.Find("touch").Text = "touchscreen";
-        app.Find("kernel").Text = "Cosmos 3.0.105";
+        app.Find("kernel").Text = "Cosmos 3.0.109";
 
         app.BatteryChanged = FillBattery;
         FillBattery();

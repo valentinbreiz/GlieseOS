@@ -7,7 +7,7 @@ namespace GlieseOS.Drivers.Machine;
 /// it says this is. On the watch Limine gives the kernel the tree its <c>limine.conf</c>
 /// names; a virtual machine started without one has none.
 /// <para>
-/// Cosmos 3.0.105 reads the tree too and keeps its reader to itself, so the blob is read
+/// Cosmos 3.0.109 reads the tree too and keeps its reader to itself, so the blob is read
 /// here: its header, then the properties of its first node, every offset checked against the
 /// size the header gives.
 /// </para>
