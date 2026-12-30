@@ -73,9 +73,10 @@ internal sealed class WasmApp
     /// <exception cref="System.IO.InvalidDataException">The system has no interface of one of those names.</exception>
     /// <remarks>
     /// The phone's parts come in one object, so that every argument is in a register. With
-    /// <c>this</c>, a ninth argument goes on the stack, and on ARM64 Cosmos returns to address
-    /// 0 from a method that makes such a call and catches an exception, as the screen that
-    /// loads an app does. docs/app-architecture.md, "On Cosmos 3.0.101", has what was measured.
+    /// <c>this</c>, a ninth argument goes on the stack, and on ARM64 Cosmos 3.0.101 returns to
+    /// a wrong address from a method that makes such a call and catches an exception, as the
+    /// screen that loads an app does. 3.0.109 no longer shows it. docs/app-architecture.md, "On
+    /// Cosmos 3.0.109", has what was measured.
     /// </remarks>
     public WasmApp(IWasmEngine engine, WasmModule module, IScreen screen, IReadOnlyList<string> interfaces, PhoneServices services, Action<string> log)
     {
