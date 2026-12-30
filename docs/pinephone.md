@@ -79,11 +79,11 @@ What a driver has to talk to, from the Components page of the documentation.
   <sub>About, in the PinePhone virtual machine: what the kernel found of the machine, and how its network is set.</sub>
 </p>
 
-What the About app reports on this VM (Cosmos 3.0.101):
+What the About app reports on this VM (Cosmos 3.0.109):
 
 - Display: `720x1440 virtio-gpu`.
-- CPU: one core online. Cosmos 3.0.101 counts a single CPU on ARM64 (`ARM64PlatformInitializer.GetCpuCount` returns 1), so the three others are never started.
-- Memory: 2783 MB. Cosmos's page allocator takes the largest usable region of the memory map, not all of the 3072 MB.
+- CPU: one core online. Cosmos 3.0.109 counts a single CPU on ARM64 (`ARM64PlatformInitializer.GetCpuCount` returns 1), so the three others are never started.
+- Memory: 2779 MB. Cosmos's page allocator takes the largest usable region of the memory map, not all of the 3072 MB.
 - Storage: `vblk0`, 32 GB.
 - Touch: `virtio-mouse`. Cosmos's pointer manager takes the buttons of an absolute device and not its position (`MouseManager.HandleAbsolute`), so a tablet or a touch device would not move the pointer: the VM uses a relative mouse.
 - Network: `virtio-net`, with the hardware address QEMU gives its device, `52:54:00:12:34:56`, and what QEMU's own DHCP server leases it: the IP address `10.0.2.15`, the subnet mask `255.255.255.0`, the gateway `10.0.2.2` and the DNS server `10.0.2.3`. The phone asks for that lease the first time something needs the network, which is About when nothing was downloaded before it was opened. With `--offline` the six rows read `none`.

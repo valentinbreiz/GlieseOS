@@ -14,7 +14,7 @@ PegasiOS is at its first steps: a kernel that boots in a virtual machine shaped 
 
 ## What works
 
-- The kernel builds for ARM64 against Cosmos 3.0.101 from nuget.org, and boots in QEMU on a machine with the phone's CPU model, memory, panel size and storage size.
+- The kernel builds for ARM64 against Cosmos 3.0.109 from nuget.org, and boots in QEMU on a machine with the phone's CPU model, memory, panel size and storage size.
 - A touch shell on the 720x1440 panel, built on [Aura.UI](https://github.com/aura-systems/Aura.UI) and drawn from a skin: [The shell](docs/shell.md).
 - Apps that come as packages: a layout the system draws, and code in C# compiled to WebAssembly, which reaches only the interfaces of the system its manifest names: [How an app runs](docs/app-architecture.md).
 - A storage on the phone's disk and a Store that installs apps over https: [The storage](docs/app-architecture.md#the-storage), [Packages and the Store](docs/app-architecture.md#packages-and-the-store).

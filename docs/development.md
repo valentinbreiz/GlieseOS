@@ -21,7 +21,7 @@ make apps     # build the apps' packages again, after a change under apps/
 
 The first build installs the Cosmos IL patcher of the pinned version under `.tools/`, so the global tools of the machine are not touched.
 
-Do not build it against an older Cosmos: the collector of the releases before 3.0.101 has a defect that can halt the kernel once a module is loaded. On 3.0.97, opening the game did, each time. [On Cosmos 3.0.101](app-architecture.md#on-cosmos-30101) has what was measured.
+Do not build it against an older Cosmos: the collector of the releases before 3.0.101 has a defect that can halt the kernel once a module is loaded. On 3.0.97, opening the game did, each time. [On Cosmos 3.0.109](app-architecture.md#on-cosmos-30109) has what was measured.
 
 ## The virtual machine
 

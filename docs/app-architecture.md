@@ -577,7 +577,7 @@ On the Store, and on the apps it installs from the online repository, on Cosmos 
 
 About was a screen the shell built when it started, and showed at once. As an app it takes about a fifth of a second to open as the first after a boot, its load and its start together, about a third when it is About that takes the phone's address, and about a tenth after another app. The phone boots to its home screen in 7.3 to 7.6 s, three boots. With About as a screen of the shell it took 7.2 to 7.5 s, and a run moves by 0.2 s with the host's load.
 
-And on Cosmic Inw4ders, the console and its cartridge. These come from a kernel built against Cosmos with the fix of its collector for types built at runtime ([CosmosOS/Cosmos#3437](https://github.com/CosmosOS/Cosmos/pull/3437)), which a cartridge needs and Cosmos has since 3.0.101: see [On Cosmos 3.0.101](#on-cosmos-30101).
+And on Cosmic Inw4ders, the console and its cartridge. These come from a kernel built against Cosmos with the fix of its collector for types built at runtime ([CosmosOS/Cosmos#3437](https://github.com/CosmosOS/Cosmos/pull/3437)), which a cartridge needs and Cosmos has since 3.0.101: see [On Cosmos 3.0.109](#on-cosmos-30109).
 
 | | |
 |---|---|
@@ -591,16 +591,23 @@ And on Cosmic Inw4ders, the console and its cartridge. These come from a kernel 
 | The game's rate | 60 frames a second, run in 39 to 47 calls a second: over four minutes of play |
 | Their memory | 320 KiB for the app, 64 KiB for the cartridge |
 
-### On Cosmos 3.0.101
+### On Cosmos 3.0.109
 
-`global.json` pins Cosmos 3.0.101, the first release whose collector sees an object whose type was built at runtime. The releases before it do not, and free what only that object still holds: [CosmosOS/Cosmos#3437](https://github.com/CosmosOS/Cosmos/pull/3437) is the fix. The engine has such objects, so the defect reached whatever loaded a module. The kernel was built against 3.0.97 until then, and on that release:
+`global.json` pins Cosmos 3.0.109, the release [GlieseOS](https://github.com/valentinbreiz/GlieseOS) is built against too. The oldest one the kernel can be built against is 3.0.101, the first release whose collector sees an object whose type was built at runtime. The releases before it do not, and free what only that object still holds: [CosmosOS/Cosmos#3437](https://github.com/CosmosOS/Cosmos/pull/3437) is the fix. The engine has such objects, so the defect reached whatever loaded a module. The kernel was built against 3.0.97 until then, and on that release:
 
 - A cartridge halted the kernel at the first collection after it was loaded: opening the game did, each time.
 - One sequence opens an app and then seven packages made to fail, one after the other. An earlier tree, whose fourth app is no longer in the phone, halted in each of four boots of it, at the load of a module, inside the engine.
 
 A kernel built against a release older than 3.0.101 has the defect again. A halt can then come from any app, not from the game alone, and which sequence meets it changes from one build of the kernel to the next.
 
-On 3.0.101, in the PinePhone virtual machine, no boot halted. The kernel before the Store, with every app in its image:
+On 3.0.109, in the PinePhone virtual machine, no boot halted:
+
+- With every app in its image, About, the game and the Task Manager ran in one boot: the game was played, the Task Manager listed the two others, switched to the game and ended both, and both were opened again, through 29 collections.
+- Files ran its scenario once, seven boots, through 5 to 33 collections each.
+- The Store ran its scenario once, two boots: a blank disk set up and Files installed from the online repository, then the phone started again with it, through 46 collections and 10.
+- The sequence of an app and seven packages made to fail ran once, through 33 collections.
+
+On 3.0.101 no boot halted either, and more were made. The kernel before the Store, with every app in its image:
 
 - About, the game and the Task Manager ran in each of three boots: the game was played, the Task Manager listed the two others, switched to the game and ended both, and both were opened again, through 25 collections each.
 - About and the Task Manager ran in each of three boots that opened both, switched to About from the Task Manager, ended it and opened it again, through 23 collections each.
@@ -614,7 +621,14 @@ The kernel with the Store:
 - The Store ran its scenario, two boots: a blank disk set up, three apps of the online repository installed from their pages, the Task Manager and Files opened, an app removed, then the phone started again and Files opened from the storage, through 40 or 41 collections and 9 to 11. The scenario installs the game and does not open it, and it ran three times more on 3.0.97, through 40 collections and 8 or 9.
 - The sequence of an app and seven packages made to fail ran once, through 30 collections.
 
-The kernel steers clear of a second defect, which the collector's fix does not touch and 3.0.101 still has. On ARM64, a method that catches an exception returns to address 0 when it also makes a call with an argument passed on the stack: a ninth argument, `this` counted. The call need not be the one that throws, nor be inside the `try`. The kernel then halts on `CPU EXCEPTION: Synchronous` with an ELR of 0. The screen that loads an app catches what goes wrong in the load, and it met the defect when the storage gave `WasmApp`'s constructor a ninth argument: the first package that failed to load halted the phone, three boots of three on 3.0.97 and three of three on a build of Cosmos from the day after 3.0.100, which has the collector's fix. The kernel as it was before the storage halts the same way with nothing changed but a call of nine arguments in that method. On 3.0.101 the kernel as it is now does too, three boots of three: two returned to address 0 and one to an address of the stack, and the same boot ran three times of three without the call. So what the interfaces work on comes in one object, `PhoneServices`, and no method of the kernel that catches an exception passes an argument on the stack.
+The kernel steers clear of a second defect, which 3.0.101 still has and 3.0.109 no longer shows. On ARM64, a method that catches an exception returned to a wrong address when it also makes a call with an argument passed on the stack: a ninth argument, `this` counted. The call need not be the one that throws, nor be inside the `try`. The kernel then halts on `CPU EXCEPTION: Synchronous`. The screen that loads an app catches what goes wrong in the load, and it met the defect when the storage gave `WasmApp`'s constructor a ninth argument: the first package that failed to load halted the phone. The same kernel with nothing changed but a call of nine arguments in that method, opened on a package that fails to load:
+
+| Cosmos | With the call | Without it |
+|---|---|---|
+| 3.0.101 | halted, three boots of three | ran, three of three |
+| 3.0.109 | ran, three of three | ran, one of one |
+
+So what the interfaces work on comes in one object, `PhoneServices`, and no method of the kernel that catches an exception passes an argument on the stack. The rule stays: which change of Cosmos ended the defect was not looked for, and the releases between the two were not tried.
 
 ## Not there yet
 
