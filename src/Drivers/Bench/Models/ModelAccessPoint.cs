@@ -1,7 +1,7 @@
 using System;
 using GlieseOS.Drivers.Wifi.Wpa;
 
-namespace GlieseOS.Drivers.Bench;
+namespace GlieseOS.Drivers.Bench.Models;
 
 /// <summary>
 /// The access point's side of the exchange of keys of a join with a passphrase, for the

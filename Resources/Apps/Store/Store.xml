@@ -20,7 +20,7 @@
       <Row id="version" label="Version" />
       <Row id="size" label="Size" />
       <Row id="author" label="Author" />
-      <Row id="state" label="On this watch" />
+      <Row id="state" label="On this device" />
     </Card>
     <Label id="reach" color="dim" wrap="true" fill="true" />
     <CommandBar id="app-bar" hidden="true">

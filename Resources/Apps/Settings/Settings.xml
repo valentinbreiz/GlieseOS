@@ -2,10 +2,7 @@
 <!-- Settings' screen, in pages. The first lists the parts of the phone that have settings: a tap
      on one shows its page, and Back gives the list back. Date & time has a page of time zones
      under it. Program.cs fills every page from the system's settings, and changes them as the
-     finger does; the dialogs open over the screen when it asks.
-     This is PegasiOS's file with what the watch has of its own: the time and the date can be
-     set, or taken from the network, a switch says what it changes on a watch, and the face
-     has a wallpaper, chosen on a page under Personalization. -->
+     finger does; the dialogs open over the screen when it asks. -->
 <Screen title="Settings" onBack="back">
   <Page id="sections">
     <ListBox id="sections-list" fill="true" onTap="open" />
@@ -16,24 +13,18 @@
     <Swatches id="accents" onChange="accent" />
     <Label id="accent-name" color="dim" />
     <Card>
-      <Row label="Apps in the accent">
+      <Row label="Tiles in the accent">
         <Switch id="accent-tiles" onChange="accent-tiles" />
       </Row>
-      <Row id="wallpaper" label="Wallpaper" onClick="wallpapers" />
+      <Row label="Picture on Start">
+        <Switch id="wallpaper" onChange="wallpaper" />
+      </Row>
     </Card>
-  </Page>
-  <Page id="wallpapers" title="Wallpaper">
-    <ListBox id="wallpapers-list" fill="true" onTap="wallpaper" />
   </Page>
   <Page id="time" title="Date &amp; time">
     <Card>
-      <Row label="Network time (NTP)">
-        <Switch id="network-time" onChange="network-time" />
-      </Row>
-    </Card>
-    <Card>
-      <Row id="now" label="Time" onClick="edit-time" />
-      <Row id="today" label="Date" onClick="edit-date" />
+      <Row id="now" label="Time" />
+      <Row id="today" label="Date" />
     </Card>
     <Card>
       <Row id="zone" label="Time zone" onClick="zones" />
@@ -41,7 +32,6 @@
         <Switch id="clock24" onChange="clock24" />
       </Row>
     </Card>
-    <Label id="time-note" color="dim" wrap="true" />
   </Page>
   <Page id="zones" title="Time zone">
     <ListBox id="zones-list" fill="true" onTap="zone" />
@@ -60,13 +50,6 @@
     </Card>
     <Label id="network-note" color="dim" wrap="true" />
   </Page>
-  <Dialog id="time-dialog" title="Time" text="The hours from 0 to 23, then the minutes." accept="Set" onAccept="set-time">
-    <TextField id="time-field" />
-  </Dialog>
-  <Dialog id="date-dialog" title="Date" text="The day, the month, then the year." accept="Set" onAccept="set-date">
-    <TextField id="date-field" />
-  </Dialog>
-  <Dialog id="time-notice" title="Date &amp; time" cancel="OK" />
   <Dialog id="address-dialog" title="IP address" text="Four numbers from 0 to 255, with a dot between two." accept="Set" onAccept="set-address">
     <TextField id="address-field" />
   </Dialog>

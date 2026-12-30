@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace GlieseOS.Drivers.Bench;
+namespace GlieseOS.Drivers.Bench.Models;
 
 /// <summary>
 /// A model of the Novatek NT38350 on its I2C bus: the chip's address, which takes a restart,

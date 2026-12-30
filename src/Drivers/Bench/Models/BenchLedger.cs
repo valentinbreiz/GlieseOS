@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace GlieseOS.Drivers.Bench;
+namespace GlieseOS.Drivers.Bench.Models;
 
 /// <summary>
 /// What the models of a bench saw a driver do that the watch would not forgive: a register of

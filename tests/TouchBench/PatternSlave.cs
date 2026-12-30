@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using GlieseOS.Drivers.Bench;
+using GlieseOS.Drivers.Bench.Models;
 
 namespace GlieseOS.Tests;
 

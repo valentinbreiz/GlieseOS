@@ -54,3 +54,13 @@ TestResult.xml
 nunit-*.xml
 
 output*
+
+# GlieseOS
+.tools/
+output-*/
+*.img
+*.iso
+*.elf
+uart.log
+__pycache__/
+out/

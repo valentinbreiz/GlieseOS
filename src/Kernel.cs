@@ -1,51 +1,31 @@
+// This code is licensed under the BSD 3-Clause license (see LICENSE for details)
+
 using System;
 using System.Diagnostics;
-using Aura.UI;
 using Cosmos.Kernel.System.Diagnostics;
 using Cosmos.Kernel.System.Graphics;
-using Cosmos.Kernel.System.Input;
+using Cosmos.Kernel.System.Timers;
 using GlieseOS.Drivers.Machine;
-using GlieseOS.Drivers.Touch;
+using GlieseOS.Hardware;
+using GlieseOS.Settings;
+using GlieseOS.Shell;
+using GlieseOS.Shell.Phone;
+using GlieseOS.Shell.Watch;
+using GlieseOS.Storage;
+using GlieseOS.Timekeeping;
 using Sys = Cosmos.Kernel.System;
 
 namespace GlieseOS;
 
 /// <summary>
-/// The GlieseOS kernel. Takes the watch's panel, starts the UI kit on it and shows the watch's
-/// shell, its face first: a pass reads the time and the pointer, and a frame is drawn when
-/// what is shown changed or the pointer did.
-/// <para>
-/// The pointer is the finger on the watch, whose touchscreen has drivers of its own on
-/// Cosmos's driver kit (src/Drivers), and a mouse on a machine that has one. The watch's WiFi
-/// chip has drivers there too, which join the network the build names; a thread then asks
-/// for an address on it (<see cref="WatchNetwork"/>).
-/// </para>
+/// The GlieseOS kernel, the same on a watch and on a phone. It publishes the machine's devices,
+/// takes the panel, opens the storage and the settings, then starts the interface of the
+/// device it runs on (<see cref="DeviceForms"/>) and runs it: a pass reads the finger and the
+/// time, and a frame is drawn when something changed.
 /// </summary>
 public class Kernel : Sys.Kernel
 {
-    /// <summary>The smallest and the largest line of text the kit's font can have.</summary>
-    private const int MinLineHeight = 8;
-    private const int MaxLineHeight = 255;
-
-    /// <summary>
-    /// The width and the height of the panel shown on a screen that is not square, which is
-    /// not the watch's: the 41 mm Pixel Watch 3's.
-    /// </summary>
-    private const int VirtualPanel = 408;
-
-    private Canvas? _canvas;
-    private WatchShell? _shell;
-
-    /// <summary>The mouse that stands in for the finger, null in a kernel built without mouse support.</summary>
-    private TouchPointer? _pointer;
-
-    /// <summary>How often the garbage of a package's app is collected, in milliseconds, and when it last was.</summary>
-    private const int CollectPeriod = 5000;
-    private long _collected;
-
-    /// <summary>The frames drawn since the minute changed, and the time they took, for the log.</summary>
-    private int _frames;
-    private long _frameTicks;
+    private IShell? _shell;
 
     public Kernel()
     {
@@ -66,40 +46,15 @@ public class Kernel : Sys.Kernel
         try
         {
             Canvas canvas = Canvas.GetFullScreen();
+            DeviceForm form = DeviceForms.Of(canvas);
+            Log.WriteString($"[GlieseOS] {(form == DeviceForm.Watch ? "watch" : "phone")}, panel {canvas.Width}x{canvas.Height}\n");
 
-            // The watch's panel is square, and the dial is the circle it holds. A screen that is
-            // not square is a virtual machine's: the shell shows the watch's panel in its middle.
-            int panel = canvas.Width == canvas.Height
-                ? canvas.Width
-                : Math.Min(VirtualPanel, Math.Min(canvas.Width, canvas.Height));
-            int lineHeight = Math.Clamp(panel / WatchFace.LinesPerDial, MinLineHeight, MaxLineHeight);
-
-            // The kit's components are created once it has started.
-            Gui.Initialize(canvas, WatchFont.Load(lineHeight));
-            _shell = new WatchShell(canvas, panel);
-            _canvas = canvas;
-
-            // CosmosEnableMouse in the project says whether the kernel reads a pointer: the
-            // watch's touchscreen, or a mouse. The touchscreen covers the panel.
-            _pointer = MouseManager.IsEnabled ? new TouchPointer(canvas.Width, canvas.Height) : null;
-            PointerPlacement.UsePanel((canvas.Width - panel) / 2, (canvas.Height - panel) / 2, panel, panel);
-#if WIFI_BENCH
-            Drivers.Bench.WifiBenchDriver.Report();
-#endif
-#if NETWORK_DIAGNOSTICS
-            DiagnosticsServer.Start();
-#endif
-            WatchNetwork.Start();
-
-            Log.WriteString("[GlieseOS] panel ");
-            Log.WriteNumber(canvas.Width);
-            Log.WriteString("x");
-            Log.WriteNumber(canvas.Height);
-            Log.WriteString(", the watch's ");
-            Log.WriteNumber(panel);
-            Log.WriteString("x");
-            Log.WriteNumber(panel);
-            Log.WriteString("\n");
+            IFileStore storage = SystemStorage.Open();
+            SystemSettings settings = SystemSettings.Load(storage, form);
+            SystemClock.Use(settings);
+            _shell = form == DeviceForm.Watch
+                ? WatchShell.Start(canvas, storage, settings)
+                : PhoneShell.Start(canvas, storage, settings);
         }
         catch (Exception ex)
         {
@@ -110,10 +65,8 @@ public class Kernel : Sys.Kernel
 
     protected override void Run()
     {
-        Canvas? canvas = _canvas;
-        WatchShell? shell = _shell;
-        TouchPointer? pointer = _pointer;
-        if (canvas is null || shell is null)
+        IShell? shell = _shell;
+        if (shell is null)
         {
             Stop();
             return;
@@ -121,55 +74,42 @@ public class Kernel : Sys.Kernel
 
         // The base kernel writes two serial lines around every Run() call, so the passes stay
         // inside one call. It ends when the kernel stops.
+        bool announced = false;
+        long collected = Environment.TickCount64;
         try
         {
             while (!Stopped)
             {
-                // A pass does not wait for the next one: Cosmos's wait halts the CPU until an
-                // interrupt, and nothing says yet that the watch's timer raises one.
-                bool pointerChanged = pointer is not null && pointer.Update();
-                bool shellChanged = shell.Update(WatchClock.Now);
+                // A pass is timed without the wait that may follow it: the shell tells the
+                // processes where that time went.
+                long started = Stopwatch.GetTimestamp();
 
-                // A module leaves garbage each time it runs: collected often while one does, and
-                // not under a finger, which would feel it.
-                if (shell.RunsModule && !Gui.Pointer.IsLeftButtonDown && Stopwatch.GetElapsedTime(_collected).TotalMilliseconds >= CollectPeriod)
+                // The collector otherwise runs only as the last resort of an allocation that
+                // found no memory: the garbage of the frames would pile up until then.
+                long now = Environment.TickCount64;
+                if (now - collected >= shell.CollectPeriod)
                 {
                     MemoryDiagnostics.Collect();
-                    _collected = Stopwatch.GetTimestamp();
+                    collected = now;
                 }
 
-                if (!shellChanged && !pointerChanged)
+                bool changed = shell.Update();
+                if (changed)
                 {
-                    continue;
+                    shell.Draw();
                 }
 
-                // Composing the frame puts what is shown back over the whole screen, so the
-                // mark of the frame before is gone: the pointer is marked on top of it, last.
-                long started = Stopwatch.GetTimestamp();
-                Gui.Windows.DrawWindows();
-                pointer?.Draw(canvas);
-                canvas.Display();
-                _frames++;
-                _frameTicks += Stopwatch.GetTimestamp() - started;
-
-                if (!shell.MinuteChanged)
+                shell.EndPass(Stopwatch.GetTimestamp() - started);
+                if (changed && !announced)
                 {
-                    continue;
+                    announced = true;
+                    Log.WriteString("[GlieseOS] ready\n");
                 }
 
-                Log.WriteString("[GlieseOS] face ");
-                Log.WriteString(shell.Time);
-                Log.WriteString("\n");
-                WriteFrames();
-
-                // A frame leaves garbage (the time's text, a line cut to its row), and the
-                // collector otherwise runs only once memory is out: collect when the time
-                // changed, which is once a minute, and not at each frame.
-                long before = Stopwatch.GetTimestamp();
-                MemoryDiagnostics.Collect();
-                Log.WriteString("[GlieseOS] collected in ");
-                Log.WriteNumber((int)((Stopwatch.GetTimestamp() - before) * 1000 / Stopwatch.Frequency));
-                Log.WriteString(" ms\n");
+                if (!changed && shell.IdleWait != 0)
+                {
+                    TimerManager.Wait(shell.IdleWait);
+                }
             }
         }
         catch (Exception ex)
@@ -177,20 +117,6 @@ public class Kernel : Sys.Kernel
             ReportFailure("frame", ex);
             Stop();
         }
-    }
-
-    /// <summary>Writes how many frames the minute that ended had, and how long one took to draw and show.</summary>
-    private void WriteFrames()
-    {
-        int microseconds = _frames == 0 ? 0 : (int)(_frameTicks * 1000000 / Stopwatch.Frequency / _frames);
-        Log.WriteString("[GlieseOS] frames ");
-        Log.WriteNumber(_frames);
-        Log.WriteString(", ");
-        Log.WriteNumber(microseconds);
-        Log.WriteString(" us each\n");
-        FaceFigures.SetFrames(_frames, microseconds);
-        _frames = 0;
-        _frameTicks = 0;
     }
 
     private static void ReportFailure(string stage, Exception ex)

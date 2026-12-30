@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace GlieseOS.Drivers.Bench;
+namespace GlieseOS.Drivers.Bench.Models;
 
 /// <summary>
 /// A model of what is on the WiFi chip's own bus, behind function 1 of its card: the table

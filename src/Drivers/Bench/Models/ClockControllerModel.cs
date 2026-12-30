@@ -1,4 +1,4 @@
-namespace GlieseOS.Drivers.Bench;
+namespace GlieseOS.Drivers.Bench.Models;
 
 /// <summary>
 /// A model of the part of the SW5100's clock controller the touch bus needs: the processor's

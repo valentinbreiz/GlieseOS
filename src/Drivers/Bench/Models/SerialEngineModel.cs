@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace GlieseOS.Drivers.Bench;
+namespace GlieseOS.Drivers.Bench.Models;
 
 /// <summary>
 /// A model of a serial engine of the SW5100 set up for I2C, in FIFO mode, with the devices of

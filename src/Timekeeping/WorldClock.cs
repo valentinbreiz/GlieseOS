@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace GlieseOS.Timekeeping;
 
-/// <summary>The cities the watch can show the time of, by their names, and those that were chosen.</summary>
+/// <summary>The cities the device can show the time of, by their names, and those that were chosen.</summary>
 internal sealed class WorldClock
 {
     private static readonly WorldCity[] s_all =

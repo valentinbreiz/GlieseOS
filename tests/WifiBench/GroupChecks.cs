@@ -1,5 +1,4 @@
 using System;
-using GlieseOS.Drivers.Bench;
 using GlieseOS.Drivers.Wifi;
 
 namespace GlieseOS.Tests;

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using Cosmos.Kernel.System.Diagnostics;
+using GlieseOS.Shell.Watch;
 
 namespace GlieseOS.Fractals;
 

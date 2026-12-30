@@ -1,4 +1,4 @@
-using GlieseOS.Drivers.Bench;
+using GlieseOS.Drivers.Bench.Models;
 using GlieseOS.Drivers.I2c;
 using GlieseOS.Drivers.Qualcomm;
 using GlieseOS.Drivers.Touch;

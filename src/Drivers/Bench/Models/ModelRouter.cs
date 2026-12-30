@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace GlieseOS.Drivers.Bench;
+namespace GlieseOS.Drivers.Bench.Models;
 
 /// <summary>
 /// What is behind the bench's access points: a router that gives a station an address

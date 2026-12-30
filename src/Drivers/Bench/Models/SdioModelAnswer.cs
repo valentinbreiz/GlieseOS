@@ -1,4 +1,4 @@
-namespace GlieseOS.Drivers.Bench;
+namespace GlieseOS.Drivers.Bench.Models;
 
 /// <summary>What a model of an SDIO card answers a command with.</summary>
 internal sealed class SdioModelAnswer

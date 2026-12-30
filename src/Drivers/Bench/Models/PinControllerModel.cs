@@ -1,6 +1,6 @@
 using System;
 
-namespace GlieseOS.Drivers.Bench;
+namespace GlieseOS.Drivers.Bench.Models;
 
 /// <summary>
 /// A model of the SW5100's pin controller: a control register a pin, of which the function,

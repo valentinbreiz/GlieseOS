@@ -1,9 +1,10 @@
 using System;
 using System.Collections.Generic;
-using GlieseOS.Drivers.Bench;
+using GlieseOS.Drivers.Bench.Models;
 using GlieseOS.Drivers.Power;
 using GlieseOS.Drivers.Qualcomm;
 using GlieseOS.Drivers.Spmi;
+using GlieseOS.Hardware;
 
 namespace GlieseOS.Tests;
 

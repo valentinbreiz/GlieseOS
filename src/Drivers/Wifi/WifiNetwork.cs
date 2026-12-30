@@ -1,5 +1,6 @@
 using System;
 using System.Text;
+using GlieseOS.Drivers.Wifi.Wpa;
 
 namespace GlieseOS.Drivers.Wifi;
 

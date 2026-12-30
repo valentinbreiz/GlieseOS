@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace GlieseOS.Timekeeping;
 
 /// <summary>
-/// The watch's alarms, in the order of their times, and what says which ring as the clock goes
-/// on. The clock is the watch's own, in its time zone: an alarm at 7:00 rings when the watch
+/// The device's alarms, in the order of their times, and what says which ring as the clock goes
+/// on. The clock is the device's own, in its time zone: an alarm at 7:00 rings when the device
 /// shows 7:00.
 /// </summary>
 internal sealed class AlarmBook

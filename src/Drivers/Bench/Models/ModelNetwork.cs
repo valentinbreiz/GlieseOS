@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace GlieseOS.Drivers.Bench;
+namespace GlieseOS.Drivers.Bench.Models;
 
 /// <summary>
 /// A network the model's radio hears: what one access point's beacon says, as the model of
