@@ -256,7 +256,7 @@ A layout is in the format of Aura's layout files, with a `Screen` where Aura has
 
 | Element | Attributes | Event | What the code does with it |
 |---|---|---|---|
-| `Screen`, the root | `title` | `onBack`, `onOpen` (the system gave the app a file to open: see [Opening a file](#opening-a-file)) | `App.Leave()`, `App.OpenedFile` |
+| `Screen`, the root | `title` | `onBack`, `onOpen` (the system gave the app a file to open: see [Opening a file](#opening-a-file)), `onShow` (the screen is shown again, after Home or another app: not when the app starts) | `App.Leave()`, `App.OpenedFile` |
 | `Page`, of elements of the screen | `id`, `title` (what the top of the screen says while the page is shown) | | `Show`, `ScrollToTop`, and `SetText`, which sets its title |
 | `Label` | `id`, `text`, `color` (`text` or `dim`), `size` (`large`), `wrap` (`true`: a long text goes on several lines), `fill` (`true`: it takes the height the screen has left) | | `SetText` |
 | `Button` | `id`, `text`, `quiet` (`true`: in the color of a card and not in the accent) | `onClick` | `SetText`, `Show`, `Hide` |

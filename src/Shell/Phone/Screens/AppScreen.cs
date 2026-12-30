@@ -53,6 +53,9 @@ internal sealed class AppScreen : Screen
     /// <summary>The screen says that the app is opening: its code is read in the next pass.</summary>
     private bool _opening;
 
+    /// <summary>The screen of an app that is loaded was shown again: its code is told in the next pass.</summary>
+    private bool _shownAgain;
+
     /// <summary>The screen has its picture: it is made when the screen is first opened, and stays when the app ends.</summary>
     private bool _hasPicture;
 
@@ -116,6 +119,8 @@ internal sealed class AppScreen : Screen
         {
             Unload();
         }
+
+        _shownAgain = _app is not null;
     }
 
     public override void Tick(DateTime now)
@@ -150,6 +155,12 @@ internal sealed class AppScreen : Screen
 
         if (_app is not null)
         {
+            if (_shownAgain)
+            {
+                _shownAgain = false;
+                _app.ShownAgain(Screen?.ShowEvent);
+            }
+
             _app.Tick(Stopwatch.GetTimestamp() * 1000 / Stopwatch.Frequency);
             Refresh();
         }

@@ -262,6 +262,7 @@ internal sealed partial class WatchShell : IShell
         {
             Show(under);
             WriteScreen(under.Name);
+            under.Module?.ShownAgain(under.Screen.ShowEvent);
         }
     }
 
