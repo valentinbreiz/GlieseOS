@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using Aura.UI.Touch.Layout;
+using Aura.UI.Screens;
 using GlieseOS.Runtime.Apps.Abi;
 using GlieseOS.Runtime.Apps.Interfaces;
 using GlieseOS.Runtime.Wasm;
@@ -60,7 +60,7 @@ internal sealed class WasmApp
 
     /// <param name="engine">What runs the module.</param>
     /// <param name="module">The app's .wasm file.</param>
-    /// <param name="view">The app's layout.</param>
+    /// <param name="screen">The app's screen.</param>
     /// <param name="interfaces">The names of the interfaces of the system the app was granted.</param>
     /// <param name="services">What of the phone the interfaces of the system work on.</param>
     /// <param name="log">Writes a line of the app to the kernel's log.</param>
@@ -75,10 +75,10 @@ internal sealed class WasmApp
     /// 0 from a method that makes such a call and catches an exception, as the screen that
     /// loads an app does. docs/app-architecture.md, "On Cosmos 3.0.101", has what was measured.
     /// </remarks>
-    public WasmApp(IWasmEngine engine, WasmModule module, IAppView view, IReadOnlyList<string> interfaces, PhoneServices services, Action<string> log)
+    public WasmApp(IWasmEngine engine, WasmModule module, IScreen screen, IReadOnlyList<string> interfaces, PhoneServices services, Action<string> log)
     {
         _log = log;
-        _interface = new AppInterface(view, _writer, log);
+        _interface = new AppInterface(screen, _writer, log);
 
         WasmImports[] imports = new WasmImports[interfaces.Count + 1];
         imports[0] = _interface.CreateImports();

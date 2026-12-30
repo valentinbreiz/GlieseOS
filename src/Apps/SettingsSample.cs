@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
+using Aura.UI.Screens;
 using Aura.UI.Touch;
-using Aura.UI.Touch.Layout;
 
 namespace GlieseOS.Apps;
 
@@ -92,7 +92,7 @@ internal sealed class SettingsSample : IWatchApp
         ShowSections();
     }
 
-    private LayoutElement Element(string id)
+    private ScreenElement Element(string id)
     {
         AppHost app = _app ?? throw new InvalidOperationException("Settings was not started.");
         return app.Find(id);
@@ -160,7 +160,7 @@ internal sealed class SettingsSample : IWatchApp
             rows.Add(new ListRow(RowIcon.None, s_wallpapers[i], s_wallpaperNotes[i], string.Empty));
         }
 
-        LayoutElement list = Element("wallpapers-list");
+        ScreenElement list = Element("wallpapers-list");
         list.SetRows(rows);
         list.SelectedIndex = (int)WatchSettings.Wallpaper;
         Show("wallpapers");
@@ -198,18 +198,18 @@ internal sealed class SettingsSample : IWatchApp
     /// <param name="set">Takes what was typed.</param>
     private void AddClockField(string name, FieldKeys keys, Func<DateTime, string> write, Action<string> set)
     {
-        LayoutElement field = Element($"{name}-field");
+        ScreenElement field = Element($"{name}-field");
         field.Keys = keys;
         _app?.On($"edit-{name}", () =>
         {
-            field.SetText(string.Empty);
+            field.Text = string.Empty;
             field.Hint = write(WatchClock.Now);
-            Element($"{name}-dialog").SetShown(true);
+            Element($"{name}-dialog").Visible = true;
         });
         _app?.On($"set-{name}", () =>
         {
             // Accepted with nothing typed: the clock is right as it is.
-            string typed = field.GetText();
+            string typed = field.Text;
             if (typed.Length != 0)
             {
                 set(typed);
@@ -288,14 +288,14 @@ internal sealed class SettingsSample : IWatchApp
     /// <param name="name">The name of the row, of its dialog and of its field, before their ends.</param>
     private void AddPart(int part, string name)
     {
-        LayoutElement field = Element($"{name}-field");
+        ScreenElement field = Element($"{name}-field");
         field.Keys = FieldKeys.Address;
         _app?.On($"edit-{name}", () =>
         {
-            field.SetText(_addresses[part]);
-            Element($"{name}-dialog").SetShown(true);
+            field.Text = _addresses[part];
+            Element($"{name}-dialog").Visible = true;
         });
-        _app?.On($"set-{name}", () => SetPart(part, field.GetText()));
+        _app?.On($"set-{name}", () => SetPart(part, field.Text));
     }
 
     /// <summary>
@@ -334,9 +334,9 @@ internal sealed class SettingsSample : IWatchApp
     /// <summary>Opens one of the dialogs that only tell, with what it says.</summary>
     private void Notice(string id, string text)
     {
-        LayoutElement notice = Element(id);
-        notice.SetText(text);
-        notice.SetShown(true);
+        ScreenElement notice = Element(id);
+        notice.Text = text;
+        notice.Visible = true;
     }
 
     /// <summary>Why the watch did not take the four addresses, the one just typed being that one.</summary>
@@ -386,7 +386,7 @@ internal sealed class SettingsSample : IWatchApp
     private void ShowSections()
     {
         FillSections();
-        Element("kept").SetText(string.Empty);
+        Element("kept").Text = string.Empty;
         Show("sections");
     }
 
@@ -400,7 +400,7 @@ internal sealed class SettingsSample : IWatchApp
             new ListRow(RowIcon.Network, "Network", NetworkInShort(WatchNetwork.Status), string.Empty)
         ];
 
-        LayoutElement sections = Element("sections-list");
+        ScreenElement sections = Element("sections-list");
         sections.SetRows(rows);
         sections.SelectedIndex = -1;
     }
@@ -410,7 +410,7 @@ internal sealed class SettingsSample : IWatchApp
         Element("accents").SelectedIndex = WatchSettings.Accent;
         ShowAccentName(WatchSettings.Accent);
         Element("accent-tiles").IsChecked = WatchSettings.AccentTiles;
-        Element("wallpaper").SetText(s_wallpapers[(int)WatchSettings.Wallpaper]);
+        Element("wallpaper").Text = s_wallpapers[(int)WatchSettings.Wallpaper];
         Show("personalization");
     }
 
@@ -428,18 +428,18 @@ internal sealed class SettingsSample : IWatchApp
 
     private void ShowAccentName(int index)
     {
-        Element("accent-name").SetText(Accent.Palette[index].Name);
+        Element("accent-name").Text = Accent.Palette[index].Name;
     }
 
     private void FillTime()
     {
         DateTime now = WatchClock.Now;
-        Element("now").SetText(ClockText.Time(now.Hour, now.Minute, WatchSettings.Clock24));
-        Element("today").SetText($"{s_days[(int)now.DayOfWeek]} {now.Day} {s_months[now.Month - 1]} {now.Year}");
-        Element("zone").SetText(ClockText.Offset(WatchSettings.TimeOffset));
+        Element("now").Text = ClockText.Time(now.Hour, now.Minute, WatchSettings.Clock24);
+        Element("today").Text = $"{s_days[(int)now.DayOfWeek]} {now.Day} {s_months[now.Month - 1]} {now.Year}";
+        Element("zone").Text = ClockText.Offset(WatchSettings.TimeOffset);
         Element("clock24").IsChecked = WatchSettings.Clock24;
         Element("network-time").IsChecked = WatchClock.IsAutomatic;
-        Element("time-note").SetText(TimeInFull());
+        Element("time-note").Text = TimeInFull();
     }
 
     /// <summary>Where the time comes from, for the page that sets it.</summary>
@@ -485,7 +485,7 @@ internal sealed class SettingsSample : IWatchApp
             }
         }
 
-        LayoutElement zones = Element("zones-list");
+        ScreenElement zones = Element("zones-list");
         zones.SetRows(rows);
         zones.SelectedIndex = chosen;
         if (chosen >= 0)
@@ -511,13 +511,13 @@ internal sealed class SettingsSample : IWatchApp
             : [string.Empty, string.Empty, string.Empty, string.Empty];
 
         Element("automatic").IsChecked = setting.Automatic;
-        Element("address").SetText(_addresses[AddressPart].Length != 0 ? _addresses[AddressPart]
+        Element("address").Text = _addresses[AddressPart].Length != 0 ? _addresses[AddressPart]
             : IsConnected(network) ? "none yet"
-            : "not connected");
-        Element("subnet-mask").SetText(OrNone(_addresses[MaskPart]));
-        Element("gateway").SetText(OrNone(_addresses[GatewayPart]));
-        Element("dns-server").SetText(OrNone(_addresses[DnsPart]));
-        Element("network-note").SetText(NetworkInFull(network, setting));
+            : "not connected";
+        Element("subnet-mask").Text = OrNone(_addresses[MaskPart]);
+        Element("gateway").Text = OrNone(_addresses[GatewayPart]);
+        Element("dns-server").Text = OrNone(_addresses[DnsPart]);
+        Element("network-note").Text = NetworkInFull(network, setting);
     }
 
     private static bool IsConnected(WatchNetworkStatus network)
@@ -568,7 +568,7 @@ internal sealed class SettingsSample : IWatchApp
     private void Show(string name)
     {
         _shown = name;
-        Element(name).SetShown(true);
+        Element(name).Visible = true;
         _app?.Log($"page {name}");
     }
 

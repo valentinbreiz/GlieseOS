@@ -1,6 +1,6 @@
 using System.Drawing;
-using Aura.UI;
 using Aura.UI.Components;
+using Aura.UI.Drawing;
 using Aura.UI.Touch;
 using Cosmos.Kernel.System.Graphics.Fonts;
 
@@ -48,14 +48,14 @@ internal sealed class BatteryMark : Component
     public override void Draw()
     {
         Clear(Color.Transparent);
-        Font font = TouchSkin.Style.Small;
+        Font font = Theme.Style.Small;
         int before = _bolt ? BoltWidth + BoltGap : 0;
         int left = (Width - before - font.MeasureString(_text)) / 2;
         if (_bolt)
         {
-            SoftShapes.FillBolt(GetBuffer(), left, (Height - BoltHeight) / 2, BoltWidth, BoltHeight, TouchSkin.TextColor);
+            SoftShapes.FillBolt(GetBuffer(), left, (Height - BoltHeight) / 2, BoltWidth, BoltHeight, Theme.Colors.Text);
         }
 
-        TextDrawing.DrawString(GetBuffer(), _text, font, TouchSkin.TextColor, left + before, (Height - font.Height) / 2);
+        TextDrawing.DrawString(GetBuffer(), _text, font, Theme.Colors.Text, left + before, (Height - font.Height) / 2);
     }
 }

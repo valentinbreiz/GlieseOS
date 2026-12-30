@@ -50,7 +50,7 @@ internal static class WatchSettings
         Aura.UI.Touch.Accent accent = Aura.UI.Touch.Accent.Palette[index];
         try
         {
-            TouchSkin.UseAccent(accent);
+            Theme.UseAccent(accent);
         }
         catch (Exception ex)
         {

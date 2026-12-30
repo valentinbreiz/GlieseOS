@@ -26,8 +26,8 @@
     <Compile Include="..\..\src\AddressSettings.cs" Link="Settings\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\ClockText.cs" Link="Settings\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\WatchBatteryStatus.cs" Link="Settings\%(Filename)%(Extension)" />
-    <Compile Include="$(AuraUISources)/Touch/FieldKeys.cs" Link="Settings\%(Filename)%(Extension)" />
-    <Compile Include="$(AuraUISources)/Touch/KeyedText.cs" Link="Settings\%(Filename)%(Extension)" />
+    <Compile Include="$(AuraUISources)/Touch/Typing/FieldKeys.cs" Link="Settings\%(Filename)%(Extension)" />
+    <Compile Include="$(AuraUISources)/Touch/Typing/KeyedText.cs" Link="Settings\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Runtime\Storage\*.cs" Link="Storage\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Timekeeping\*.cs" Exclude="..\..\src\Timekeeping\Timekeeper.cs" Link="Timekeeping\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Fractals\*.cs" Exclude="..\..\src\Fractals\FractalShow.cs" Link="Fractals\%(Filename)%(Extension)" />

@@ -50,9 +50,9 @@ internal sealed class StopwatchPart : ClockPart
         LapTimer watch = Timekeeper.Stopwatch;
         long now = Timekeeper.Milliseconds;
         FillElapsed(now);
-        Element("stopwatch-go").SetText(watch.Running ? "Stop" : "Start");
-        Element("stopwatch-lap").SetText(watch.Running ? "Lap" : "Reset");
-        Element("stopwatch-lap").SetShown(watch.Running || watch.Elapsed(now) > 0);
+        Element("stopwatch-go").Text = watch.Running ? "Stop" : "Start";
+        Element("stopwatch-lap").Text = watch.Running ? "Lap" : "Reset";
+        Element("stopwatch-lap").Visible = watch.Running || watch.Elapsed(now) > 0;
 
         List<ListRow> rows = [];
         for (int i = watch.Laps.Count - 1; i >= 0; i--)
@@ -66,7 +66,7 @@ internal sealed class StopwatchPart : ClockPart
     private void FillElapsed(long now)
     {
         _written = now;
-        Element("elapsed").SetText(DurationText.Elapsed(Timekeeper.Stopwatch.Elapsed(now)));
+        Element("elapsed").Text = DurationText.Elapsed(Timekeeper.Stopwatch.Elapsed(now));
     }
 
     private void OnGo()

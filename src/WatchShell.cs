@@ -3,8 +3,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using Aura.UI;
+using Aura.UI.Input;
+using Aura.UI.Screens;
 using Aura.UI.Touch;
-using Aura.UI.Touch.Layout;
 using Cosmos.Kernel.System.Diagnostics;
 using Cosmos.Kernel.System.Graphics;
 using GlieseOS.Apps;
@@ -21,7 +22,7 @@ namespace GlieseOS;
 /// <list type="bullet">
 /// <item>A tap on the face shows the apps.</item>
 /// <item>A tap on an app opens it. Its screen is a layout file of PegasiOS, drawn for the
-/// watch (<see cref="TouchColumn"/>). Clock, About and Settings are the watch's own; the Store,
+/// watch (<see cref="WatchView"/>). Clock, About and Settings are the watch's own; the Store,
 /// and what it installs, are PegasiOS's packages (<see cref="AppSystem"/>).</item>
 /// <item>A screen pulled aside from the panel's left edge is Back: it goes from a page of an
 /// app to the one above, from an app to the list, and from the list to the face. An app that
@@ -55,7 +56,7 @@ internal sealed class WatchShell
     private readonly List<AppPackage> _packages = [];
 
     private readonly WatchFace _face;
-    private readonly TouchColumn _view;
+    private readonly WatchView _view;
 
     /// <summary>What the panel shows while the face is not: the list, an app, or what rings.</summary>
     private AppHost? _shown;
@@ -120,7 +121,7 @@ internal sealed class WatchShell
         // panel smaller than the screen a backdrop does, and shows through outside the circle. The
         // watch's panel is the screen: nothing is behind it, and what is outside is black.
         bool framed = panel < screenWidth || panel < screenHeight;
-        Color outside = framed ? Color.Transparent : TouchSkin.Palette.Background;
+        Color outside = framed ? Color.Transparent : Theme.Colors.Background;
         if (framed)
         {
             _ = new Backdrop(screenWidth, screenHeight, _left + (panel / 2), _top + (panel / 2), panel / 2);
@@ -131,7 +132,7 @@ internal sealed class WatchShell
             X = _left,
             Y = _top
         };
-        _view = new TouchColumn(_left, _top, panel, outside)
+        _view = new WatchView(_left, _top, panel, outside)
         {
             Visible = false
         };
@@ -210,7 +211,7 @@ internal sealed class WatchShell
         }
 
         _wasDown = down;
-        return _face.Visible ? _face.RefreshDirty() : _view.IsDirty();
+        return _face.Visible ? _face.HasChanged() : _view.HasChanged();
     }
 
     /// <summary>Shows what rings over the face, the list or the app: none of them sees the finger meanwhile.</summary>
@@ -228,7 +229,7 @@ internal sealed class WatchShell
     private void StepRing(RingScreen ring, DateTime now)
     {
         ring.Pass();
-        _view.Step();
+        _view.Update();
         if (!ring.IsOver)
         {
             return;
@@ -275,7 +276,7 @@ internal sealed class WatchShell
 
         long start = Stopwatch.GetTimestamp();
         long milliseconds = start * 1000 / Stopwatch.Frequency;
-        _view.Step();
+        _view.Update();
         _app?.Passed?.Invoke();
         _app?.Module?.Tick(milliseconds);
         _system.Processes.ChargeForeground(Stopwatch.GetTimestamp() - start);
@@ -330,7 +331,7 @@ internal sealed class WatchShell
             rows.Add(RowOf(_packages[i].DisplayName, rows.Count));
         }
 
-        LayoutElement list = launcher.Find("apps");
+        ScreenElement list = launcher.Find("apps");
         list.SetRows(rows);
         launcher.On("open", () =>
         {
@@ -410,7 +411,7 @@ internal sealed class WatchShell
     {
         AppHost notice = new(title, _panel, "Notice", NoticeLayout);
         notice.Screen.Title = title;
-        notice.Find("notice").SetText(text);
+        notice.Find("notice").Text = text;
         notice.Log(text);
 
         _app = notice;
@@ -430,7 +431,7 @@ internal sealed class WatchShell
     {
         return new ListRow(RowIcon.None, name, string.Empty, string.Empty)
         {
-            Tile = (WatchSettings.AccentTiles ? TouchSkin.Accent : s_tiles[index % s_tiles.Length]).Color
+            Tile = (WatchSettings.AccentTiles ? Theme.Accent : s_tiles[index % s_tiles.Length]).Color
         };
     }
 
@@ -441,7 +442,7 @@ internal sealed class WatchShell
     private void ShowFrame()
     {
         _view.Refresh();
-        if (_view.IsDirty())
+        if (_view.HasChanged())
         {
             Gui.Windows.DrawWindows();
             _canvas.Display();

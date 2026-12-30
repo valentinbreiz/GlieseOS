@@ -73,7 +73,7 @@ internal sealed class WorldPart : ClockPart
         }
 
         Element("cities-card").SetCardRows(rows);
-        Element("world-note").SetText($"The watch is on {ClockText.Offset(WatchSettings.TimeOffset)}, the time zone of Settings.");
+        Element("world-note").Text = $"The watch is on {ClockText.Offset(WatchSettings.TimeOffset)}, the time zone of Settings.";
     }
 
     private void FillOthers()
@@ -116,8 +116,8 @@ internal sealed class WorldPart : ClockPart
         if (index >= 0 && index < cities.Count)
         {
             _asked = cities[index];
-            Element("city-dialog").SetText($"{_asked.Name}, from the cities shown.");
-            Element("city-dialog").SetShown(true);
+            Element("city-dialog").Text = $"{_asked.Name}, from the cities shown.";
+            Element("city-dialog").Visible = true;
         }
     }
 

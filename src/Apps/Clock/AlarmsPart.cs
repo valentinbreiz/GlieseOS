@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
+using Aura.UI.Screens;
 using Aura.UI.Touch;
-using Aura.UI.Touch.Layout;
 using GlieseOS.Timekeeping;
 
 namespace GlieseOS.Apps.Clock;
@@ -101,7 +101,7 @@ internal sealed class AlarmsPart : ClockPart
         }
 
         Element("alarms-card").SetCardRows(rows);
-        Element("alarms-none").SetText(alarms.Count == 0 ? "No alarm yet." : string.Empty);
+        Element("alarms-none").Text = alarms.Count == 0 ? "No alarm yet." : string.Empty;
     }
 
     private void OnOpen()
@@ -139,8 +139,8 @@ internal sealed class AlarmsPart : ClockPart
 
     private void FillAlarm(Alarm alarm)
     {
-        Element("alarm-time").SetText(Timekeeper.TimeOf(alarm));
-        Element("alarm-days").SetText(alarm.DaysText());
+        Element("alarm-time").Text = Timekeeper.TimeOf(alarm);
+        Element("alarm-days").Text = alarm.DaysText();
         Element("alarm-on").IsChecked = alarm.On;
 
         DateTime now = WatchClock.Now;
@@ -152,7 +152,7 @@ internal sealed class AlarmsPart : ClockPart
             note = $"Rings in {DurationText.InWords((long)(at - minute).TotalSeconds)}.";
         }
 
-        Element("alarm-note").SetText(note);
+        Element("alarm-note").Text = note;
     }
 
     private void OnTurn()
@@ -175,15 +175,15 @@ internal sealed class AlarmsPart : ClockPart
     private void AskTime(Alarm? alarm)
     {
         _alarm = alarm;
-        LayoutElement field = Element("alarm-field");
-        field.SetText(string.Empty);
+        ScreenElement field = Element("alarm-field");
+        field.Text = string.Empty;
         field.Hint = alarm is null ? TimeHint : ClockText.Digits(alarm.Minutes / 60, alarm.Minutes % 60, true);
-        Element("alarm-dialog").SetShown(true);
+        Element("alarm-dialog").Visible = true;
     }
 
     private void OnTime()
     {
-        string typed = Element("alarm-field").GetText();
+        string typed = Element("alarm-field").Text;
         if (typed.Length == 0)
         {
             return;
@@ -219,8 +219,8 @@ internal sealed class AlarmsPart : ClockPart
     {
         if (_alarm is not null)
         {
-            Element("delete-dialog").SetText($"The alarm of {Timekeeper.TimeOf(_alarm)}.");
-            Element("delete-dialog").SetShown(true);
+            Element("delete-dialog").Text = $"The alarm of {Timekeeper.TimeOf(_alarm)}.";
+            Element("delete-dialog").Visible = true;
         }
     }
 

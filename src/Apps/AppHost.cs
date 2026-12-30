@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using Aura.UI.Touch.Layout;
+using Aura.UI.Screens;
 using GlieseOS.Runtime.Apps;
 
 namespace GlieseOS.Apps;
@@ -54,7 +54,7 @@ internal sealed class AppHost
 
     /// <summary>The element with that id in the layout.</summary>
     /// <exception cref="InvalidOperationException">The layout has none.</exception>
-    public LayoutElement Find(string id)
+    public ScreenElement Find(string id)
     {
         return Screen.Find(id) ?? throw new InvalidOperationException($"The layout of {Name} has no element with the id '{id}'.");
     }

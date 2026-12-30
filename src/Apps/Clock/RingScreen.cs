@@ -1,4 +1,4 @@
-using Aura.UI.Touch.Layout;
+using Aura.UI.Screens;
 using GlieseOS.Timekeeping;
 
 namespace GlieseOS.Apps.Clock;
@@ -28,20 +28,20 @@ internal sealed class RingScreen
         Host.On("stop", OnStop);
         Host.On("later", OnLater);
 
-        LayoutElement what = Host.Find("what");
-        LayoutElement note = Host.Find("note");
+        ScreenElement what = Host.Find("what");
+        ScreenElement note = Host.Find("note");
         if (ring.Alarm is Alarm alarm)
         {
-            what.SetText(ClockText.Digits(alarm.Minutes / 60, alarm.Minutes % 60, WatchSettings.Clock24));
+            what.Text = ClockText.Digits(alarm.Minutes / 60, alarm.Minutes % 60, WatchSettings.Clock24);
             string half = WatchSettings.Clock24 ? string.Empty : $"{ClockText.Half(alarm.Minutes / 60)}, ";
-            note.SetText($"{half}{alarm.DaysText()}");
+            note.Text = $"{half}{alarm.DaysText()}";
             return;
         }
 
         Host.Screen.Title = "Timer";
-        what.SetText("0:00");
-        note.SetText($"{DurationText.InWords(ring.TimerLength / 1000)} are over");
-        Host.Find("later").SetText("+1 min");
+        what.Text = "0:00";
+        note.Text = $"{DurationText.InWords(ring.TimerLength / 1000)} are over";
+        Host.Find("later").Text = "+1 min";
     }
 
     /// <summary>Lights the panel, or not. Call it once a pass.</summary>

@@ -1,7 +1,7 @@
 using System;
 using System.Drawing;
-using Aura.UI;
-using Aura.UI.Touch;
+using Aura.UI.Components;
+using Aura.UI.Drawing;
 using GlieseOS.Fractals;
 
 namespace GlieseOS;
