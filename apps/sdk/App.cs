@@ -34,6 +34,17 @@ public static class App
     /// </summary>
     public static string OpenedFile => AppImports.OpenedFile();
 
+    /// <summary>
+    /// A text the system keeps for the app, 4096 bytes of UTF-8 at most, empty until the app
+    /// sets one. An app that ends loses all it had: started again, it finds the text here. The
+    /// system keeps it until it restarts, or the app's package is removed.
+    /// </summary>
+    public static string Kept
+    {
+        get => AppImports.Kept();
+        set => AppImports.Keep(value);
+    }
+
     /// <summary>The element with that id in the layout. An id the layout does not have stops the app.</summary>
     public static Element Find(string id)
     {

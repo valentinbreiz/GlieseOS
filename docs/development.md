@@ -70,7 +70,7 @@ python3 -I scripts/vm-drive.py --out out sleep=1 move=0,-272 sleep=0.4 tap sleep
 
 The shell and the apps write what they do on the serial line (`[GlieseOS] screen About`, `[TaskManager] end About`), which lands in `out/uart.log`.
 
-Two benches run on Linux with `dotnet run`: `tests/TouchBench` has the touch drivers, and `tests/WifiBench` the WiFi and battery drivers, Clock, the texts of the time and the fractals.
+Two benches run on Linux with `dotnet run`: `tests/TouchBench` has the touch drivers, and `tests/WifiBench` the WiFi and battery drivers, the alarms, what Clock counts, the texts of the time and the fractals.
 
 ## Where things are
 
@@ -78,8 +78,8 @@ Two benches run on Linux with `dotnet run`: `tests/TouchBench` has the touch dri
 |---|---|
 | `src/Kernel.cs` | the kernel, the same on both devices: it opens what they share, then runs the interface of the one it is on |
 | `src/Shell/Watch/`, `src/Shell/Phone/` | the two interfaces, which only place what the UI kit draws |
-| `src/Apps/` | what an app is to the system: its package, the loaded app, how a value crosses to a module under `Abi/`, the interfaces a module imports under `Interfaces/`, and Clock |
-| `src/Settings/`, `src/Timekeeping/` | the settings and the file they are kept in, the clock, the alarms, the timer and the stopwatch |
+| `src/Apps/` | what an app is to the system: its package, the loaded app, how a value crosses to a module under `Abi/`, and the interfaces a module imports under `Interfaces/` |
+| `src/Settings/`, `src/Timekeeping/` | the settings and the file they are kept in, the clock, the alarms and the timer |
 | `src/Network/` | the address, the time from the network, and what downloads |
 | `src/Storage/`, `src/Packages/`, `src/Processes/` | the storage, on a disk or in memory, the packages and the repository more come from, and the processes |
 | `src/Hardware/` | what the kernel found of the machine, whether it is a watch or a phone, and its battery |
@@ -87,7 +87,7 @@ Two benches run on Linux with `dotnet run`: `tests/TouchBench` has the touch dri
 | `src/Wasm/`, `src/Wasm4/` | the WebAssembly engine, and the WASM-4 console |
 | `src/Fractals/` | the figures of the watch's animated wallpaper |
 | `src/Diagnostics/` | the report a watch gives on its network, in a build that asks for it |
-| `Resources/` | the wallpapers, the skin, the font, Clock's layouts and the built packages of the apps the system comes with, which the kernel embeds |
+| `Resources/` | the wallpapers, the skin, the font, the screen an alarm rings on and the built packages of the apps the system comes with, which the kernel embeds |
 | `packages/` | the built packages of the other apps, which the Store installs once they are published |
 | `apps/` | the sources of the apps that come as packages, each with a README, and `sdk/`, what their code is compiled with: the system's interfaces in WIT and the classes an app calls |
 | `Bootloader/` | Limine's configuration, and the device trees of the watch and of its benches |

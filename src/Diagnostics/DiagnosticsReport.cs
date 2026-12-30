@@ -135,8 +135,7 @@ internal static class DiagnosticsReport
         Line(report, $"watch: {Moment(SystemClock.Now)}, {ClockText.Offset(SystemClock.TimeOffset)}, {(SystemClock.IsSetByHand ? "set by hand" : SystemClock.IsFromNetwork ? $"from {SystemClock.Server}" : "the machine's")}{(SystemClock.IsAutomatic ? string.Empty : ", no server asked")}");
         string next = Timekeeper.Alarms.Next(SystemClock.Now, out DateTime at) is null ? "none on" : $"next {Moment(at)}";
         Line(report, $"alarms: {Timekeeper.Alarms.Alarms.Count}, {next}");
-        Line(report, $"timer: {Timekeeper.Timer.State}, {DurationText.Left(Timekeeper.Timer.Left(Timekeeper.Milliseconds))} left");
-        Line(report, $"stopwatch: {(Timekeeper.Stopwatch.Running ? "running" : "stopped")}, {DurationText.Elapsed(Timekeeper.Stopwatch.Elapsed(Timekeeper.Milliseconds))}, {Timekeeper.Stopwatch.Laps.Count} laps");
+        Line(report, $"timer: {Timekeeper.Timer.State}, {DurationText.InWords(Timekeeper.Timer.Left(Timekeeper.Milliseconds) / 1000)} left");
         Line(report, $"ringing: {(Timekeeper.Ringer.Current is not Ring ring ? "nothing" : ring.Alarm is Alarm alarm ? $"alarm {Timekeeper.TimeOf(alarm)}" : "timer")}");
     }
 

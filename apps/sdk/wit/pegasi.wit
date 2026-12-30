@@ -82,6 +82,31 @@ interface app {
   /// row, it fills a long list as it is read, a part in each call.
   add-rows: func(element: u32, rows: list<list-row>);
 
+  /// The switch of a row of a Card.
+  enum row-switch {
+    /// The row has none.
+    none,
+    off,
+    on,
+  }
+
+  /// A row of a Card the app fills itself.
+  record card-row {
+    title: string,
+    /// What the row says of it.
+    value: string,
+    toggle: row-switch,
+  }
+
+  /// The rows of a Card, 64 at most, in place of the ones it has. A tap on a row raises the
+  /// event "tapped", and one on its switch the event "turned": empty for none.
+  /// selected-index then gives the row. The switch shows what it was turned to: the app gives
+  /// the rows again when it is something else.
+  set-card-rows: func(element: u32, rows: list<card-row>, tapped: string, turned: string);
+
+  /// On a watch, shows a Page from its top, however far it was scrolled.
+  scroll-to-top: func(element: u32);
+
   /// Scrolls a ListBox no further than it takes to show a row whole.
   show-row: func(element: u32, index: s32);
 
@@ -113,7 +138,8 @@ interface app {
   /// layout names an event for Back (onBack) is the one that leaves its screen.
   leave: func();
 
-  /// The row selected in a ListBox, or the color chosen in a Swatches, from 0, or -1 for none.
+  /// The row selected in a ListBox, the one last tapped in a Card, or the color chosen in a
+  /// Swatches, from 0, or -1 for none.
   selected-index: func(element: u32) -> s32;
 
   /// Selects a row of a ListBox, or a color of a Swatches, or none with -1. It raises no event.
@@ -136,6 +162,14 @@ interface app {
   /// Runs an action of the app on that period, the first time one period from now, while
   /// the app is on the screen.
   every: func(milliseconds: u32, action: u32);
+
+  /// Has the system keep a text for the app, 4096 bytes at most, in place of the one it keeps.
+  /// An app that ends loses all it had: started again, it finds the text there. The system
+  /// keeps it until it restarts, or the app's package is removed.
+  keep: func(text: string);
+
+  /// The text the system keeps for the app, empty when there is none.
+  kept: func() -> string;
 
   /// A line in the kernel's log, after the app's name.
   log: func(text: string);
@@ -272,6 +306,12 @@ interface system {
 
   /// The date and the time it is, in the phone's time zone (settings).
   time: func() -> local-time;
+
+  /// The time zone, as its difference with UTC in minutes: 60 for UTC+01:00.
+  time-offset: func() -> s32;
+
+  /// Whether the clock counts 24 hours. It counts 12, with AM and PM, otherwise.
+  clock24: func() -> bool;
 
   /// The panel the phone draws on.
   panel: func() -> panel-info;
@@ -422,6 +462,86 @@ interface settings {
   /// addresses, four numbers from 0 to 255 with a dot between two, and the mask is ones then
   /// zeros. The gateway and the DNS server are addresses too, or empty for none.
   set-manual-address: func(address: string, subnet-mask: string, gateway: string, dns-server: string) -> setting-result;
+}
+
+/// What rings when its time comes, whatever the device shows and with the app closed: the
+/// alarms and the timer. The system shows what rings over everything else, until it is
+/// stopped or put off. They are the device's and not one app's: every app that asks for the
+/// interface sees them all. The system keeps them until it restarts, and drops them when the
+/// last package that asks for the interface is removed.
+interface alarms {
+  /// The days of the week an alarm rings on.
+  flags week-days {
+    monday,
+    tuesday,
+    wednesday,
+    thursday,
+    friday,
+    saturday,
+    sunday,
+  }
+
+  record alarm-info {
+    id: u32,
+    /// The time it rings at, in minutes of the day, on the clock the device shows.
+    minutes: u32,
+    /// With no day it rings once, and is off from then on.
+    days: week-days,
+    enabled: bool,
+    /// In how many minutes it rings, from the one the device shows. 0 for one that is off.
+    rings-in: u32,
+    /// How long until it rings again, in milliseconds, when it rang and was put off. 0 otherwise.
+    snoozed: u32,
+  }
+
+  enum timer-state {
+    /// It has no length, or ran out.
+    idle,
+    running,
+    paused,
+  }
+
+  /// The timer. Each length is in milliseconds.
+  record timer-info {
+    state: timer-state,
+    /// The length it was started with, and what was added to it.
+    length: u32,
+    /// What is left of it.
+    left: u32,
+  }
+
+  /// The alarms, 20 at most, in the order of their times.
+  all: func() -> list<alarm-info>;
+
+  /// Adds an alarm that is on and rings once. It answers its id, and 0 when there is no room
+  /// for one more or the minutes are no time of the day.
+  add: func(minutes: u32) -> u32;
+
+  /// Gives an alarm another time, and turns it on. This one and the three after it answer
+  /// false when no alarm has that id, or for minutes that are no time of the day.
+  set-time: func(id: u32, minutes: u32) -> bool;
+
+  set-days: func(id: u32, days: week-days) -> bool;
+
+  /// Turns an alarm on or off. One that was put off does not ring again for that.
+  set-enabled: func(id: u32, enabled: bool) -> bool;
+
+  remove: func(id: u32) -> bool;
+
+  timer: func() -> timer-info;
+
+  /// Starts the timer, in place of the one that runs. It answers false for a length of
+  /// nothing or of more than a day.
+  start-timer: func(milliseconds: u32) -> bool;
+
+  pause-timer: func();
+
+  resume-timer: func();
+
+  /// Makes the timer longer, as far as a day.
+  extend-timer: func(milliseconds: u32);
+
+  cancel-timer: func();
 }
 
 /// The kernel's page allocator and its collector, in figures.
@@ -718,6 +838,7 @@ world program {
   import app;
   import system;
   import settings;
+  import alarms;
   import memory;
   import processes;
   import storage;

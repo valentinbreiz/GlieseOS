@@ -3,8 +3,7 @@ using System;
 namespace GlieseOS.Timekeeping;
 
 /// <summary>
-/// The device's times and dates as text: a time as its clock writes it, and the time and the
-/// date its user types, the day first.
+/// The device's times and dates as text, as its clock and its log write them, the day first.
 /// </summary>
 internal static class ClockText
 {
@@ -12,9 +11,7 @@ internal static class ClockText
     public const int FirstYear = 2000;
     public const int LastYear = 2099;
 
-    private const int HoursInDay = 24;
     private const int MinutesInHour = 60;
-    private const int MonthsInYear = 12;
 
     private static readonly string[] s_days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -75,68 +72,8 @@ internal static class ClockText
         return $"UTC{(minutes < 0 ? '-' : '+')}{TwoDigits(whole / MinutesInHour)}:{TwoDigits(whole % MinutesInHour)}";
     }
 
-    /// <summary>Reads a time typed in 24 hours: "18:42", "9:05".</summary>
-    /// <param name="minutes">The time, in minutes of the day.</param>
-    /// <returns>False when the text is no time.</returns>
-    public static bool TryReadTime(string text, out int minutes)
-    {
-        minutes = 0;
-        string[] parts = text.Split(':');
-        if (parts.Length != 2
-            || !TryReadNumber(parts[0], 2, out int hour) || hour >= HoursInDay
-            || parts[1].Length != 2 || !TryReadNumber(parts[1], 2, out int minute) || minute >= MinutesInHour)
-        {
-            return false;
-        }
-
-        minutes = (hour * MinutesInHour) + minute;
-        return true;
-    }
-
-    /// <summary>Reads a date typed with its day first: "26/12/2026", "1/2/2027".</summary>
-    /// <returns>False when the text is no day of the years the device takes.</returns>
-    public static bool TryReadDate(string text, out DateTime date)
-    {
-        date = default;
-        string[] parts = text.Split('/');
-        if (parts.Length != 3
-            || !TryReadNumber(parts[0], 2, out int day)
-            || !TryReadNumber(parts[1], 2, out int month) || month < 1 || month > MonthsInYear
-            || !TryReadNumber(parts[2], 4, out int year) || year < FirstYear || year > LastYear
-            || day < 1 || day > DateTime.DaysInMonth(year, month))
-        {
-            return false;
-        }
-
-        date = new DateTime(year, month, day);
-        return true;
-    }
-
     public static string TwoDigits(int value)
     {
         return value < 10 ? $"0{value}" : value.ToString();
-    }
-
-    /// <summary>Reads a number made of digits alone, one at least and no more than that many.</summary>
-    private static bool TryReadNumber(string text, int mostDigits, out int number)
-    {
-        number = 0;
-        if (text.Length == 0 || text.Length > mostDigits)
-        {
-            return false;
-        }
-
-        for (int i = 0; i < text.Length; i++)
-        {
-            char c = text[i];
-            if (c is < '0' or > '9')
-            {
-                return false;
-            }
-
-            number = (number * 10) + (c - '0');
-        }
-
-        return true;
     }
 }

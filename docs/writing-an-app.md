@@ -257,10 +257,10 @@ A layout is in the format of Aura's layout files, with a `Screen` where Aura has
 | Element | Attributes | Event | What the code does with it |
 |---|---|---|---|
 | `Screen`, the root | `title` | `onBack`, `onOpen` (the system gave the app a file to open: see [Opening a file](#opening-a-file)) | `App.Leave()`, `App.OpenedFile` |
-| `Page`, of elements of the screen | `id`, `title` (what the top of the screen says while the page is shown) | | `Show`, and `SetText`, which sets its title |
-| `Label` | `id`, `text`, `color` (`text` or `dim`), `wrap` (`true`: a long text goes on several lines), `fill` (`true`: it takes the height the screen has left) | | `SetText` |
-| `Button` | `id`, `text` | `onClick` | `SetText` |
-| `Card`, of `Row` elements | | | |
+| `Page`, of elements of the screen | `id`, `title` (what the top of the screen says while the page is shown) | | `Show`, `ScrollToTop`, and `SetText`, which sets its title |
+| `Label` | `id`, `text`, `color` (`text` or `dim`), `size` (`large`), `wrap` (`true`: a long text goes on several lines), `fill` (`true`: it takes the height the screen has left) | | `SetText` |
+| `Button` | `id`, `text`, `quiet` (`true`: in the color of a card and not in the accent) | `onClick` | `SetText`, `Show`, `Hide` |
+| `Card`, of `Row` elements, or of none for the code to fill | `id` | | `SetCardRows`, `SelectedIndex` |
 | `Row` | `id`, `label` (on the left), `text` (the value, on the right); or a `Switch` in it, in the place of its text | `onClick`: the row lights up under the finger and shows an arrow | `SetText`, which sets the value |
 | `Switch`, in a `Row` | `id`, `checked` (`true`: on at the start) | `onChange` | `Checked` |
 | `Swatches`, a grid of colors, five a row | `id`, `rows` (how many rows of colors it has room for, 2 when left out) | `onChange` | `SetColors`, `SelectedIndex` |
@@ -285,6 +285,8 @@ The phone's keyboard, on its screen, types in the `TextField` of a `Dialog`, see
 - `SetItems(rows)` replaces the rows of a `ListBox` and clears its selection. In a row, a tab separates the left from the right. [A list](#a-list) has the rows with a picture, the marks and the rest.
 - `SelectedIndex` is the selected row of a `ListBox`, or the color chosen in a `Swatches`, from 0, or -1 for none. Setting it raises no event, and an index the element has no row or color for selects none.
 - `Checked` is whether a `Switch` is on. Setting it raises no event.
+- `SetCardRows(rows, tapped, turned)` gives a `Card` its rows, 64 at most, in place of the ones it has: each a `CardRow`, a title, a value and a `RowSwitch` (`None`, `Off` or `On`). A tap on a row raises the event `tapped`, one on its switch the event `turned`, and `SelectedIndex` is then the row. A phone's page does not scroll: a card of more than 12 rows runs off it.
+- `ScrollToTop()` shows a `Page` from its top on a watch, where a page scrolls.
 - `SetColors(colors)` gives a `Swatches` its colors, each `0xRRGGBB`, and chooses none. It has room for five a row: more than its rows hold stops the app.
 - `Buttons` is the buttons of a `GamePad` that are held now, by a finger or by a key. [A game from another console](#a-game-from-another-console) has the rest.
 
@@ -465,10 +467,11 @@ Everything an app does outside its own code goes through the classes of `GlieseO
 
 | Class | `Uses interface` | What it gives |
 |---|---|---|
-| `App` | none, every app has it | `Find(id)`, `On(event, action)`, `Every(milliseconds, action)`, `Log(text)`, `Leave()` |
+| `App` | none, every app has it | `Find(id)`, `On(event, action)`, `Every(milliseconds, action)`, `Log(text)`, `Leave()`, `Kept` |
 | `Element` | none for what the system draws; `wasm4` for `RunFrames` | [The screen](#the-screen) lists what each element has |
-| `Phone` | `system` | `Uptime`, milliseconds since the phone started, `Time`, the date and the time, what the system found of the machine when it started: `Panel`, `Cores`, `Ram`, `Disk`, `Pointer`, `Kernel`, whether it is a watch or a phone, `Form`, and what changes: `Battery`, `Link` and `Network`, how the network is set now |
+| `Phone` | `system` | `Uptime`, milliseconds since the phone started, `Time`, the date and the time, `TimeOffset` and `Clock24`, how its clock counts, what the system found of the machine when it started: `Panel`, `Cores`, `Ram`, `Disk`, `Pointer`, `Kernel`, whether it is a watch or a phone, `Form`, and what changes: `Battery`, `Link` and `Network`, how the network is set now |
 | `Settings` | `settings` | the phone's settings: `Accents`, `Current`, `Address`, `Kept`, and `SetAccent(index)`, `SetAccentTiles(on)`, `SetWallpaper(shown)`, `SetTimeOffset(minutes)`, `SetClock24(on)`, `SetAutomaticAddress()` and `SetManualAddress(address, subnetMask, gateway, dnsServer)` |
+| `Alarms` | `alarms` | what rings with the app closed: `All()`, `Add(minutes)`, `SetTime(id, minutes)`, `SetDays(id, days)`, `SetEnabled(id, on)` and `Remove(id)` for the alarms, `Timer`, `StartTimer(milliseconds)`, `PauseTimer()`, `ResumeTimer()`, `ExtendTimer(milliseconds)` and `CancelTimer()` for the timer |
 | `Memory` | `memory` | the kernel's page allocator and its collector in figures: `TotalPages`, `FreePages`, `PageSize`, `Collections` |
 | `Processes` | `processes` | what the phone runs: `All()`, `Clock`, `ThreadCount`, and `End(id)` and `SwitchTo(id)`, which end an app and show one |
 | `Storage` | `storage` | the folders and the files of the phone's storage: `State`, `ReadFolder(path, order, first, count)`, `CreateFolder(path)`, `Rename(path, name)`, `Delete(path)`, `ReadText(path)`, `WriteText(path, text, replace)`, `LoadText(path, area)`, `SaveText(path, area, replace)`, `Open(path)`, and `SetUp()`, which makes a volume on a blank disk |
@@ -487,6 +490,14 @@ Everything an app does outside its own code goes through the classes of `GlieseO
 `Phone.Time` is a `LocalTime`: the `Year`, the `Month` (1 to 12), the `Day`, the `Hour` (0 to 23), the `Minute`, the `Second` and the `Weekday` (0, Sunday, to 6), in the phone's time zone, which Settings sets.
 
 `Settings` reads the settings and changes them. `Wallpaper` is a `WallpaperKind` (`None`, `Picture` or `Animated`), which `SetWallpaper(kind)` changes: a phone answers `Invalid` to `Animated`. `Clock` is a `TimeSettings`, where the time comes from: `Automatic`, `FromNetwork`, `ByHand` and the `Server` that gave it. `SetAutomaticTime(on)`, `SetTime(minutes)` and `SetDate(year, month, day)` change it until the system restarts, and answer `NotSaved` for that. `Accents` gives the colors the phone has for its accent, each an `AccentColor` (`Name`, and `Color` as `0xRRGGBB`), and `Current` is a `PhoneSettings`: `Accent`, its place in `Accents`, `AccentTiles`, `Wallpaper`, `TimeOffset`, the difference with UTC in minutes, and `Clock24`. `Address` is an `AddressSettings`: `Automatic`, and the `Address`, the `SubnetMask`, the `Gateway` and the `DnsServer` set by hand, which stay while a DHCP server gives the address. A change is in force when it returns, and answers a `SettingResult`: `Saved`, `NotSaved` when the storage has no volume to keep it or refused it, or `Invalid` for a value the setting does not take, with nothing changed. A time zone is a whole number of quarters of an hour, from -720 to 840 minutes. Settings, in `apps/Settings/`, uses all of it. An app with this interface changes how the phone takes its network address: the Store's dialog says so of any package that asks for it.
+
+`Alarms.All()` gives an array of `AlarmInfo`: `Id`, `Minutes`, the time in minutes of the day, `Days`, a set of `WeekDays`, with none for an alarm that rings once, `Enabled`, `RingsIn`, in how many minutes it rings, and `Snoozed`, how many milliseconds an alarm that was put off waits. `Add` answers the new alarm's id, 0 when there is no room for a 21st, and the other changes answer false for an id no alarm has. `Alarms.Timer` is a `TimerInfo`: `State` (`Idle`, `Running` or `Paused`), `Length` and `Left`, in milliseconds. The system shows what rings, over everything else. The alarms and the timer are the device's: an app sees the ones another app set. They last until the device restarts, and go when the last package that asks for the interface is removed. This has the timer ring in five minutes, whether the app is open then or not:
+
+```csharp
+Alarms.StartTimer(5 * 60 * 1000);
+```
+
+`App.Kept` is a text the system keeps for the app, 4096 bytes of UTF-8 at most. An app that ends loses all it had, and finds the text when it starts again. The device keeps it until it restarts: what has to last longer goes in a file, with `Storage`. Clock, in `apps/Clock/`, uses both.
 
 `Packages.All()` gives an array of `PackageInfo`: `Name`, `DisplayName`, `Description`, `Author`, `Version` (the one the repository offers), `InstalledVersion`, `State` (`Available`, `Installed` or `BuiltIn`), `Size` in bytes and `Uses`, the interfaces the package asks for. `Refresh`, `Install`, `Remove` and `Open` answer a `PackageResult`: `Done`, `NoNetwork`, `Unreachable`, `Invalid`, `NotFound`, `PartOfSystem`, `NoStorage` or `Failed`. `Refresh` and `Install` download, and the phone waits until they return: say on the screen what is about to happen, return, and do it from a timer. While it reads the list the phone draws nothing. An install takes seconds, and `Install` takes a `Button` of the layout with the name: the system fills it from the left as the install goes, and the button takes no tap until it is over. The Store, in `apps/Store/`, uses all of it. An app with this interface installs and removes apps: the Store's dialog says so of any package that asks for it.
 
@@ -581,6 +592,7 @@ So an app weighs what it calls, and a larger module takes longer to open:
 | an app with one LINQ query over an array | 90 KB |
 | Settings | 106 KB |
 | Files | 112 KB |
+| Clock | 143 KB |
 | an app with one call to `Regex.IsMatch` | 376 KB |
 
 Part of .NET is not there, because a module has nothing under it but the system's interfaces:

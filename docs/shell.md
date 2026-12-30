@@ -1,6 +1,6 @@
 # The phone's shell
 
-The shell is what the phone shows on its 720x1440 panel: a status bar, a navigation bar with Back and Home, and a home screen with the clock and a tile for each app over a wallpaper. A tile opens Clock, which is [the system's own](apps.md#clock), or an app that is a package: [How an app runs](app-architecture.md) has what happens once a tile is opened.
+The shell is what the phone shows on its 720x1440 panel: a status bar, a navigation bar with Back and Home, and a home screen with the clock and a tile for each app over a wallpaper. A tile opens an app, which is a package: [How an app runs](app-architecture.md) has what happens then. The shell has two screens of its own, Home and the one [an alarm rings on](apps.md#clock).
 
 ## The components
 

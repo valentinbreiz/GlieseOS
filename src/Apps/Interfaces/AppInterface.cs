@@ -32,6 +32,10 @@ internal sealed class AppInterface
     private readonly IScreen _screen;
     private readonly AppWriter _writer;
     private readonly Action<string> _log;
+    private readonly Action<string> _raise;
+
+    /// <summary>What the system keeps for the app while it is closed.</summary>
+    private readonly KeptText _kept;
 
     /// <summary>The elements the module found, in the order it found them: its number for one is its place here, from 1.</summary>
     private readonly List<ScreenElement> _elements = [];
@@ -50,11 +54,15 @@ internal sealed class AppInterface
     /// <param name="screen">The app's screen.</param>
     /// <param name="writer">Writes what a function returns into the app's memory.</param>
     /// <param name="log">Writes a line of the app to the kernel's log.</param>
-    public AppInterface(IScreen screen, AppWriter writer, Action<string> log)
+    /// <param name="kept">What the system keeps for the app while it is closed.</param>
+    /// <param name="raise">Runs the action the app asked for an event, as the layout's own events do.</param>
+    public AppInterface(IScreen screen, AppWriter writer, Action<string> log, KeptText kept, Action<string> raise)
     {
         _screen = screen;
         _writer = writer;
         _log = log;
+        _kept = kept;
+        _raise = raise;
     }
 
     /// <summary>The imports of the interface, for the app it was made for.</summary>
@@ -69,6 +77,8 @@ internal sealed class AppInterface
         imports.AddAction("set-items", 3, SetItems);
         imports.AddAction("set-rows", 3, SetRows);
         imports.AddAction("add-rows", 3, AddRows);
+        imports.AddAction("set-card-rows", 7, SetCardRows);
+        imports.AddAction("scroll-to-top", 1, ScrollToTop);
         imports.AddAction("show-row", 2, ShowRow);
         imports.AddAction("set-marking", 2, SetMarking);
         imports.AddAction("set-mark", 3, SetMark);
@@ -84,6 +94,8 @@ internal sealed class AppInterface
         imports.AddAction("set-colors", 3, SetColors);
         imports.AddAction("on", 3, On);
         imports.AddAction("every", 2, Every);
+        imports.AddAction("keep", 2, Keep);
+        imports.AddAction("kept", 1, GetKept);
         imports.AddAction("log", 2, Log);
         imports.AddFunction("buttons", 1, GetButtons);
         imports.AddAction("opened-file", 1, GetOpenedFile);
@@ -246,6 +258,59 @@ internal sealed class AppInterface
         return 0;
     }
 
+    /// <summary>
+    /// set-card-rows(element, rows, count, tapped, length, turned, length): the rows of a card,
+    /// and the events a tap on one, and on its switch, raises.
+    /// </summary>
+    private int SetCardRows(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        const string Function = "app.set-card-rows";
+
+        ScreenElement element = Element(arguments[0], Function);
+        AppCardRow[] given = AppReader.ReadCardRows(memory, arguments[1], arguments[2], Function);
+        Action? tapped = Raises(AppReader.Read(memory, arguments[3], arguments[4], Function));
+        Action? turned = Raises(AppReader.Read(memory, arguments[5], arguments[6], Function));
+        List<CardRow> rows = [];
+        for (int i = 0; i < given.Length; i++)
+        {
+            Switch? toggle = given[i].Switch is bool on ? new Switch(on) { Changed = turned } : null;
+            rows.Add(new CardRow(given[i].Title, given[i].Value, toggle, tapped));
+        }
+
+        try
+        {
+            element.SetCardRows(rows);
+        }
+        catch (ScreenException ex)
+        {
+            throw new WasmException($"{Function}: {ex.Message}");
+        }
+
+        return 0;
+    }
+
+    /// <summary>What raises an event of the app's own, null for one with no name.</summary>
+    private Action? Raises(string name)
+    {
+        return name.Length == 0 ? null : () => _raise(name);
+    }
+
+    /// <summary>scroll-to-top(element): shows a page from its top, on a watch.</summary>
+    private int ScrollToTop(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        ScreenElement element = Element(arguments[0], "app.scroll-to-top");
+        try
+        {
+            element.ScrollToTop();
+        }
+        catch (ScreenException ex)
+        {
+            throw new WasmException($"app.scroll-to-top: {ex.Message}");
+        }
+
+        return 0;
+    }
+
     /// <summary>show-row(element, index): scrolls a list no further than it takes to show a row whole.</summary>
     private int ShowRow(Span<byte> memory, ReadOnlySpan<int> arguments)
     {
@@ -369,7 +434,7 @@ internal sealed class AppInterface
         return 0;
     }
 
-    /// <summary>selected-index(element): the row selected in a list, from 0, or -1.</summary>
+    /// <summary>selected-index(element): the row selected in a list, or last tapped in a card, from 0, or -1.</summary>
     private int GetSelectedIndex(Span<byte> memory, ReadOnlySpan<int> arguments)
     {
         ScreenElement element = Element(arguments[0], "app.selected-index");
@@ -474,6 +539,21 @@ internal sealed class AppInterface
         }
 
         _timers.Add(new AppTimer(arguments[1], interval));
+        return 0;
+    }
+
+    /// <summary>keep(text, length): the text the system keeps for the app while it is closed.</summary>
+    private int Keep(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        _kept.Text = AppReader.Read(memory, arguments[0], arguments[1], "app.keep");
+        return 0;
+    }
+
+    /// <summary>kept(result): that text. Its address and its length are written at "result".</summary>
+    private int GetKept(Span<byte> memory, ReadOnlySpan<int> arguments)
+    {
+        _writer.Require(arguments[0], 2 * sizeof(int), "app.kept");
+        _writer.WriteText(arguments[0], _kept.Text, "app.kept");
         return 0;
     }
 

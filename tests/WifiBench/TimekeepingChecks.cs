@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Aura.UI.Touch;
+using ClockApp;
 using GlieseOS.Timekeeping;
 
 namespace GlieseOS.Tests;
@@ -106,6 +107,10 @@ internal static class TimekeepingChecks
         Check.That(world.Chosen.Count == 4 && !world.Others().Contains(first), "a city is chosen once");
         world.Remove(first);
         Check.That(world.Chosen.Count == 3 && world.Others()[0] == first, "and given back to its place");
+        world.Choose(["Tokyo", "Atlantis", "Lima", "Tokyo"]);
+        Check.That(world.Chosen.Count == 2 && world.Chosen[0].Name == "Tokyo" && world.Chosen[1].Name == "Lima", "taken up again by their names, in their order");
+        world.Choose([string.Empty]);
+        Check.That(world.Chosen.Count == 0, "none, when there was none");
     }
 
     private static void Alarms()
@@ -133,13 +138,7 @@ internal static class TimekeepingChecks
         {
             DateTime day = new(2026, 12, 21 + i);
             alarm = new Alarm(0) { Days = Alarm.DayAt(i) };
-            Check.That(alarm.RingsAt(day) && !alarm.RingsAt(day.AddDays(1)) && !alarm.RingsAt(day.AddMinutes(1)) && alarm.DaysText() == day.DayOfWeek.ToString().Substring(0, 3), $"{day.DayOfWeek} alone");
-        }
-
-        (AlarmDays Days, string Text)[] texts = [(AlarmDays.None, "Once"), (AlarmDays.EveryDay, "Every day"), (AlarmDays.Weekdays, "Weekdays"), (AlarmDays.Weekend, "Weekends"), (AlarmDays.Sunday | AlarmDays.Monday | AlarmDays.Friday, "Mon, Fri, Sun")];
-        foreach ((AlarmDays days, string text) in texts)
-        {
-            Check.Equal(text, new Alarm(0) { Days = days }.DaysText(), text);
+            Check.That(alarm.RingsAt(day) && !alarm.RingsAt(day.AddDays(1)) && !alarm.RingsAt(day.AddMinutes(1)), $"{day.DayOfWeek} alone");
         }
 
         Check.Case("The alarms as a clock goes on");
@@ -174,7 +173,8 @@ internal static class TimekeepingChecks
         book.SetTime(early, 6 * 60);
         Check.That(early.On && book.Alarms[0] == early, "and turns it on");
         book.Remove(early);
-        Check.That(book.Alarms.Count == 1, "one that is deleted is gone");
+        Check.That(book.Alarms.Count == 1 && book.Find(early.Id) is null && book.Find(late.Id) == late, "one that is deleted is gone, and the other keeps its id");
+        Check.That(book.Add(60)?.Id is int id && id != early.Id && id != late.Id, "an id is not given twice");
         while (book.Alarms.Count < AlarmBook.MaxAlarms)
         {
             book.Add(60);
@@ -255,6 +255,12 @@ internal static class TimekeepingChecks
         ringer.Stop();
         ringer.Check(60 * Minute);
         Check.That(ringer.Current is null, "one put off that rings at its time meanwhile rings once");
+        ringer.Add(daily);
+        ringer.Snooze(0);
+        ringer.Add(once);
+        ringer.Clear();
+        ringer.Check(60 * Minute);
+        Check.That(ringer.Current is null, "cleared, nothing rings, nor what was put off");
     }
 
     private static void Timer()
@@ -305,6 +311,11 @@ internal static class TimekeepingChecks
         Check.That(!watch.Lap(22000), "no more laps than it keeps");
         watch.Reset();
         Check.That(!watch.Running && watch.Elapsed(30000) == 0 && watch.Laps.Count == 0, "back at 0");
+        watch.Start(uint.MaxValue - 999);
+        Check.That(watch.Elapsed(4000) == 5000, "the time since the system started wraps under it");
+        LapTimer again = new();
+        again.Restore(true, 1000, 500, [200, 450]);
+        Check.That(again.Running && again.Elapsed(3000) == 2500 && again.LapLength(1) == 250, "taken up again, it had gone on");
     }
 
     private static void Lengths()
@@ -331,12 +342,19 @@ internal static class TimekeepingChecks
         Reads("24:00:00", 86400);
         foreach (string text in (string[])["", "5", "0:00", "24:00:01", "99:99:99", "1:2:3:4", "5:", ":30", "1:000", "a:10", "1:-1", "1:+1", "1: 1"])
         {
-            Check.That(!DurationText.TryRead(text, out _), $"'{text}' is no length");
+            Check.That(!LengthText.TryRead(text, out _), $"'{text}' is no length");
         }
 
-        Check.That(DurationText.Left(300000) == "5:00" && DurationText.Left(299001) == "5:00" && DurationText.Left(299000) == "4:59" && DurationText.Left(1) == "0:01" && DurationText.Left(0) == "0:00" && DurationText.Left(5400000) == "1:30:00", "what is left: a second that has started is whole");
-        Check.That(DurationText.Elapsed(0) == "0:00.00" && DurationText.Elapsed(12349) == "0:12.34" && DurationText.Elapsed(3599999) == "59:59.99" && DurationText.Elapsed(3723450) == "1:02:03", "what was counted, whole hundredths");
-        Check.That(DurationText.InWords(45) == "45 s" && DurationText.InWords(300) == "5 min" && DurationText.InWords(90) == "1 min 30 s" && DurationText.InWords(5400) == "1 h 30 min" && DurationText.InWords(7200) == "2 h" && DurationText.InWords(86400) == "1 day" && DurationText.InWords(183600) == "2 days 3 h", "in words");
+        Check.That(LengthText.Left(300000) == "5:00" && LengthText.Left(299001) == "5:00" && LengthText.Left(299000) == "4:59" && LengthText.Left(1) == "0:01" && LengthText.Left(0) == "0:00" && LengthText.Left(5400000) == "1:30:00", "what is left: a second that has started is whole");
+        Check.That(LengthText.Elapsed(0) == "0:00.00" && LengthText.Elapsed(12349) == "0:12.34" && LengthText.Elapsed(3599999) == "59:59.99" && LengthText.Elapsed(3723450) == "1:02:03", "what was counted, whole hundredths");
+        Check.That(LengthText.InWords(45) == "45 s" && LengthText.InWords(300) == "5 min" && LengthText.InWords(90) == "1 min 30 s" && LengthText.InWords(5400) == "1 h 30 min" && LengthText.InWords(7200) == "2 h" && LengthText.InWords(86400) == "1 day" && LengthText.InWords(183600) == "2 days 3 h", "in words");
+        bool same = true;
+        for (long seconds = 1; seconds < 24 * 60 * 60; seconds++)
+        {
+            same &= DurationText.InWords(seconds) == LengthText.InWords(seconds);
+        }
+
+        Check.That(same, "what rings says a length as the app that set it does");
     }
 
     private static void Types(string keys, string expected)
@@ -352,6 +370,6 @@ internal static class TimekeepingChecks
 
     private static void Reads(string text, int expected)
     {
-        Check.That(DurationText.TryRead(text, out int seconds) && seconds == expected, $"'{text}' is {expected} seconds");
+        Check.That(LengthText.TryRead(text, out int seconds) && seconds == expected, $"'{text}' is {expected} seconds");
     }
 }

@@ -1,7 +1,8 @@
 using Aura.UI.Screens;
+using GlieseOS.Apps;
 using GlieseOS.Timekeeping;
 
-namespace GlieseOS.Apps.Clock;
+namespace GlieseOS.Shell;
 
 /// <summary>
 /// What a device shows over everything else while an alarm or the timer rings. The kernel has
@@ -10,7 +11,7 @@ namespace GlieseOS.Apps.Clock;
 /// </summary>
 internal sealed class RingScreen
 {
-    private const string LayoutFile = "Clock/Ringing.xml";
+    private const string LayoutFile = "Ringing.xml";
 
     /// <summary>How long the panel is lit, then how long it is not, in milliseconds: one flash a second, slow enough for any eye.</summary>
     private const long HalfPeriod = 500;
@@ -25,7 +26,7 @@ internal sealed class RingScreen
     /// <param name="width">The width a component of the screen spans.</param>
     public RingScreen(Ring ring, int width)
     {
-        Host = new AppHost("Ringing", width, "Ringing.xml", EmbeddedFiles.ReadText(LayoutFile));
+        Host = new AppHost("Ringing", width, LayoutFile, EmbeddedFiles.ReadText(LayoutFile));
         Host.On("stop", OnStop);
         Host.On("later", OnLater);
 

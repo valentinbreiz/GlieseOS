@@ -1,6 +1,8 @@
+// This code is licensed under the BSD 3-Clause license (see LICENSE for details)
+
 using System;
 
-namespace GlieseOS.Timekeeping;
+namespace ClockApp;
 
 /// <summary>When a place puts its clocks an hour forward, and back: the rules in force in 2026.</summary>
 internal enum SummerTime

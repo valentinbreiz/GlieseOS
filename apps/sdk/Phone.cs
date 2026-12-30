@@ -18,6 +18,12 @@ public static class Phone
     /// </summary>
     public static LocalTime Time => SystemImports.Time();
 
+    /// <summary>The time zone, as its difference with UTC in minutes: 60 for UTC+01:00.</summary>
+    public static int TimeOffset => SystemImports.TimeOffset();
+
+    /// <summary>Whether the clock counts 24 hours. It counts 12, with AM and PM, otherwise.</summary>
+    public static bool Clock24 => SystemImports.Clock24();
+
     /// <summary>
     /// The panel the phone draws on: its size in pixels, and the display that drives it, with
     /// an empty name when the system found none.

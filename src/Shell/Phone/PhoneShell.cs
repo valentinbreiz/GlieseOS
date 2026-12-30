@@ -36,8 +36,8 @@ namespace GlieseOS.Shell.Phone;
 /// far it is.
 /// </para>
 /// <para>
-/// A tile opens Clock, which is the system's own, or a package. An alarm, or the timer, rings
-/// over whatever is shown, and Home does not answer it. A package the
+/// Every tile opens a package: the shell has no screen of its own but Home, and the one an
+/// alarm or the timer rings on, over whatever is shown, which Home does not answer. A package the
 /// phone gets or loses while it runs gets or loses its screen and its tile at the end of the
 /// pass.
 /// </para>
@@ -54,12 +54,10 @@ internal sealed class PhoneShell : IShell
     private readonly PackageManager _packages;
     private readonly HomeScreen _home;
 
-    private readonly ClockScreen _clock;
-
     /// <summary>What rings over the rest, null for nothing.</summary>
     private RingingScreen? _ring;
 
-    /// <summary>The screen of each package the phone has, in the order of the tiles, which come after Clock's.</summary>
+    /// <summary>The screen of each package the phone has, in the order of the tiles.</summary>
     private readonly List<AppScreen> _apps = [];
 
     /// <summary>What <see cref="PackageManager.Revision"/> was when the screens and the tiles were last made.</summary>
@@ -132,10 +130,6 @@ internal sealed class PhoneShell : IShell
         Gui.BottomInset = NavigationBar.BarHeight;
 
         _home = new HomeScreen(this);
-        _clock = new ClockScreen(this)
-        {
-            Visible = false
-        };
         _history.Add(_home);
         SyncApps();
         _navigationBar.CanGoBack = false;
@@ -417,7 +411,7 @@ internal sealed class PhoneShell : IShell
 
         _apps.Clear();
         _apps.AddRange(kept);
-        _home.SetApps([_clock, .. _apps]);
+        _home.SetApps(_apps);
     }
 
     /// <summary>

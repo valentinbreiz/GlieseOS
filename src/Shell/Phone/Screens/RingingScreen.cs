@@ -2,7 +2,6 @@
 
 using System;
 using Aura.UI.Touch;
-using GlieseOS.Apps.Clock;
 using GlieseOS.Timekeeping;
 
 namespace GlieseOS.Shell.Phone.Screens;

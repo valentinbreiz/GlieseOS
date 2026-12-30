@@ -1,0 +1,10 @@
+<Project Sdk="NetWasm.Sdk">
+
+  <Import Project="../sdk/App.props" />
+
+  <!-- The app's code is in ClockApp: a namespace named as the app would hide the words it is about. -->
+  <PropertyGroup>
+    <RootNamespace>ClockApp</RootNamespace>
+  </PropertyGroup>
+
+</Project>

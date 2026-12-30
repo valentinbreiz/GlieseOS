@@ -45,7 +45,7 @@ internal sealed class AppSystem
         long start = Stopwatch.GetTimestamp();
         WasmModule module = package.ReadModule();
         long read = Milliseconds(ref start);
-        WasmApp app = new(_engine, module, host.Screen, package.Interfaces, _services, host.Log);
+        WasmApp app = new(_engine, module, host.Screen, package.Interfaces, _services, host.Log, package.Kept);
         host.Module = app;
         long loaded = Milliseconds(ref start);
         app.Start();

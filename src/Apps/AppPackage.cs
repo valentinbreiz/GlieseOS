@@ -71,6 +71,9 @@ internal sealed class AppPackage
     /// </summary>
     public IReadOnlyList<string> Endings { get; }
 
+    /// <summary>What the system keeps for the app while it is closed.</summary>
+    public KeptText Kept { get; } = new();
+
     /// <summary>
     /// Whether the app's code is read without a wait: false for a module the kernel has yet
     /// to validate.

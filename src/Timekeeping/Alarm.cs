@@ -6,10 +6,15 @@ namespace GlieseOS.Timekeeping;
 /// <summary>An alarm: a time of the day, the days it rings on, and whether it is on.</summary>
 internal sealed class Alarm
 {
+    public const int MinutesInDay = 24 * 60;
+
     private const int DaysInWeek = 7;
 
     /// <summary>The names of the days, in the order of <see cref="AlarmDays"/>.</summary>
     private static readonly string[] s_names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+    /// <summary>What an app names it by, from 1. No other alarm had it since the device started.</summary>
+    public int Id { get; init; }
 
     /// <summary>The time it rings at, in minutes of the day. <see cref="AlarmBook.SetTime"/> changes it.</summary>
     public int Minutes { get; set; }

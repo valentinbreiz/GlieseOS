@@ -66,6 +66,7 @@ internal sealed class WasmApp
     /// <param name="interfaces">The names of the interfaces of the system the app was granted.</param>
     /// <param name="services">What of the device the interfaces of the system work on.</param>
     /// <param name="log">Writes a line of the app to the kernel's log.</param>
+    /// <param name="kept">What the system keeps for the app while it is closed.</param>
     /// <exception cref="WasmException">
     /// The module is not valid, imports a function no interface it was granted has, starts with
     /// more memory than an app may have, or its runtime failed to set itself up.
@@ -78,10 +79,10 @@ internal sealed class WasmApp
     /// screen that loads an app does. 3.0.109 no longer shows it. docs/app-architecture.md, "On
     /// Cosmos 3.0.109", has what was measured.
     /// </remarks>
-    public WasmApp(IWasmEngine engine, WasmModule module, IScreen screen, IReadOnlyList<string> interfaces, SystemServices services, Action<string> log)
+    public WasmApp(IWasmEngine engine, WasmModule module, IScreen screen, IReadOnlyList<string> interfaces, SystemServices services, Action<string> log, KeptText kept)
     {
         _log = log;
-        _interface = new AppInterface(screen, _writer, log);
+        _interface = new AppInterface(screen, _writer, log, kept, Raise);
 
         WasmImports[] imports = new WasmImports[interfaces.Count + 1];
         imports[0] = _interface.CreateImports();

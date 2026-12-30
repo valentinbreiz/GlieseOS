@@ -523,6 +523,8 @@ internal static class Program
                 return "what the phone is";
             case "settings":
                 return "the phone's settings and its network address";
+            case "alarms":
+                return "the alarms and the timer";
             case "memory":
                 return "the memory's figures";
             case "processes":

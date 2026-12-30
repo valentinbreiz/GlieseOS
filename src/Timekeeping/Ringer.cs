@@ -92,6 +92,14 @@ internal sealed class Ringer
         return index < 0 ? null : _snoozedUntil[index] - now;
     }
 
+    /// <summary>Nothing rings any more, nor will for having been put off.</summary>
+    public void Clear()
+    {
+        _rings.Clear();
+        _snoozed.Clear();
+        _snoozedUntil.Clear();
+    }
+
     /// <summary>An alarm that was put off does not ring again for that: it was turned off, changed or deleted.</summary>
     public void ForgetSnooze(Alarm alarm)
     {

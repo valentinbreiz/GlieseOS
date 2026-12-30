@@ -6,7 +6,9 @@ using System.Diagnostics;
 using System.IO;
 using Cosmos.Kernel.System.Diagnostics;
 using GlieseOS.Apps;
+using GlieseOS.Apps.Interfaces;
 using GlieseOS.Storage;
+using GlieseOS.Timekeeping;
 using GlieseOS.Wasm;
 
 namespace GlieseOS.Packages;
@@ -221,6 +223,7 @@ internal sealed class PackageManager : IPackageManager
         if (replaced is not null)
         {
             _installed.Remove(replaced);
+            package.Package.Kept.Text = replaced.Package.Kept.Text;
         }
 
         _installed.Add(package);
@@ -254,6 +257,12 @@ internal sealed class PackageManager : IPackageManager
         _installed.Remove(installed);
         Revision++;
         Report($"{installed.Package.Name} removed");
+        if (installed.Package.Uses(AlarmsInterface.Name) && !IsUsed(AlarmsInterface.Name))
+        {
+            // What rings is stopped or changed from an app, and none is left that can.
+            Timekeeper.Clear();
+        }
+
         return PackageResult.Done;
     }
 
@@ -416,6 +425,20 @@ internal sealed class PackageManager : IPackageManager
             Report($"{path}: {ex.Message}");
             return null;
         }
+    }
+
+    /// <summary>Whether a package the device has asks for that interface.</summary>
+    private bool IsUsed(string name)
+    {
+        foreach (AppPackage package in GetPackages())
+        {
+            if (package.Uses(name))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Whether two lists name the same interfaces, in any order.</summary>

@@ -1,8 +1,10 @@
+// This code is licensed under the BSD 3-Clause license (see LICENSE for details)
+
 using System.Collections.Generic;
 
-namespace GlieseOS.Timekeeping;
+namespace ClockApp;
 
-/// <summary>The cities the device can show the time of, by their names, and those that were chosen.</summary>
+/// <summary>The cities Clock can show the time of, by their names, and those that were chosen.</summary>
 internal sealed class WorldClock
 {
     private static readonly WorldCity[] s_all =
@@ -70,11 +72,21 @@ internal sealed class WorldClock
     /// <summary>The clock starts with a city west of Europe, one in it and one east of it.</summary>
     public WorldClock()
     {
-        for (int i = 0; i < s_all.Length; i++)
+        Choose(["New York", "Paris", "Tokyo"]);
+    }
+
+    /// <summary>Chooses the cities of those names, and no other. A name no city has is passed over.</summary>
+    public void Choose(string[] names)
+    {
+        _chosen.Clear();
+        foreach (string name in names)
         {
-            if (s_all[i].Name is "New York" or "Paris" or "Tokyo")
+            foreach (WorldCity city in s_all)
             {
-                _chosen.Add(s_all[i]);
+                if (city.Name == name)
+                {
+                    Add(city);
+                }
             }
         }
     }

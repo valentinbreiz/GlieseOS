@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/apps/">
     <Project Path="About/About.csproj" />
+    <Project Path="Clock/Clock.csproj" />
     <Project Path="CosmicInw4ders/CosmicInw4ders.csproj" />
     <Project Path="Files/Files.csproj" />
     <Project Path="PanelPon4/PanelPon4.csproj" />

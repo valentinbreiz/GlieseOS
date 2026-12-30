@@ -4,6 +4,7 @@ using System;
 using GlieseOS.Apps.Abi;
 using GlieseOS.Hardware;
 using GlieseOS.Network;
+using GlieseOS.Settings;
 using GlieseOS.Wasm;
 
 namespace GlieseOS.Apps.Interfaces;
@@ -58,8 +59,9 @@ internal static class SystemInterface
     /// <param name="network">The device's network, for how it is set.</param>
     /// <param name="uptime">Milliseconds since the kernel started.</param>
     /// <param name="time">The date and the time it is, in the device's time zone.</param>
+    /// <param name="settings">The device's settings, for how its clock counts.</param>
     /// <param name="writer">Writes what a function returns into the app's memory.</param>
-    public static WasmImports Create(MachineFacts facts, INetwork network, Func<long> uptime, Func<DateTime> time, AppWriter writer)
+    public static WasmImports Create(MachineFacts facts, INetwork network, Func<long> uptime, Func<DateTime> time, SystemSettings settings, AppWriter writer)
     {
         WasmImports imports = new(AppAbi.Interface(Name));
 
@@ -68,6 +70,10 @@ internal static class SystemInterface
 
         // time(result): the record is written at "result".
         imports.AddAction("time", 1, (memory, arguments) => WriteTime(time(), writer, arguments[0]));
+
+        // time-offset() and clock24(): how the clock counts, which only "settings" changes.
+        imports.AddFunction("time-offset", 0, (memory, arguments) => settings.TimeOffset);
+        imports.AddFunction("clock24", 0, (memory, arguments) => settings.Clock24 ? 1 : 0);
 
         // panel(result) and disk(result): the record is written at "result".
         imports.AddAction("panel", 1, (memory, arguments) => WritePanel(facts, writer, arguments[0]));

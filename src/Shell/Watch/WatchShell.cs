@@ -9,7 +9,6 @@ using Aura.UI.Touch;
 using Cosmos.Kernel.System.Diagnostics;
 using Cosmos.Kernel.System.Graphics;
 using GlieseOS.Apps;
-using GlieseOS.Apps.Clock;
 using GlieseOS.Hardware;
 using GlieseOS.Packages;
 using GlieseOS.Processes;
@@ -24,13 +23,12 @@ namespace GlieseOS.Shell.Watch;
 /// <list type="bullet">
 /// <item>A tap on the face shows the apps.</item>
 /// <item>A tap on an app opens it. Its screen is a layout file of GlieseOS, drawn for the
-/// watch (<see cref="WatchView"/>). Clock is the system's own, and the
-/// others are packages (<see cref="AppSystem"/>): the apps the phone has.</item>
+/// watch (<see cref="WatchView"/>). The apps are packages (<see cref="AppSystem"/>), the ones
+/// the phone has.</item>
 /// <item>A screen pulled aside from the panel's left edge is Back: it goes from a page of an
 /// app to the one above, from an app to the list, and from the list to the face. An app that
 /// is left ends: it starts afresh the next time it is opened.</item>
-/// <item>A package's app that stops, or that cannot be opened, leaves a screen that says why.
-/// Clock leaves the list when its code throws.</item>
+/// <item>An app that stops, or that cannot be opened, leaves a screen that says why.</item>
 /// <item>An alarm, or the timer, rings over whatever is shown, which comes back as it was once
 /// the ring was answered (<see cref="RingScreen"/>).</item>
 /// </list>
@@ -51,7 +49,7 @@ internal sealed partial class WatchShell : IShell
     private readonly Canvas _canvas;
     private readonly AppSystem _system;
 
-    /// <summary>The packages of the list, in the order of their rows, which come after Clock's.</summary>
+    /// <summary>The packages of the list, in the order of their rows.</summary>
     private readonly List<AppPackage> _packages = [];
 
     private readonly WatchFace _face;
@@ -68,7 +66,7 @@ internal sealed partial class WatchShell : IShell
     /// <summary>The list of the apps while it is shown, or under the app that is open.</summary>
     private AppHost? _launcher;
 
-    /// <summary>The app that is open, null for none, and its process when it is a package's.</summary>
+    /// <summary>The app that is open, null for none, and its process: a screen that only says why an app is not there has none.</summary>
     private AppHost? _app;
     private RunningProcess? _process;
 
@@ -96,7 +94,7 @@ internal sealed partial class WatchShell : IShell
     /// <summary>Whether the last <see cref="Update"/> saw the minute change, or the way the time is written.</summary>
     private bool MinuteChanged { get; set; }
 
-    /// <summary>Whether the app that is open is a package's: its module leaves garbage as it runs.</summary>
+    /// <summary>Whether an app is open: its module leaves garbage as it runs.</summary>
     private bool RunsModule => _app?.Module is not null;
 
     /// <param name="canvas">The screen the kit composes on.</param>
@@ -262,7 +260,6 @@ internal sealed partial class WatchShell : IShell
         }
         else if ((_app ?? _launcher) is AppHost under)
         {
-            _app?.MinuteChanged?.Invoke();
             Show(under);
             WriteScreen(under.Name);
         }
@@ -271,15 +268,9 @@ internal sealed partial class WatchShell : IShell
     /// <summary>A pass while the list of the apps or an app is shown: the app's own code runs from here.</summary>
     private void StepApps(DateTime now)
     {
-        if (MinuteChanged)
-        {
-            _app?.MinuteChanged?.Invoke();
-        }
-
         long start = Stopwatch.GetTimestamp();
         long milliseconds = start * 1000 / Stopwatch.Frequency;
         _view.Update();
-        _app?.Passed?.Invoke();
         _app?.Module?.Tick(milliseconds);
         _system.Processes.ChargeForeground(Stopwatch.GetTimestamp() - start);
 
@@ -300,7 +291,7 @@ internal sealed partial class WatchShell : IShell
         {
             int index = _opening;
             _opening = -1;
-            Open(index);
+            Open(_packages[index], null);
         }
         else if (shown is not null && shown.Screen.LeaveRequested)
         {
@@ -320,7 +311,7 @@ internal sealed partial class WatchShell : IShell
     private void ShowApps()
     {
         AppHost launcher = new("Apps", _panel, "Apps", AppsLayout);
-        List<ListRow> rows = [RowOf(ClockApp.Name, 0)];
+        List<ListRow> rows = [];
         _packages.Clear();
         _packages.AddRange(_system.Packages.GetPackages());
         for (int i = 0; i < _packages.Count; i++)
@@ -340,22 +331,6 @@ internal sealed partial class WatchShell : IShell
         _view.Visible = true;
         Show(launcher);
         WriteScreen("Apps");
-    }
-
-    /// <summary>Opens the app of a row of the list: its layout is read, and its code fills it.</summary>
-    private void Open(int index)
-    {
-        if (index > 0)
-        {
-            Open(_packages[index - 1], null);
-            return;
-        }
-
-        AppHost app = new(ClockApp.Name, _panel, ClockApp.LayoutFile, EmbeddedFiles.ReadText(ClockApp.LayoutFile));
-        new ClockApp().Start(app);
-        _app = app;
-        Show(app);
-        WriteScreen(ClockApp.Name);
     }
 
     /// <summary>Opens the app of a package, in place of the one that is open.</summary>

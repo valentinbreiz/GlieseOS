@@ -1,10 +1,11 @@
 using System;
 using Aura.UI.Touch;
+using ClockApp;
 using GlieseOS.Timekeeping;
 
 namespace GlieseOS.Tests;
 
-/// <summary>The time and the date typed by hand: what the keys make, what is read of it, and how the clock writes a time.</summary>
+/// <summary>The time and the date typed by hand: what the keys make, what Clock reads of a time, and how the clock writes one.</summary>
 internal static class ClockChecks
 {
     public static void Run()
@@ -35,14 +36,14 @@ internal static class ClockChecks
         for (int minute = 0; minute < 24 * 60; minute++)
         {
             string text = ClockText.Digits(minute / 60, minute % 60, true);
-            each &= Typed(text.Replace(":", string.Empty), FieldKeys.Time) == text && ClockText.TryReadTime(text, out int read) && read == minute;
+            each &= Typed(text.Replace(":", string.Empty), FieldKeys.Time) == text && TimeText.TryRead(text, out int read) && read == minute;
         }
 
         Check.That(each, "each minute of a day is typed with four digits and read back");
-        Check.That(ClockText.TryReadTime("9:05", out int early) && early == 545, "'9:05' is a time");
+        Check.That(TimeText.TryRead("9:05", out int early) && early == 545, "'9:05' is a time");
         foreach (string text in (string[])["", ":", "18", "18:", "18:4", "1842", ":42", "24:00", "18:60", "18:42:00", "018:42", "18:042", "-1:30", "1a:20", "0;:20", "18:0;", " 8:20", "18.42"])
         {
-            Check.That(!ClockText.TryReadTime(text, out _), $"'{text}' is no time");
+            Check.That(!TimeText.TryRead(text, out _), $"'{text}' is no time");
         }
 
         Check.Case("Dates typed by hand");
@@ -51,16 +52,10 @@ internal static class ClockChecks
         for (DateTime day = new(ClockText.FirstYear, 1, 1); day <= last; day = day.AddDays(1))
         {
             string text = ClockText.TypedDate(day);
-            each &= Typed(text.Replace("/", string.Empty), FieldKeys.Date) == text && ClockText.TryReadDate(text, out DateTime read) && read == day;
+            each &= Typed(text.Replace("/", string.Empty), FieldKeys.Date) == text;
         }
 
-        Check.That(each, "each day of the hundred years is typed with eight digits and read back");
-        Check.That(ClockText.TryReadDate("1/2/2027", out DateTime first) && first == new DateTime(2027, 2, 1), "'1/2/2027' is the first of February");
-        Check.That(ClockText.TryReadDate("29/02/2028", out _), "2028 has a 29 February");
-        foreach (string text in (string[])["", "/", "//", "26", "26/12", "26/12/", "26/12/26", "26/12/1999", "26/12/2100", "0/12/2026", "32/12/2026", "26/0/2026", "26/13/2026", "29/02/2027", "31/04/2026", "26/12/2026/", "26-12-2026", "2026/12/26", "2 /12/2026"])
-        {
-            Check.That(!ClockText.TryReadDate(text, out _), $"'{text}' is no date");
-        }
+        Check.That(each, "each day of the hundred years is typed with eight digits");
 
         Check.Case("Times as the clock writes them");
         Writes(0, 5, "00:05", "12:05 AM");
@@ -68,6 +63,18 @@ internal static class ClockChecks
         Writes(12, 0, "12:00", "12:00 PM");
         Writes(23, 59, "23:59", "11:59 PM");
         Check.That(ClockText.Offset(0) == "UTC" && ClockText.Offset(60) == "UTC+01:00" && ClockText.Offset(-210) == "UTC-03:30" && ClockText.Offset(765) == "UTC+12:45", "differences with UTC");
+        each = true;
+        for (int minute = 0; minute < TimeText.MinutesInDay; minute++)
+        {
+            each &= TimeText.Write(minute, true) == ClockText.Time(minute / 60, minute % 60, true) && TimeText.Write(minute, false) == ClockText.Time(minute / 60, minute % 60, false);
+        }
+
+        for (int offset = -720; offset <= 840; offset += 15)
+        {
+            each &= TimeText.Offset(offset) == ClockText.Offset(offset);
+        }
+
+        Check.That(each, "Clock writes them as the system does");
     }
 
     private static string Typed(string typed, FieldKeys keys)

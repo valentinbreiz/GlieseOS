@@ -24,6 +24,9 @@ internal static class AppReader
     /// <summary>The most texts a list an app passes may have.</summary>
     public const int MaxItems = 1024;
 
+    /// <summary>The most rows a card an app fills may have.</summary>
+    public const int MaxCardRows = 64;
+
     /// <summary>The size of a text in a list: its address, then its length.</summary>
     private const int ItemSize = 2 * sizeof(int);
 
@@ -141,6 +144,41 @@ internal static class AppReader
 
             string[] texts = ReadList(memory, row + AppAbi.ListRowTextsOffset, AppAbi.ListRowTexts, function);
             rows[i] = new ListRow((RowIcon)icon, texts[0], texts[1], texts[2]);
+        }
+
+        return rows;
+    }
+
+    /// <summary>Reads the rows of a card the app passes, each laid as the world's "card-row" (<see cref="AppAbi"/>).</summary>
+    /// <param name="function">The function the module called, for the message.</param>
+    /// <exception cref="WasmException">The list or one of its texts is not inside the app's memory, is too long, or a row has a switch in no state.</exception>
+    public static AppCardRow[] ReadCardRows(ReadOnlySpan<byte> memory, int address, int count, string function)
+    {
+        const int SwitchOff = 1;
+        const int SwitchOn = 2;
+
+        if (count < 0 || count > MaxCardRows)
+        {
+            throw new WasmException($"{function}: a card of {count} rows, and the system takes {MaxCardRows} at most.");
+        }
+
+        if (address < 0 || (long)address + ((long)count * AppAbi.CardRowSize) > memory.Length)
+        {
+            throw new WasmException($"{function}: a card of {count} rows at {address} is outside the app's memory.");
+        }
+
+        AppCardRow[] rows = new AppCardRow[count];
+        for (int i = 0; i < count; i++)
+        {
+            int row = address + (i * AppAbi.CardRowSize);
+            int toggle = memory[row + AppAbi.CardRowSwitchOffset];
+            if (toggle > SwitchOn)
+            {
+                throw new WasmException($"{function}: {toggle} is no state of a row's switch.");
+            }
+
+            string[] texts = ReadList(memory, row, AppAbi.CardRowTexts, function);
+            rows[i] = new AppCardRow(texts[0], texts[1], toggle < SwitchOff ? null : toggle == SwitchOn);
         }
 
         return rows;

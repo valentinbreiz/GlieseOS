@@ -1,6 +1,6 @@
 # Apps on the watch
 
-A tap on the watch face shows the watch's apps: Clock, About, Settings and the Store, then what the Store installed. They are the phone's, to the byte: the same modules and the same layout files, which the watch draws its own way.
+A tap on the watch face shows the watch's apps: About, the Store and Settings, then what the Store installed. They are the phone's, to the byte: the same modules and the same layout files, which the watch draws its own way.
 
 <p align="center">
   <img src="images/watch-apps.png" width="860" alt="The watch face, the list of the apps, About, Settings, the accent colors, Files, its commands and a dialog, each on the round panel">
@@ -11,11 +11,6 @@ On the watch the finger is read by [the touchscreen's drivers](touch.md). In a v
 ## What an app is made of
 
 An app is a package: a layout file that describes its screen, and a WebAssembly module that fills the screen and answers its events. The module never draws. It finds the elements of its layout by their `id` and changes what they say.
-
-| App | Its code |
-|---|---|
-| About, Settings, the Store, and all it installs | the package's own module |
-| Clock | classes of the kernel, `src/Apps/Clock/`, since an alarm rings whether the app is open or not |
 
 [How an app runs](app-architecture.md) has the rest. A module has 4 MiB of memory at most, a limit to what one call may run, and reaches nothing its package does not name. One that stops leaves a screen that says why, and the watch goes on.
 
@@ -37,7 +32,7 @@ The download is over HTTPS, and the server's certificate is checked, its dates i
 
 ## Clock
 
-Clock is the same on the watch and on the phone, where a tile opens it. It has four parts. Its first page says what each is doing.
+[Clock](../apps/Clock/README.md) comes from the Store, on the watch and on the phone. It has four parts. Its first page says what each is doing.
 
 <p align="center">
   <img src="images/watch-clock.png" width="860" alt="Clock's first page, an alarm, the timer ringing over the watch, the stopwatch with its laps, and the time in other cities">
@@ -50,13 +45,13 @@ Clock is the same on the watch and on the phone, where a tile opens it. It has f
 | Stopwatch | hundredths of a second, and up to 99 laps |
 | World clock | the time and the day in the cities chosen, of 51, and how far each is from the watch's |
 
-What is timed belongs to the system and not to the app (`src/Timekeeping/`): an app that is left ends, and the alarms, the timer and the stopwatch go on. When an alarm or the timer rings, it takes the whole panel, over the face or whatever app is open, and what it covered comes back as it was. On the phone the two bars stay, and Home does not answer it. The panel goes from black to the accent and back, once a second, until it is answered. Stop ends it. Snooze puts an alarm off for ten minutes, and a timer takes a minute more. Back does the same as Snooze, so that no gesture made by mistake stops an alarm.
+What rings belongs to the system and not to the app (`src/Timekeeping/`): an app that is left ends, and an alarm rings all the same. The app sets the alarms and the timer through [an interface](app-architecture.md#what-rings), and removing it from the Store drops them. The stopwatch goes on too: the system keeps for the app when it was started. When an alarm or the timer rings, it takes the whole panel, over the face or whatever app is open, and what it covered comes back as it was. On the phone the two bars stay, and Home does not answer it. The panel goes from black to the accent and back, once a second, until it is answered. Stop ends it. Snooze puts an alarm off for ten minutes, and a timer takes a minute more. Back does the same as Snooze, so that no gesture made by mistake stops an alarm.
 
 The kernel has no driver for a speaker nor for a vibrator: an alarm makes no sound and does not vibrate.
 
 The timer and the stopwatch count on the processor's counter, which setting the clock does not move. The alarms follow the clock the watch shows. One whose minute passed while the kernel waited for an app rings late, up to ten minutes; what a clock that is set goes over does not ring.
 
-A city's time comes from its difference with UTC and from the rule of its summer time in 2026 (`src/Timekeeping/WorldCity.cs`). The bench compares the 51 with the time zone database, each half hour until the end of 2030. The watch itself has a time zone and no summer time: [Settings](#the-settings) sets it, and the other cities are right once it is.
+A city's time comes from its difference with UTC and from the rule of its summer time in 2026 (`apps/Clock/WorldCity.cs`). The bench compares the 51 with the time zone database, each half hour until the end of 2030. The watch itself has a time zone and no summer time: [Settings](#the-settings) sets it, and the other cities are right once it is.
 
 A length of time is typed from its end, as on a kitchen timer: `500` is 5:00 and `13000` is 1:30:00.
 
@@ -156,7 +151,7 @@ The serial log says what the watch shows and what an app does, and once a minute
 
 ## What is missing
 
-- A storage that lasts. What was installed, every setting and every alarm is gone once the watch restarts.
+- A storage that lasts. What was installed, Clock included, every setting and every alarm is gone once the watch restarts.
 - A sound, or a vibration, for an alarm.
 - A keyboard. Only an address, a time, a date and a length of time can be typed, on keys of their own. The Text Editor shows a text and writes none, and Files cannot name a folder.
 - `Wasm4` and `GamePad`, the elements of the games.

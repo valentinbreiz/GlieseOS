@@ -7,8 +7,8 @@ namespace GlieseOS.Apps;
 
 /// <summary>
 /// An app's screen, which its layout file gives, and the code that answers its events: a
-/// package's WebAssembly module (<see cref="Module"/>), or a class of the system, which names
-/// what it answers (<see cref="On"/>). Both reach the elements of the screen by the ids the
+/// package's WebAssembly module (<see cref="Module"/>), or a class of the shell, which names
+/// what it answers (<see cref="On"/>): the list of the apps, or what rings. Both reach the elements of the screen by the ids the
 /// layout gives them. A shell puts the screen on its panel.
 /// </summary>
 internal sealed class AppHost
@@ -18,29 +18,19 @@ internal sealed class AppHost
     /// <summary>The app's screen, which the UI kit builds from its layout file.</summary>
     public ScreenLayout Screen { get; }
 
-    /// <summary>The app's module, null for an app that is a class of the system.</summary>
+    /// <summary>The app's module, null for a screen of the shell's.</summary>
     public WasmApp? Module { get; set; }
 
     /// <summary>The app's name, for the log.</summary>
     public string Name { get; }
 
-    /// <summary>How many rows of a card the screen shows at most: a phone's does not scroll, and a watch's does.</summary>
-    public int MostCardRows { get; }
-
-    /// <summary>What the app's code wants called at each pass while its screen is shown, null for nothing.</summary>
-    public Action? Passed { get; set; }
-
-    /// <summary>What the app's code wants called when the minute changes, null for nothing.</summary>
-    public Action? MinuteChanged { get; set; }
-
     /// <param name="width">The width a component spans: the watch's panel, or a phone's between its margins.</param>
     /// <param name="file">The name of the layout file, for a message.</param>
     /// <param name="xml">The file's text.</param>
     /// <exception cref="InvalidDataException">The file is wrong, or has an element the kit does not draw.</exception>
-    public AppHost(string name, int width, string file, string xml, int mostCardRows = int.MaxValue)
+    public AppHost(string name, int width, string file, string xml)
     {
         Name = name;
-        MostCardRows = mostCardRows;
         Screen = ScreenLayout.Parse(file, xml, width);
         Screen.Event = Raise;
         Screen.Answers = Answers;

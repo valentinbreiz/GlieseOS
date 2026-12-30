@@ -1,6 +1,8 @@
+// This code is licensed under the BSD 3-Clause license (see LICENSE for details)
+
 using System;
 
-namespace GlieseOS.Timekeeping;
+namespace ClockApp;
 
 /// <summary>A city of the world clock: its winter time, and when it has a summer time.</summary>
 internal sealed class WorldCity

@@ -23,6 +23,9 @@ internal sealed class AlarmBook
 
     private readonly List<Alarm> _alarms = [];
 
+    /// <summary>The id of the last alarm that was added.</summary>
+    private int _lastId;
+
     /// <summary>The last minute the alarms were looked at for.</summary>
     private DateTime _seen;
 
@@ -37,7 +40,10 @@ internal sealed class AlarmBook
             return null;
         }
 
-        Alarm alarm = new(minutes);
+        Alarm alarm = new(minutes)
+        {
+            Id = ++_lastId
+        };
         Insert(alarm);
         return alarm;
     }
@@ -45,6 +51,25 @@ internal sealed class AlarmBook
     public void Remove(Alarm alarm)
     {
         _alarms.Remove(alarm);
+    }
+
+    public void Clear()
+    {
+        _alarms.Clear();
+    }
+
+    /// <summary>The alarm that has that id, null for none.</summary>
+    public Alarm? Find(int id)
+    {
+        for (int i = 0; i < _alarms.Count; i++)
+        {
+            if (_alarms[i].Id == id)
+            {
+                return _alarms[i];
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Gives an alarm another time, and turns it on.</summary>

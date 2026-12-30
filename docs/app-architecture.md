@@ -1,6 +1,6 @@
 # How an app runs
 
-An app on GlieseOS is a package: a manifest, a layout and a WebAssembly module. The system comes with three, About, Settings and the Store, which the kernel embeds in its image. The Store installs the others on the storage, from an online repository. A package is the same on a phone and on a watch. This page tells it as it goes on the phone, and [Apps on the watch](apps.md) has what differs there. [Clock](apps.md#clock) is the one app that is no package. This page follows a package from its sources to a tap on one of its buttons. It covers the three choices the design stands on, the parts and where each is in the tree, what a package holds, the build, the loading, the contract between a module and the system, the permissions, how the code is called, what holds an app within bounds, the processes, the storage, the settings, the packages and the Store, a game console in an app, the engine, what all of it costs, and what is not there yet.
+An app on GlieseOS is a package: a manifest, a layout and a WebAssembly module. The system comes with three, About, Settings and the Store, which the kernel embeds in its image. The Store installs the others on the storage, from an online repository. A package is the same on a phone and on a watch. This page tells it as it goes on the phone, and [Apps on the watch](apps.md) has what differs there. This page follows a package from its sources to a tap on one of its buttons. It covers the three choices the design stands on, the parts and where each is in the tree, what a package holds, the build, the loading, the contract between a module and the system, the permissions, how the code is called, what holds an app within bounds, the processes, the storage, the settings, what rings, the packages and the Store, a game console in an app, the engine, what all of it costs, and what is not there yet.
 
 [Writing an app in C#](writing-an-app.md) is the same subject seen from an app's author.
 
@@ -37,7 +37,7 @@ flowchart TB
         screen["AppScreen<br/>the app on the screen"]
         layout["ScreenLayout<br/>the UI kit's touch components"]
         app["WasmApp<br/>the loaded app: events, timers, limits"]
-        interfaces["app, which every app has<br/>system, settings, memory, processes, storage, packages, wasm4,<br/>which the manifest names"]
+        interfaces["app, which every app has<br/>system, settings, alarms, memory, processes, storage, packages, wasm4,<br/>which the manifest names"]
         engine["IWasmEngine<br/>WACS"]
         module["the module<br/>its code, its runtime, its memory"]
         screen --> layout
@@ -72,6 +72,7 @@ flowchart TB
 | `src/Hardware/` | what the kernel found of the machine when it started (`MachineFacts.cs`, which `MachineFactsReader.cs` reads), which `system` hands out |
 | `src/Apps/Interfaces/SystemServices.cs` | what of the phone the interfaces work on, in one object: the processes, the machine's facts, the settings, the network, the storage |
 | `src/Settings/` | the phone's settings, which `settings` reads and changes, and the file they are kept in (`SystemSettings.cs`) |
+| `src/Timekeeping/` | the clock (`SystemClock.cs`), and the alarms and the timer (`Timekeeper.cs`), which `alarms` reads and changes |
 | `src/Processes/` | the phone's processes |
 | `src/Storage/` | the volume over Cosmos's file systems (`DiskStore.cs`), the files a device with no disk keeps in memory (`MemoryStore.cs`), what `storage` asks of a volume (`IFileStore.cs`) and what a path is (`FilePath.cs`) |
 | `src/Wasm4/` | the WASM-4 console a `Wasm4` of a layout runs a cartridge in |
@@ -122,13 +123,14 @@ An app that is loaded stays loaded when Home is pressed or another app is shown 
 
 ## The contract
 
-`apps/sdk/wit/pegasi.wit` is written in [WIT](https://github.com/WebAssembly/component-model/blob/main/design/mvp/WIT.md), the interface language of WebAssembly's component model. It declares eight interfaces (`app`, `system`, `settings`, `memory`, `processes`, `storage`, `packages`, `wasm4`) and one world, `program`, which imports the eight and exports two functions. This is the world, without its comments:
+`apps/sdk/wit/pegasi.wit` is written in [WIT](https://github.com/WebAssembly/component-model/blob/main/design/mvp/WIT.md), the interface language of WebAssembly's component model. It declares nine interfaces (`app`, `system`, `settings`, `alarms`, `memory`, `processes`, `storage`, `packages`, `wasm4`) and one world, `program`, which imports the nine and exports two functions. This is the world, without its comments:
 
 ```wit
 world program {
   import app;
   import system;
   import settings;
+  import alarms;
   import memory;
   import processes;
   import storage;
@@ -200,6 +202,7 @@ NetWasm leaves out an import the code never reaches. So a module's imports are w
 | `app` | the elements of the app's own layout, its events, its timers, a line in the log, leaving its own screen | every app |
 | `system` | the phone's up time, the date and the time in its time zone, what the kernel found of the machine when it started (the panel's size and its display, the cores online, the memory, the first disk, the pointer, the kernel's version), whether it is a watch or a phone, the battery, how far the device is on its network, and how that network is set now: its device and its hardware address, and the address, the subnet mask, the gateway and the DNS server | an app whose manifest names it |
 | `settings` | the settings: the accents there are, the accent, the tiles, the wallpaper, the time zone, the clock, the time from the network or by hand, and an address from a DHCP server or one set by hand; changing each | an app whose manifest names it |
+| `alarms` | the alarms, 20 at most, and the timer, which ring with the app closed; adding, changing and removing them | an app whose manifest names it |
 | `memory` | the page allocator and the collector, in figures | an app whose manifest names it |
 | `processes` | what the phone runs and the CPU time of each; ending an app, showing one | an app whose manifest names it |
 | `storage` | the folders and the files of the phone's volume: what a folder holds, a part at a time; making one, renaming, deleting; reading and writing a text file, in the app's memory or in a TextArea; opening a file in the app that opens its kind; setting up a blank disk | an app whose manifest names it |
@@ -379,6 +382,16 @@ A change is checked, then in force when the function returns, then written to th
 The shell does not wait for a call to draw a change. A setting that changed moves a revision of the settings, and the shell compares it with its own at the end of each pass: when they differ, it paints the skin's sheet in the accent, makes Start again and writes the clock. The skin is drawn once, in blue, by `scripts/make-skin.py`, which also writes `PegasiAccent.png`: for each pixel of the sheet, how much of it is the accent (red) and how much the color of a pressed button (green). Painting the sheet in another accent moves each pixel by those shares of the difference between the two colors, channel by channel (`Theme.UseAccent`, in the UI kit). For each of the three other accents tried (green, red, slate), the script's own drawing in that accent and the blue sheet painted with the mask differ by one level of a channel at most, on 583 to 699 of the sheet's 88,894 pixels that are drawn.
 
 The machine's clock is taken as UTC, and moved to the time a server of the network gives (`src/Timekeeping/SystemClock.cs`). A time zone is only a difference with it: the phone has no table of the world's zones and of their summer times.
+
+## What rings
+
+An app that is closed has no code to run, and an alarm has to ring. So the alarms and the timer are the system's (`src/Timekeeping/`): the kernel's loop looks at them at each pass, and a shell shows what rings over everything else (`src/Shell/RingScreen.cs`). An app sets them through the `alarms` interface, as [Clock](../apps/Clock/README.md) does.
+
+- They are the device's and not one app's: every app that asks for `alarms` sees them all, and the Store's dialog says that a package does.
+- They are in memory. They last until the device restarts.
+- When the last package that asks for `alarms` is removed, they go with it (`PackageManager.cs`): no app is left to stop one that rings every day.
+
+What an app needs to find again and that does not ring, it has the system keep: a text of 4096 bytes at most (`app.keep`), which is its package's (`src/Apps/KeptText.cs`), goes with it, stays when the Store updates it, and lasts until the device restarts too. Clock's says when its stopwatch was started, its laps and the cities chosen.
 
 ## Packages and the Store
 

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Clock's screen, in pages. The first lists its four parts, each with what it is doing: a tap
-     on one shows its page, and Back gives the list back. The code of src/Apps/Clock fills them. -->
+     on one shows its page, and Back gives the list back. A class of the app fills the pages of
+     each part. -->
 <Screen title="Clock" onBack="back">
   <Page id="parts">
     <ListBox id="parts-list" fill="true" onTap="open" />

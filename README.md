@@ -14,10 +14,10 @@ It is one kernel, and one image starts on both. It looks at the machine it is on
 
 | App | What it does | Watch | Phone |
 |---|---|---|---|
-| Clock | alarms, a timer, a stopwatch and a world clock | yes | yes |
 | [About](apps/About/README.md) | what the kernel found of the machine, the battery and the network | yes | yes |
 | [Settings](apps/Settings/README.md) | the accent color, the wallpaper, the time, the network's address | yes | yes |
 | [Store](apps/Store/README.md) | installs the apps below from an online repository | yes | yes |
+| [Clock](apps/Clock/README.md) | alarms, a timer, a stopwatch and a world clock | yes | yes |
 | [Files](apps/Files/README.md) | the folders and the files of the storage | yes | yes |
 | [Task Manager](apps/TaskManager/README.md) | the processes, the CPU and the memory | yes | yes |
 | [Text Editor](apps/TextEditor/README.md) | texts | reads them | yes |

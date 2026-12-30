@@ -49,6 +49,12 @@ internal static class AppAbi
     /// <summary>How many cases "row-icon" has.</summary>
     public const int RowIcons = 12;
 
+    // A row of a card as the world's "card-row" lays it: two texts (its title, its value), then
+    // its switch, as the place of its case in "row-switch".
+    public const int CardRowTexts = 2;
+    public const int CardRowSwitchOffset = CardRowTexts * 2 * sizeof(int);
+    public const int CardRowSize = CardRowSwitchOffset + sizeof(int);
+
     /// <summary>The module name an app imports the functions of an interface of the world from.</summary>
     /// <param name="name">The interface's name, as the world and a manifest give it ("processes").</param>
     public static string Interface(string name)

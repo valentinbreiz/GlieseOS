@@ -98,4 +98,4 @@ None of this is started. The VM proves the kernel, the shell and its components,
 - an I2C driver and the Goodix GT917S on top of it;
 - the A64 MMC controller for the eMMC and the microSD card;
 - the AXP803 for power, the battery level and the power button;
-- a network: the RTL8723CS for Wi-Fi, or the modem. Without one the Store has no repository to read, and the phone has Clock, About, Settings and the Store for apps.
+- a network: the RTL8723CS for Wi-Fi, or the modem. Without one the Store has no repository to read, and the phone has About, Settings and the Store for apps.

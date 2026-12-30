@@ -19,7 +19,8 @@ public readonly struct Element
     internal uint Number => _number;
 
     /// <summary>
-    /// The row selected in a ListBox, or the color chosen in a Swatches, from 0, or -1 for none.
+    /// The row selected in a ListBox, the one last tapped in a Card, or the color chosen in a
+    /// Swatches, from 0, or -1 for none.
     /// Setting it raises no event.
     /// </summary>
     public int SelectedIndex
@@ -135,6 +136,23 @@ public readonly struct Element
         }
 
         AppImports.SetColors(_number, values);
+    }
+
+    /// <summary>
+    /// Sets the rows of a Card, 64 at most, in place of the ones it has: a title, a value and,
+    /// when the row has one, a switch.
+    /// </summary>
+    /// <param name="tapped">The event a tap on a row raises, empty for none: <see cref="SelectedIndex" /> is then the row.</param>
+    /// <param name="turned">The event a tap on the switch of a row raises, empty for none.</param>
+    public void SetCardRows(List<CardRow> rows, string tapped, string turned)
+    {
+        AppImports.SetCardRows(_number, rows.ToArray(), tapped, turned);
+    }
+
+    /// <summary>On a watch, shows a Page from its top, however far it was scrolled.</summary>
+    public void ScrollToTop()
+    {
+        AppImports.ScrollToTop(_number);
     }
 
     /// <summary>Scrolls a ListBox no further than it takes to show a row whole.</summary>
