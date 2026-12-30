@@ -10,8 +10,8 @@ namespace GlieseOS.Drivers.Bench.Models;
 /// </summary>
 internal sealed class PowerChipModel
 {
-    /// <summary>The peripherals the model has: the chip's name, the charger's four, the gauge, the memory that has the battery's resistor.</summary>
-    public static readonly byte[] Peripherals = [0x01, 0x26, 0x27, 0x28, 0x29, 0x4F, 0x77];
+    /// <summary>The peripherals the model has: the chip's name, the keys, the charger's four, the gauge, the memory that has the battery's resistor.</summary>
+    public static readonly byte[] Peripherals = [0x01, 0x13, 0x26, 0x27, 0x28, 0x29, 0x4F, 0x77];
 
     private readonly BenchLedger _ledger;
 
@@ -22,6 +22,8 @@ internal sealed class PowerChipModel
         [0x0103] = 0x02,
         [0x0104] = 0x51,
         [0x0105] = 0x7E,
+        [0x1305] = 0x09,
+        [0x1310] = 0x00,
         [0x2606] = 0x04,
         [0x270B] = 0xA1,
         [0x280C] = 0x00,

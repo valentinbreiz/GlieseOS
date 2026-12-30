@@ -28,6 +28,7 @@ internal static class BatteryChecks
         Reads();
         BadReads();
         Battery();
+        CrownKey();
         OddBatteries();
         Profiles();
         WatchUnplugged();
@@ -44,10 +45,10 @@ internal static class BatteryChecks
             Rig rig = new(environment);
             Check.Null(rig.Arbiter.Start(), "it is read");
             Check.Equal(0x50010000u, rig.Arbiter.VersionNumber, "its version");
-            Check.Equal(29u, rig.Arbiter.Channels, "its channels, the other bits of the register left out");
-            Check.Equal(8, rig.Arbiter.Peripherals, "its peripherals, each counted once");
+            Check.Equal(32u, rig.Arbiter.Channels, "its channels, the other bits of the register left out");
+            Check.Equal(9, rig.Arbiter.Peripherals, "its peripherals, each counted once");
             Check.Equal(0, rig.Model.Commands.Count, "nothing is asked of the bus yet");
-            Check.Equal("spmi: reading the arbiter|spmi: version 50010000, 29 channels|spmi: 8 peripherals", string.Join('|', rig.Log.Lines), "what it says on the way");
+            Check.Equal("spmi: reading the arbiter|spmi: version 50010000, 32 channels|spmi: 9 peripherals", string.Join('|', rig.Log.Lines), "what it says on the way");
             byte[] kind = new byte[1];
             Check.Equal(SpmiStatus.Done, rig.Arbiter.Read(Chip, 0x0104, kind), "a register is read");
             Check.Equal((byte)0x51, kind[0], "as the chip holds it");
@@ -83,7 +84,7 @@ internal static class BatteryChecks
         full.CheckClean();
 
         Rig empty = new(Environment);
-        for (int i = 0; i < 29; i++)
+        for (int i = 0; i < 32; i++)
         {
             empty.Model.SetPeripheral(i, 0);
         }
@@ -182,7 +183,7 @@ internal static class BatteryChecks
         Check.That(battery.Status1 == 0x80 && battery.Status2 == 0x00 && battery.Status3 == 0x03 && battery.Switch == 0x80, "its registers");
         Check.That(battery.ChargerState == ChargerState.Taper && battery.IsPluggedIn, "the charger nears its end, plugged in");
         Check.That(battery.Charger == 0x04 && battery.Input == 0x11 && battery.PowerPath == 0xA1 && battery.Temperature == 0x00, "the charger's registers");
-        Check.Equal("pm: asking the chip what it is|pm: chip 51 7E, revision 2.0|pm: reading the gauge|pm: gauge 80 0 3, switch 80|pm: 56AF FC29, 4319 mV|pm: battery of 38 kOhm", string.Join('|', rig.Log.Lines.GetRange(3, 6)), "what the start says");
+        Check.Equal("pm: asking the chip what it is|pm: chip 51 7E, revision 2.0|pm: reading the gauge|pm: gauge 80 0 3, switch 80|pm: 56AF FC29, 4319 mV|pm: battery of 38 kOhm|pm: keys of kind 9", string.Join('|', rig.Log.Lines.GetRange(3, 7)), "what the start says");
         rig.CheckClean();
 
         Check.Case("Off its charger, and other figures");
@@ -202,6 +203,35 @@ internal static class BatteryChecks
         }
 
         rig.CheckClean();
+    }
+
+    private static void CrownKey()
+    {
+        Check.Case("The crown, which is the power chip's key");
+        Rig rig = Rig.Started();
+        Pm5100 chip = rig.PowerChip();
+        Check.Null(chip.Start(), "the chip starts");
+        Check.That(chip.HasCrownKey, "it has the key");
+        foreach ((byte register, bool expected) in ((byte, bool)[])[(0x00, false), (0x80, true), (0x40, false), (0xC0, true), (0x7F, false)])
+        {
+            rig.Chip[0x1310] = register;
+            SpmiStatus status = chip.ReadCrownKey(out bool pressed);
+            Check.That(status == SpmiStatus.Done && pressed == expected, $"{register:X2} is {(expected ? "pressed" : "not pressed")}");
+        }
+
+        rig.Chip[0x1310] = 0x80;
+        rig.Chip.Refusals[0x1310] = SpmiStatus.Failed;
+        Check.That(chip.ReadCrownKey(out bool lost) == SpmiStatus.Failed && !lost, "a look that fails says so");
+        rig.CheckClean();
+
+        foreach ((byte kind, bool expected) in ((byte, bool)[])[(0x01, false), (0x04, false), (0x08, true), (0x09, true), (0x00, false)])
+        {
+            rig = Rig.Started();
+            rig.Chip[0x1305] = kind;
+            chip = rig.PowerChip();
+            Check.Null(chip.Start(), $"keys of kind {kind}: the battery is still read");
+            Check.Equal(expected, chip.HasCrownKey, "whether the key is read");
+        }
     }
 
     private static void OddBatteries()

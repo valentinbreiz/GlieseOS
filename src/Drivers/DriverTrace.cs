@@ -11,8 +11,9 @@ namespace GlieseOS.Drivers;
 /// </summary>
 internal static class DriverTrace
 {
-    /// <summary>What the stages are about: the touchscreen's drivers, the WiFi chip's, the battery's, and the reading of the interrupt controller.</summary>
+    /// <summary>What the stages are about: the touchscreen's drivers, the crown's, the WiFi chip's, the battery's, and the reading of the interrupt controller.</summary>
     public const string Touch = "touch";
+    public const string Crown = "crown";
     public const string Wifi = "wifi";
     public const string Battery = "battery";
     public const string Interrupts = "interrupts";
@@ -21,6 +22,7 @@ internal static class DriverTrace
     private const int Capacity = 192;
 
     private static readonly List<string> s_touch = [];
+    private static readonly List<string> s_crown = [];
     private static readonly List<string> s_wifi = [];
     private static readonly List<string> s_battery = [];
     private static readonly List<string> s_interrupts = [];
@@ -44,6 +46,7 @@ internal static class DriverTrace
     {
         return topic switch
         {
+            Crown => s_crown,
             Wifi => s_wifi,
             Battery => s_battery,
             Interrupts => s_interrupts,

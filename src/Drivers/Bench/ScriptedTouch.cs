@@ -4,14 +4,15 @@ using System.Diagnostics;
 using Cosmos.Kernel.System.Diagnostics;
 using GlieseOS.Drivers.Bench.Models;
 using GlieseOS.Drivers.Machine;
+using GlieseOS.Drivers.Rotary;
 using GlieseOS.Drivers.Touch;
 
 namespace GlieseOS.Drivers.Bench;
 
 /// <summary>
 /// The bench's finger: the model of the touch controller with a script that touches it. Once
-/// the kernel's screen is up it taps the middle of the panel, then drags across it, and says
-/// each step in the kernel's log, where the bench's runner reads it to take its screen dumps.
+/// the kernel's screen is up it taps the middle of the panel, then drags across it, then turns
+/// the crown, and says each step in the kernel's log, where the bench's runner reads it to take its screen dumps.
 /// The script moves on when a report is read, so it runs on whichever thread reads them.
 /// </summary>
 internal sealed class ScriptedTouch : II2cSlave
@@ -21,7 +22,12 @@ internal sealed class ScriptedTouch : II2cSlave
     private const long TapLiftAt = 5200;
     private const long DragAt = 9000;
     private const long DragLiftAt = 15000;
-    private const long EndAt = 17000;
+    private const long TurnAt = 17000;
+    private const long EndAt = 20000;
+
+    /// <summary>How far the crown turns, a few steps at each report: some seven notches.</summary>
+    private const int TurnSteps = 100;
+    private const int TurnStepsAReport = 4;
 
     /// <summary>Where the tap lands and where the drag goes, in the controller's range.</summary>
     private const int TapX = 204;
@@ -31,15 +37,18 @@ internal sealed class ScriptedTouch : II2cSlave
     private const int DragY = 250;
 
     private readonly TouchControllerModel _chip;
+    private readonly CrownSensorModel _crown;
     private readonly BenchLedger _ledger;
 
     private long _armedAt;
     private int _step;
     private bool _moved;
+    private int _turned;
 
-    public ScriptedTouch(TouchControllerModel chip, BenchLedger ledger)
+    public ScriptedTouch(TouchControllerModel chip, CrownSensorModel crown, BenchLedger ledger)
     {
         _chip = chip;
+        _crown = crown;
         _ledger = ledger;
     }
 
@@ -119,8 +128,16 @@ internal sealed class ScriptedTouch : II2cSlave
                 }
 
                 break;
-            case 5 when now >= EndAt:
+            case 5 when now >= TurnAt:
                 _step = 6;
+                Say("turn");
+                break;
+            case 6 when _turned < TurnSteps:
+                _crown.Turn(TurnStepsAReport);
+                _turned += TurnStepsAReport;
+                break;
+            case 6 when now >= EndAt:
+                _step = 7;
                 Report();
                 break;
         }
@@ -142,6 +159,8 @@ internal sealed class ScriptedTouch : II2cSlave
 
         TouchScreen? screen = TouchScreen.Current;
         string read = screen is null ? "no touchscreen" : $"reports {screen.Reports}, lost {screen.Failures}, read by the {(screen.PolledByKernel ? "kernel's loop" : "kit")}";
+        RotarySensor? sensor = RotarySensor.Current;
+        Say(sensor is null ? "no crown" : $"crown: {sensor.Forward} steps forward, {sensor.Backward} back, lost {sensor.Failures}, light {sensor.Light}, settings refused {_crown.Refused.Count}");
         Say($"end: {read}, violations {_ledger.Violations.Count}");
     }
 
