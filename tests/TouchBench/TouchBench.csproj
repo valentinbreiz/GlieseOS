@@ -33,7 +33,16 @@
     <Compile Include="..\..\src\Drivers\Touch\Nt38350.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Rotary\Pat9126.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Rotary\RotarySensor.cs" Link="Drivers\%(Filename)%(Extension)" />
-    <Compile Include="..\..\src\Drivers\Bench\Models\*.cs" Exclude="..\..\src\Drivers\Bench\Models\PowerChipModel.cs;..\..\src\Drivers\Bench\Models\SpmiArbiterModel.cs" Link="Models\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Rpm\RpmSupply.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Rpm\RpmQueue.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Rpm\RpmLink.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Machine\PixelWatch3Supplies.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Spmi\SpmiStatus.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Spmi\ISpmiBus.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Spmi\SpmiAccess.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Qualcomm\SpmiArbiter.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Power\Pm5100Lines.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Bench\Models\*.cs" Link="Models\%(Filename)%(Extension)" />
     <!-- The WiFi models are compiled here too: the one of an access point needs the arithmetic of a WPA2 join. -->
     <Compile Include="..\..\src\Drivers\Wifi\Wpa\*.cs" Link="Drivers\Wpa\%(Filename)%(Extension)" />
   </ItemGroup>

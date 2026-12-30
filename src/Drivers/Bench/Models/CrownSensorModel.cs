@@ -58,8 +58,14 @@ internal sealed class CrownSensorModel : II2cSlave
 
     private int _missing;
 
-    /// <summary>How bright what it sees is.</summary>
+    /// <summary>How bright what it sees is while its laser is lit, and what it said on a watch whose laser was not.</summary>
     public byte Light { get; set; } = 0x48;
+    private const byte Dark = 0x05;
+
+    /// <summary>What gives the laser its voltage, null for one that always has it.</summary>
+    public PowerLinesModel? Supply { get; set; }
+
+    private bool IsLit => Supply is null || Supply.LaserIsOn;
 
     public int Restarts { get; private set; }
 
@@ -74,7 +80,8 @@ internal sealed class CrownSensorModel : II2cSlave
     /// <summary>Turns the crown by that many steps, positive towards the end of a list.</summary>
     public void Turn(int steps)
     {
-        _turned += steps;
+        // With no light there is nothing to see move.
+        _turned += IsLit ? steps : 0;
     }
 
     /// <inheritdoc/>
@@ -158,7 +165,7 @@ internal sealed class CrownSensorModel : II2cSlave
             case MotionHigh:
                 return (byte)((_shown >> 4) & 0xF0);
             case FrameAverage:
-                return Light;
+                return IsLit ? Light : Dark;
             default:
                 return _registers[register];
         }

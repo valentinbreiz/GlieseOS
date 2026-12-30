@@ -7,6 +7,7 @@ using GlieseOS.Drivers.I2c;
 using GlieseOS.Drivers.Power;
 using GlieseOS.Drivers.Qualcomm;
 using GlieseOS.Drivers.Rotary;
+using GlieseOS.Drivers.Rpm;
 using GlieseOS.Drivers.Spmi;
 using GlieseOS.Drivers.Touch;
 #if INTERRUPT_PROBE
@@ -81,9 +82,15 @@ internal sealed class PixelWatch3Driver : Driver
     private const ulong PowerBusConfigurationBase = 0x01C0A000;
     private const ulong PowerBusConfigurationLength = 0x1000;
 
-    /// <summary>The number that arbiter knows the processor by, and the power chip's on the bus.</summary>
+    /// <summary>The number that arbiter knows the processor by, and those of the power chip's two halves on the bus: the second has its low-dropout lines.</summary>
     public const uint PowerBusEnvironment = 0;
     public const byte PowerChip = 0;
+    public const byte PowerChipLines = 1;
+
+    /// <summary>The memory the processor shares with the RPM, and the register it rings at the RPM's door with.</summary>
+    public const ulong RpmMemoryBase = 0x045F0000;
+    private const ulong RpmDoorbellBase = 0x0F111000;
+    private const ulong RpmDoorbellLength = 0x1000;
 
 #if INTERRUPT_PROBE
     /// <summary>
@@ -108,9 +115,37 @@ internal sealed class PixelWatch3Driver : Driver
     /// <inheritdoc/>
     public override ReadOnlySpan<DeviceMatch> Matches => _matches;
 
-    /// <summary>Publishes the watch's devices. Thread context.</summary>
+    /// <summary>
+    /// Publishes the watch's devices. Cosmos offers nodes to drivers in the order they are
+    /// published, those of a bus after every node that was there before it. So the power chip
+    /// is read, then the voltages are turned on, then what is on the I2C bus starts. Thread context.
+    /// </summary>
     public override ProbeResult Probe(DeviceBinding binding)
     {
+        // The resources in the order SpmiArbiterDriver reads them: the core, the channels, the configuration.
+        DeviceResource[] powerResources =
+        [
+            DeviceResource.MemoryWindow(PowerBusBase, PowerBusLength),
+            DeviceResource.MemoryWindow(PowerBusChannelsBase, PowerBusChannelsLength),
+            DeviceResource.MemoryWindow(PowerBusConfigurationBase, PowerBusConfigurationLength),
+        ];
+        SpmiDevice[] powerDevices =
+        [
+            new SpmiDevice(PowerChip, [Pm5100Driver.Compatible]),
+            new SpmiDevice(PowerChipLines, [Pm5100LinesDriver.Compatible]),
+        ];
+        SpmiArbiterBoard power = new(PowerBusEnvironment, powerDevices, bench: null);
+        binding.PublishChild(new PlatformIdentity($"spmi@{PowerBusBase:x}", [SpmiArbiterDriver.Compatible]), powerResources, [], power);
+
+        // The resources in the order RpmDriver reads them: the shared memory, the doorbell.
+        DeviceResource[] rpmResources =
+        [
+            DeviceResource.MemoryWindow(RpmMemoryBase, RpmLink.MemoryBytes),
+            DeviceResource.MemoryWindow(RpmDoorbellBase, RpmDoorbellLength),
+        ];
+        RpmBoard rpm = new([PixelWatch3Supplies.CrownLaser], bench: null);
+        binding.PublishChild(new PlatformIdentity($"rpm@{RpmMemoryBase:x}", [RpmDriver.Compatible]), rpmResources, [], rpm);
+
         // The resources in the order GeniI2cDriver reads them: the engine, the clocks, the pins.
         DeviceResource[] resources =
         [
@@ -136,16 +171,6 @@ internal sealed class PixelWatch3Driver : Driver
         ];
         SdhciMsmBoard wifi = new(WifiBusClockPin, WifiBusCommandPin, WifiBusDataPins, WifiBusPinFunction, WifiPowerPin, WifiWakePin, WifiHostWakePin, bench: null);
         binding.PublishChild(new PlatformIdentity($"sdhci@{WifiBusBase:x}", [SdhciMsmDriver.Compatible]), wifiResources, [], wifi);
-
-        // The resources in the order SpmiArbiterDriver reads them: the core, the channels, the configuration.
-        DeviceResource[] powerResources =
-        [
-            DeviceResource.MemoryWindow(PowerBusBase, PowerBusLength),
-            DeviceResource.MemoryWindow(PowerBusChannelsBase, PowerBusChannelsLength),
-            DeviceResource.MemoryWindow(PowerBusConfigurationBase, PowerBusConfigurationLength),
-        ];
-        SpmiArbiterBoard power = new(PowerBusEnvironment, [new SpmiDevice(PowerChip, [Pm5100Driver.Compatible])], bench: null);
-        binding.PublishChild(new PlatformIdentity($"spmi@{PowerBusBase:x}", [SpmiArbiterDriver.Compatible]), powerResources, [], power);
 
 #if INTERRUPT_PROBE
         // Last: every driver that is known to start has started by the time the controller,

@@ -1,0 +1,65 @@
+using System.Collections.Generic;
+using GlieseOS.Drivers.Spmi;
+
+namespace GlieseOS.Drivers.Bench.Models;
+
+/// <summary>
+/// A model of the half of the watch's power chip that has its low-dropout lines, as far as they
+/// are read: the one that is always on and the one of the crown's laser, off until the RPM
+/// turns it on. The bytes that name a line's kind are made up.
+/// </summary>
+internal sealed class PowerLinesModel
+{
+    /// <summary>The peripherals the model has: line 21, then line 28.</summary>
+    public static readonly byte[] Peripherals = [0x54, 0x5B];
+
+    private const ushort KnownLine = 0x5400;
+    private const ushort LaserLine = 0x5B00;
+    private const uint LaserNumber = 28;
+
+    private readonly BenchLedger _ledger;
+    private readonly Dictionary<ushort, byte> _registers = [];
+
+    public PowerLinesModel(BenchLedger ledger)
+    {
+        _ledger = ledger;
+        Set(KnownLine, 1800, on: true);
+        Set(LaserLine, 0, on: false);
+    }
+
+    /// <summary>How the chip answers at an address, where it does not answer well.</summary>
+    public Dictionary<ushort, SpmiStatus> Refusals { get; } = [];
+
+    /// <summary>Whether the crown's laser has its voltage.</summary>
+    public bool LaserIsOn => (_registers[LaserLine + 0x46] & 0x80) != 0;
+
+    /// <summary>Does what the RPM was asked.</summary>
+    public void Turn(uint line, uint microvolts, bool on)
+    {
+        if (line == LaserNumber)
+        {
+            Set(LaserLine, (int)(microvolts / 1000), on);
+        }
+    }
+
+    public byte Read(ushort address)
+    {
+        if (_registers.TryGetValue(address, out byte value))
+        {
+            return value;
+        }
+
+        _ledger.Violation($"power lines: read of 0x{address:X4}, which the bench has no model of");
+        return 0;
+    }
+
+    private void Set(ushort line, int millivolts, bool on)
+    {
+        _registers[(ushort)(line + 0x04)] = 0x21;
+        _registers[(ushort)(line + 0x05)] = 0x71;
+        _registers[(ushort)(line + 0x08)] = (byte)(on ? 0x80 : 0x00);
+        _registers[(ushort)(line + 0x40)] = (byte)millivolts;
+        _registers[(ushort)(line + 0x41)] = (byte)(millivolts >> 8);
+        _registers[(ushort)(line + 0x46)] = (byte)(on ? 0x80 : 0x00);
+    }
+}

@@ -46,12 +46,16 @@ internal sealed class SpmiArbiterModel : IRegisterProvider
     private const uint ReadLong = 1;
     private const byte Stale = 0xEE;
 
+    /// <summary>The peripherals of the chip's second half, which is device 1.</summary>
+    private const ushort SecondHalf = 0x100;
+
     /// <summary>The table's first lines are nothing's, and the bus has a second device the driver was not told of.</summary>
     private const int EmptyLines = 5;
     private const ushort OtherDevice = 0x14F;
 
     private readonly BenchLedger _ledger;
     private readonly PowerChipModel _chip;
+    private readonly PowerLinesModel? _lines;
     private readonly uint _environment;
 
     /// <summary>The peripheral each channel is for, 0 for a channel that is nothing's, and its owner.</summary>
@@ -64,8 +68,10 @@ internal sealed class SpmiArbiterModel : IRegisterProvider
     private int _looks;
 
     /// <param name="environment">The number the arbiter knows the processor by.</param>
-    public SpmiArbiterModel(BenchLedger ledger, PowerChipModel chip, uint environment)
+    /// <param name="lines">The chip's second half, null for a bench that leaves it out.</param>
+    public SpmiArbiterModel(BenchLedger ledger, PowerChipModel chip, uint environment, PowerLinesModel? lines = null)
     {
+        _lines = lines;
         _ledger = ledger;
         _chip = chip;
         _environment = environment;
@@ -79,6 +85,11 @@ internal sealed class SpmiArbiterModel : IRegisterProvider
             foreach (byte peripheral in PowerChipModel.Peripherals)
             {
                 Add(peripheral, owner);
+            }
+
+            foreach (byte peripheral in lines is null ? [] : PowerLinesModel.Peripherals)
+            {
+                Add((ushort)(SecondHalf | peripheral), owner);
             }
 
             Add(OtherDevice, owner);
@@ -170,7 +181,10 @@ internal sealed class SpmiArbiterModel : IRegisterProvider
         _looks = 0;
         uint peripheral = _peripherals[(int)channel];
         ushort address = (ushort)((peripheral << 8) | register);
-        SpmiStatus status = peripheral >= ISpmiBus.PeripheralBytes ? SpmiStatus.Failed : _chip.Refusals.GetValueOrDefault(address, SpmiStatus.Done);
+        PowerLinesModel? lines = peripheral is >= SecondHalf and not OtherDevice ? _lines : null;
+        SpmiStatus status = lines is not null ? lines.Refusals.GetValueOrDefault(address, SpmiStatus.Done)
+            : peripheral >= SecondHalf ? SpmiStatus.Failed
+            : _chip.Refusals.GetValueOrDefault(address, SpmiStatus.Done);
         _answer = status switch
         {
             SpmiStatus.Denied => Done | Denied,
@@ -181,7 +195,8 @@ internal sealed class SpmiArbiterModel : IRegisterProvider
         _data = 0;
         for (int i = 0; i < ISpmiBus.MostBytes; i++)
         {
-            ulong read = status == SpmiStatus.Done && i < bytes ? _chip.Read((ushort)(address + i)) : Stale;
+            ushort at = (ushort)(address + i);
+            ulong read = status == SpmiStatus.Done && i < bytes ? lines?.Read(at) ?? _chip.Read(at) : Stale;
             _data |= read << (8 * i);
         }
     }

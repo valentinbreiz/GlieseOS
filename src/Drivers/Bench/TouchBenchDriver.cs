@@ -5,17 +5,21 @@ using Cosmos.Kernel.HAL.DriverKit.Buses.Synthetic;
 using GlieseOS.Drivers.Bench.Models;
 using GlieseOS.Drivers.I2c;
 using GlieseOS.Drivers.Machine;
+using GlieseOS.Drivers.Power;
 using GlieseOS.Drivers.Qualcomm;
 using GlieseOS.Drivers.Rotary;
+using GlieseOS.Drivers.Rpm;
+using GlieseOS.Drivers.Spmi;
 using GlieseOS.Drivers.Touch;
 
 namespace GlieseOS.Drivers.Bench;
 
 /// <summary>
 /// The description of a machine that is not one: the watch's touch bus with models in the
-/// place of its registers, a scripted finger on its controller and a crown that turns. It publishes the node the
-/// watch's own description publishes, so the drivers of the bus and of the controller, the
-/// pointer and the shell all run as on the watch, in a virtual machine. Only a kernel built
+/// place of its registers, a scripted finger on its controller and a crown that turns before a
+/// sensor whose laser is off until the RPM, a model too, is asked for its voltage. It publishes
+/// the nodes the watch's own description publishes, in the same order, so the drivers of the
+/// buses and of what is on them, the pointer and the shell all run as on the watch, in a virtual machine. Only a kernel built
 /// with <c>-p:TouchBench=true</c> has it, and only a device tree that names the bench starts it.
 /// </summary>
 [Driver]
@@ -38,14 +42,15 @@ internal sealed class TouchBenchDriver : Driver
     /// <inheritdoc/>
     public override ReadOnlySpan<DeviceMatch> Matches => _matches;
 
-    /// <summary>Publishes the touch bus over the models. Thread context.</summary>
+    /// <summary>Publishes the lines of the power chip, the RPM and the touch bus over the models. Thread context.</summary>
     public override ProbeResult Probe(DeviceBinding binding)
     {
         BenchLedger ledger = new();
         // The slave bus clock gated by the hardware, as on that watch.
         ClockControllerModel clocks = new(ledger, FirmwareVote, generatorConfig: 0) { SlaveBusGated = true };
         PinControllerModel pins = new(ledger);
-        CrownSensorModel crown = new();
+        PowerLinesModel lines = new(ledger);
+        CrownSensorModel crown = new() { Supply = lines };
         ScriptedTouch finger = new(new TouchControllerModel(), crown, ledger);
         SerialEngineModel engine = new(
             ledger,
@@ -67,6 +72,16 @@ internal sealed class TouchBenchDriver : Driver
             PixelWatch3Driver.TouchBusPinFunction,
             devices,
             new BenchRegisters(engine, clocks, pins));
+
+        SpmiArbiterBoard power = new(
+            PixelWatch3Driver.PowerBusEnvironment,
+            [new SpmiDevice(PixelWatch3Driver.PowerChipLines, [Pm5100LinesDriver.Compatible])],
+            new SpmiArbiterModel(ledger, new PowerChipModel(ledger), PixelWatch3Driver.PowerBusEnvironment, lines));
+        binding.PublishChild(new PlatformIdentity($"spmi@{PixelWatch3Driver.PowerBusBase:x}", [SpmiArbiterDriver.Compatible]), [], [], power);
+
+        RpmSupply laser = PixelWatch3Supplies.CrownLaser;
+        RpmBoard rpm = new([laser], new RpmModel(ledger, lines, laser.Line, laser.Millivolts * 1000));
+        binding.PublishChild(new PlatformIdentity($"rpm@{PixelWatch3Driver.RpmMemoryBase:x}", [RpmDriver.Compatible]), [], [], rpm);
 
         // No memory window: the bus's driver takes its registers from the board's bench.
         binding.PublishChild(new PlatformIdentity($"i2c@{PixelWatch3Driver.TouchBusBase:x}", [GeniI2cDriver.Compatible]), [], [], board);

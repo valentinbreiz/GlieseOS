@@ -6,7 +6,7 @@ using GlieseOS.Drivers.Touch;
 namespace GlieseOS.Tests;
 
 /// <summary>
-/// The drivers of the touchscreen and of the crown's sensor against a model of the watch's hardware. The model was written
+/// The drivers of the touchscreen, of the crown's sensor and of its laser's voltage against a model of the watch's hardware. The model was written
 /// from the same documents as the drivers: a pass says the drivers hold together and do none
 /// of the things that stop the watch, not that the watch answers as the model does.
 /// </summary>
@@ -32,6 +32,7 @@ internal static class Program
         Faults();
         Timeouts();
         CrownChecks.Run();
+        SupplyChecks.Run();
 
         Console.WriteLine();
         Console.WriteLine($"{Check.Passed} passed, {Check.Failed} failed");
