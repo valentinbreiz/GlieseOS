@@ -1,7 +1,8 @@
 // This code is licensed under the BSD 3-Clause license (see LICENSE for details)
 
 using Aura.UI;
-using Aura.UI.Touch.Layout;
+using Aura.UI.Input;
+using Aura.UI.Screens;
 using PegasiOS.Apps;
 using PegasiOS.Shell.Components;
 using PegasiOS.Wasm4;
@@ -12,7 +13,7 @@ namespace PegasiOS.Shell.Layout.Elements;
 /// A Wasm4 of a layout: a WASM-4 console with a cartridge of the app's package in it, and its
 /// screen. The console is the system's, and it runs when the app's code says so.
 /// </summary>
-internal sealed class Wasm4Element : LayoutElement, ICartridgeScreen
+internal sealed class Wasm4Element : ScreenElement, ICartridgeScreen
 {
     private readonly Wasm4View _view;
     private readonly Wasm4Console _console;

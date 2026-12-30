@@ -2,7 +2,7 @@
 
 using System;
 using System.Collections.Generic;
-using Aura.UI.Touch.Layout;
+using Aura.UI.Screens;
 using PegasiOS.Apps.Abi;
 using PegasiOS.Packages;
 using PegasiOS.Wasm;
@@ -53,7 +53,7 @@ internal static class PackagesInterface
     /// <see cref="WasmException"/> for a number the app was never given.
     /// </param>
     /// <param name="showFrame">Puts the screen on the panel as it is now.</param>
-    public static WasmImports Create(IPackageManager packages, AppWriter writer, Func<int, string, LayoutElement> element, Action showFrame)
+    public static WasmImports Create(IPackageManager packages, AppWriter writer, Func<int, string, ScreenElement> element, Action showFrame)
     {
         WasmImports imports = new(AppAbi.Interface(Name));
 
@@ -70,7 +70,7 @@ internal static class PackagesInterface
         imports.AddFunction("install", 3, (memory, arguments) =>
         {
             string name = AppReader.Read(memory, arguments[0], arguments[1], "packages.install");
-            LayoutElement button = element(arguments[2], "packages.install");
+            ScreenElement button = element(arguments[2], "packages.install");
             return (int)Install(packages, name, new InstallProgress(button, showFrame));
         });
 
@@ -99,7 +99,7 @@ internal static class PackagesInterface
             progress.Report(0);
             return AppPackage.IsName(name) ? packages.Install(name, progress.Report) : PackageResult.NotFound;
         }
-        catch (LayoutException ex)
+        catch (ScreenException ex)
         {
             throw new WasmException($"packages.install: {ex.Message}");
         }

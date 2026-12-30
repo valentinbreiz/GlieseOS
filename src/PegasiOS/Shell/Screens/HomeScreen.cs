@@ -56,8 +56,8 @@ internal sealed class HomeScreen : Screen
         _accentTiles = _settings.AccentTiles;
         ShowWallpaper(_settings.Wallpaper);
 
-        _clock = new ScaledLabel("00:00", TouchSkin.TextColor, ClockScale, 0, 0);
-        _date = new Label(string.Empty, TouchSkin.DimTextColor, 0, 0);
+        _clock = new ScaledLabel("00:00", Theme.Colors.Text, ClockScale, 0, 0);
+        _date = new Label(string.Empty, LabelKind.Dim, room: ContentWidth);
         Add(_clock, Alignment.Center, ClockTopMargin);
         Add(_date, Alignment.Center);
 
@@ -107,7 +107,7 @@ internal sealed class HomeScreen : Screen
                 _tiles.Children.Add(row);
             }
 
-            row.Children.Add(new ControlNode(tile));
+            row.Children.Add(new ComponentNode(tile));
         }
 
         Arrange();
@@ -177,7 +177,7 @@ internal sealed class HomeScreen : Screen
 
         // The wallpaper covers the screen: the skin's background would never show under it.
         _wallpaperShown = showing;
-        SetNormalFrame(showing ? null : TouchSkin.GetFrame("window.screen"));
+        SetNormalFrame(showing ? null : Theme.GetFrame("window.screen"));
         MarkDirty();
     }
 }

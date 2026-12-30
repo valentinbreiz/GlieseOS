@@ -1,6 +1,7 @@
 // This code is licensed under the BSD 3-Clause license (see LICENSE for details)
 
 using System;
+using Aura.UI.Components;
 using Aura.UI.Touch;
 
 namespace PegasiOS.Shell.Components;
@@ -13,8 +14,8 @@ internal sealed class NavigationBar : Container
 {
     public const int BarHeight = 72;
 
-    private readonly GlyphButton _back;
-    private readonly GlyphButton _home;
+    private readonly IconButton _back;
+    private readonly IconButton _home;
 
     /// <summary>Called on a tap on Back.</summary>
     public Action? Back
@@ -37,7 +38,7 @@ internal sealed class NavigationBar : Container
         set => _back.IsEnabled = value;
     }
 
-    public NavigationBar(int y, int width) : base(0, y, width, BarHeight, "window.bar")
+    public NavigationBar(int y, int width) : base(0, y, width, BarHeight, Theme.GetFrame("window.bar"))
     {
         int third = width / 3;
         _back = NewButton("back", 0, third);
@@ -47,11 +48,11 @@ internal sealed class NavigationBar : Container
     }
 
     /// <summary>A button of the bar, which shows the glyph of that name in the skin.</summary>
-    private static GlyphButton NewButton(string glyph, int x, int width)
+    private static IconButton NewButton(string glyph, int x, int width)
     {
-        return new GlyphButton(
-            TouchSkin.GetFrame($"button.navigation.{glyph}"),
-            TouchSkin.GetFrame($"button.navigation.{glyph}.disabled"),
+        return new IconButton(
+            Theme.GetFrame($"button.navigation.{glyph}"),
+            Theme.GetFrame($"button.navigation.{glyph}.disabled"),
             "button.navigation.pressed",
             x,
             0,

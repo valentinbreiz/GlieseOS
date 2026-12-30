@@ -56,7 +56,7 @@ The shell and the apps write what they do on the serial line (`[PegasiOS] screen
 | `src/PegasiOS/Resources/` | the wallpaper, the skin, the font and the built packages of the apps the phone comes with, which the kernel embeds |
 | `packages/` | the built packages of the other apps, which the Store installs once they are published |
 | `src/PegasiOS.WasmValidator/` | validates a module with the kernel's engine, where the kernel is built |
-| `../Aura.UI` | the UI kit, in a repository of its own: the touch components the shell and the apps' screens are made of are under its `src/Aura.UI/Touch/` |
+| `../Aura.UI` | the UI kit, in a repository of its own: the touch components are under its `src/Aura.UI/Touch/`, and what reads and shows the apps' screens under `src/Aura.UI/Screens/` |
 | `apps/` | the sources of the apps that come as packages, each with a README, the game's with its cartridge, and `sdk/`, what their code is compiled with: the system's interfaces in WIT and the classes an app calls |
 | `scripts/` | build, the PinePhone virtual machine, the screen driver, the script that draws the skin, the one that builds the apps, the one that publishes them |
 | `docs/` | these pages |

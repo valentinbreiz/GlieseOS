@@ -1,7 +1,8 @@
 // This code is licensed under the BSD 3-Clause license (see LICENSE for details)
 
 using System.Diagnostics;
-using Aura.UI;
+using Aura.UI.Components;
+using Aura.UI.Input;
 using Aura.UI.Touch;
 using Cosmos.Kernel.System.Input;
 using PegasiOS.Apps;

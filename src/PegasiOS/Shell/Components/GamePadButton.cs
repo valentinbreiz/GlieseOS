@@ -1,6 +1,7 @@
 // This code is licensed under the BSD 3-Clause license (see LICENSE for details)
 
 using Aura.UI;
+using Aura.UI.Input;
 using Aura.UI.Touch;
 
 namespace PegasiOS.Shell.Components;
@@ -9,7 +10,7 @@ namespace PegasiOS.Shell.Components;
 /// A button of a gamepad: held for as long as the finger is on it, wherever the finger went
 /// down, so a thumb can slide from one direction to the next. It has no tap.
 /// </summary>
-internal sealed class GamePadButton : TouchButton
+internal sealed class GamePadButton : Button
 {
     /// <summary>Whether the finger is on the button now.</summary>
     public bool Held => PressedItem != NoItem;

@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using Aura.UI;
 using Aura.UI.Components;
+using Aura.UI.Input;
 using Aura.UI.Touch;
 using Cosmos.Kernel.System.Diagnostics;
 using Cosmos.Kernel.System.Graphics;
@@ -68,7 +69,7 @@ internal sealed class PhoneShell
     /// Where the pointer is, which stands in for the finger on a machine without a touchscreen.
     /// It is nowhere until the first pass.
     /// </summary>
-    private readonly PointerMark _mark = new(-1, -1, TouchRadius, RingThickness, PressedRingThickness, TouchSkin.TextColor);
+    private readonly PointerMark _mark = new(-1, -1, TouchRadius, RingThickness, PressedRingThickness, Theme.Colors.Text);
 
     private bool _drawn;
 
@@ -149,7 +150,7 @@ internal sealed class PhoneShell
     /// </summary>
     public void Back()
     {
-        if (_history.Count > 1 && !Current.TakesBack())
+        if (_history.Count > 1 && !Current.TakeBack())
         {
             Leave(Current);
         }
@@ -282,9 +283,9 @@ internal sealed class PhoneShell
 
         // Not a short-circuit: each call marks its container.
         bool changed = !_drawn;
-        changed |= _statusBar.RefreshDirty();
-        changed |= Current.RefreshDirty();
-        changed |= _navigationBar.RefreshDirty();
+        changed |= _statusBar.HasChanged();
+        changed |= Current.HasChanged();
+        changed |= _navigationBar.HasChanged();
         changed |= _mark.Follow();
         return changed;
     }
@@ -310,9 +311,9 @@ internal sealed class PhoneShell
     public void ShowFrame()
     {
         // Not a short-circuit: each call marks its container.
-        bool changed = _statusBar.RefreshDirty();
-        changed |= Current.RefreshDirty();
-        changed |= _navigationBar.RefreshDirty();
+        bool changed = _statusBar.HasChanged();
+        changed |= Current.HasChanged();
+        changed |= _navigationBar.HasChanged();
         if (changed)
         {
             Gui.Windows.DrawWindows();

@@ -3,7 +3,7 @@
 using System;
 using System.IO;
 using Aura.UI.Layout;
-using Aura.UI.Touch.Layout;
+using Aura.UI.Screens;
 using PegasiOS.Shell.Components;
 using PegasiOS.Shell.Layout.Elements;
 using PegasiOS.Wasm;
@@ -38,7 +38,7 @@ internal sealed class GameElements
     /// <summary>Builds an element into the layout, and gives the node that places it.</summary>
     /// <returns>Null for an element the phone does not know either.</returns>
     /// <exception cref="InvalidDataException">The element is wrong, or names a cartridge that could not be loaded.</exception>
-    public ControlNode? Build(LayoutTag element, ScreenLayout layout)
+    public ComponentNode? Build(LayoutTag element, ScreenLayout layout)
     {
         return element.Name switch
         {
@@ -48,7 +48,7 @@ internal sealed class GameElements
         };
     }
 
-    private ControlNode BuildWasm4(LayoutTag element, ScreenLayout layout)
+    private ComponentNode BuildWasm4(LayoutTag element, ScreenLayout layout)
     {
         element.Allow("id", "cartridge", "scale");
         string cartridge = element.Text("cartridge") ?? throw element.Error("<Wasm4> has no cartridge.");
@@ -62,7 +62,7 @@ internal sealed class GameElements
         // The cartridge first: one that is not loaded leaves no component behind.
         Wasm4Console console = LoadCartridge(element, cartridge);
         Wasm4View view = new(0, 0, scale);
-        ControlNode node = layout.Add(view, Alignment.Center);
+        ComponentNode node = layout.Add(view, Alignment.Center);
         if (element.Id is string id)
         {
             layout.Register(new Wasm4Element(id, view, console));
@@ -71,11 +71,11 @@ internal sealed class GameElements
         return node;
     }
 
-    private static ControlNode BuildGamePad(LayoutTag element, ScreenLayout layout)
+    private static ComponentNode BuildGamePad(LayoutTag element, ScreenLayout layout)
     {
         element.Allow("id", "a", "b");
         GamePad pad = new(layout.ContentWidth, ActionName(element, "a", "A"), ActionName(element, "b", "B"));
-        ControlNode node = layout.Add(pad, Alignment.Stretch);
+        ComponentNode node = layout.Add(pad, Alignment.Stretch);
         if (element.Id is string id)
         {
             layout.Register(new GamePadElement(id, pad));

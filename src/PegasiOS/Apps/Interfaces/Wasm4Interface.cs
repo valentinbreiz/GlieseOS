@@ -1,7 +1,7 @@
 // This code is licensed under the BSD 3-Clause license (see LICENSE for details)
 
 using System;
-using Aura.UI.Touch.Layout;
+using Aura.UI.Screens;
 using PegasiOS.Apps.Abi;
 using PegasiOS.Wasm;
 using PegasiOS.Wasm4;
@@ -35,7 +35,7 @@ internal static class Wasm4Interface
     /// The element the app has that number for, from the function the app called: it throws a
     /// <see cref="WasmException"/> for a number the app was never given.
     /// </param>
-    public static WasmImports Create(Func<int, string, LayoutElement> element)
+    public static WasmImports Create(Func<int, string, ScreenElement> element)
     {
         WasmImports imports = new(AppAbi.Interface(Name));
 
@@ -44,7 +44,7 @@ internal static class Wasm4Interface
         return imports;
     }
 
-    private static int Run(LayoutElement element, int frames, int buttons)
+    private static int Run(ScreenElement element, int frames, int buttons)
     {
         // As the app's code counts them: a count below none is its mistake, not four billion frames.
         if (frames < 0 || frames > MaxFramesPerRun)
