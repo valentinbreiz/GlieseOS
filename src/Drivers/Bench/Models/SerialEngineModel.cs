@@ -413,6 +413,13 @@ internal sealed class SerialEngineModel : IRegisters
         }
 
         slave.Write(_address, _txBytes);
+        if (slave.RefusesLastByte(_txBytes))
+        {
+            BusHeld = false;
+            _status |= NoAcknowledge | CommandFailure | CommandDone;
+            return;
+        }
+
         BusHeld = _keepBus;
         _status |= CommandDone;
     }

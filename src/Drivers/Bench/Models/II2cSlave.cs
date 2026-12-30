@@ -11,6 +11,12 @@ internal interface II2cSlave
     /// <summary>The bytes of a write to the device.</summary>
     void Write(byte address, ReadOnlySpan<byte> data);
 
+    /// <summary>Whether the device leaves the last byte of a write it took without an answer.</summary>
+    bool RefusesLastByte(ReadOnlySpan<byte> data)
+    {
+        return false;
+    }
+
     /// <summary>Fills a read from the device.</summary>
     void Read(byte address, Span<byte> data);
 }
