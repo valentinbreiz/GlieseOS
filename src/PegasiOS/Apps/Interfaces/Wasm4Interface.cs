@@ -1,6 +1,7 @@
 // This code is licensed under the BSD 3-Clause license (see LICENSE for details)
 
 using System;
+using Aura.UI.Touch.Layout;
 using PegasiOS.Apps.Abi;
 using PegasiOS.Wasm;
 using PegasiOS.Wasm4;
@@ -34,7 +35,7 @@ internal static class Wasm4Interface
     /// The element the app has that number for, from the function the app called: it throws a
     /// <see cref="WasmException"/> for a number the app was never given.
     /// </param>
-    public static WasmImports Create(Func<int, string, AppElement> element)
+    public static WasmImports Create(Func<int, string, LayoutElement> element)
     {
         WasmImports imports = new(AppAbi.Interface(Name));
 
@@ -43,7 +44,7 @@ internal static class Wasm4Interface
         return imports;
     }
 
-    private static int Run(AppElement element, int frames, int buttons)
+    private static int Run(LayoutElement element, int frames, int buttons)
     {
         // As the app's code counts them: a count below none is its mistake, not four billion frames.
         if (frames < 0 || frames > MaxFramesPerRun)
@@ -59,15 +60,13 @@ internal static class Wasm4Interface
         // The flags have the six buttons one after the other, and the console's byte has its
         // four directions in its high bits.
         Wasm4Buttons held = (Wasm4Buttons)((buttons & ActionBits) | ((buttons & DirectionBits) << 2));
-        try
+        if (element is not ICartridgeScreen screen)
         {
-            element.RunFrames(frames, held);
-        }
-        catch (AppException ex)
-        {
-            throw new WasmException($"wasm4.run: {ex.Message}");
+            throw new WasmException($"wasm4.run: {element.Kind} '{element.Id}' has no cartridge.");
         }
 
-        return 0;
+        return screen.RunFrames(frames, held) is string fault
+            ? throw new WasmException($"wasm4.run: the cartridge stopped: {fault}")
+            : 0;
     }
 }

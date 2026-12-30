@@ -53,7 +53,7 @@ What Settings stands on in the kernel:
 |---|---|
 | [`src/PegasiOS/Settings/`](../../src/PegasiOS/Settings) | the phone's settings, the file they are kept in, the accents, and the check of an address |
 | [`src/PegasiOS/Apps/Interfaces/SettingsInterface.cs`](../../src/PegasiOS/Apps/Interfaces/SettingsInterface.cs) | the `settings` interface |
-| [`src/PegasiOS/Shell/AccentPainter.cs`](../../src/PegasiOS/Shell/AccentPainter.cs) | the skin's sheet painted again in an accent |
+| [`Touch/AccentPainter.cs`](https://github.com/aura-systems/Aura.UI/blob/main/src/Aura.UI/Touch/AccentPainter.cs), in the UI kit | the skin's sheet painted again in an accent |
 | [`src/PegasiOS/Shell/PhoneShell.cs`](../../src/PegasiOS/Shell/PhoneShell.cs) | what the shell does when a setting changed |
 | [`src/PegasiOS/Network/PhoneNetwork.cs`](../../src/PegasiOS/Network/PhoneNetwork.cs) | an address set by hand, or one from a DHCP server |
 

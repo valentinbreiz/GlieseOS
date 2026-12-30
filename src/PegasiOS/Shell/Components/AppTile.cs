@@ -1,6 +1,5 @@
 // This code is licensed under the BSD 3-Clause license (see LICENSE for details)
 
-using System.Drawing;
 using Aura.UI;
 using Aura.UI.Touch;
 
@@ -23,25 +22,23 @@ internal sealed class AppTile : TouchButton
     private readonly string _letter;
 
     /// <param name="iconFrame">The frame of the skin the icon is drawn with while the tile is at rest.</param>
-    public AppTile(string name, string iconFrame, int x, int y)
-        : base(name, x, y, TileWidth, TileHeight, iconFrame, "button.tile.pressed")
+    public AppTile(string name, string iconFrame)
+        : base(name, 0, 0, TileWidth, TileHeight, iconFrame, "button.tile.pressed")
     {
         _letter = name.Substring(0, 1);
     }
 
-    public override void Draw()
+    public override void Paint(Painter painter, int top)
     {
-        Clear(Color.Transparent);
-
         // The tile's frame is its icon's: it covers the icon and not the name under it.
         int iconX = (Width - IconSize) / 2;
-        DrawFrame(Frame, iconX, 0, IconSize, IconSize);
+        painter.DrawFrame(OwnFrame, iconX, top, IconSize, IconSize);
 
         // The letter twice the font's size, in the middle of the icon.
         int letterWidth = TextDrawing.MeasureString(Gui.Font, _letter, LetterScale);
         int letterHeight = Gui.Font.Height * LetterScale;
-        TextDrawing.DrawString(GetBuffer(), _letter, Gui.Font, Palette.Text, iconX + ((IconSize - letterWidth) / 2), (IconSize - letterHeight) / 2, LetterScale);
+        TextDrawing.DrawString(painter.Canvas, _letter, Gui.Font, TouchSkin.TextColor, iconX + ((IconSize - letterWidth) / 2), top + ((IconSize - letterHeight) / 2), LetterScale);
 
-        DrawString(Text, Gui.Font, Palette.Text, (Width - Gui.Font.MeasureString(Text)) / 2, IconSize + CaptionGap);
+        painter.DrawText(Text, Gui.Font, TouchSkin.TextColor, (Width - Gui.Font.MeasureString(Text)) / 2, top + IconSize + CaptionGap);
     }
 }

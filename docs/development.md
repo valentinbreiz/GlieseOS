@@ -48,8 +48,8 @@ The shell and the apps write what they do on the serial line (`[PegasiOS] screen
 | Path | What it holds |
 |---|---|
 | `src/PegasiOS/` | the kernel: `Kernel.cs`, which runs the shell, and `EmbeddedFiles.cs`, which reads what is under `Resources/` |
-| `src/PegasiOS/Shell/` | the phone's interface: `PhoneShell.cs`, its skin, its font and the colors of its text, the screens under `Screens/`, the phone's own components under `Components/` (the two bars, a tile, the gamepad, a console's screen) and what builds an app's screen from its layout under `Layout/` |
-| `src/PegasiOS/Apps/` | what an app is to the system: its package, the loaded app and its screen as its code reaches it, how a value crosses to a module under `Abi/`, and the interfaces a module imports under `Interfaces/` |
+| `src/PegasiOS/Shell/` | the phone's interface: `PhoneShell.cs`, its skin and its font, the screens under `Screens/`, the phone's own components under `Components/` (the two bars, a tile, the gamepad, a console's screen) and the elements of a layout that only the phone has under `Layout/` |
+| `src/PegasiOS/Apps/` | what an app is to the system: its package, the loaded app, how a value crosses to a module under `Abi/`, and the interfaces a module imports under `Interfaces/` |
 | `src/PegasiOS/Storage/`, `Processes/`, `Hardware/` | the phone's volume, its processes, and what the kernel found of the machine |
 | `src/PegasiOS/Packages/`, `Network/` | the phone's packages and the repository more come from, and what downloads |
 | `src/PegasiOS/Wasm/`, `Wasm4/` | the WebAssembly engine, and the WASM-4 console |

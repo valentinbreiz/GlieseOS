@@ -2,6 +2,7 @@
 
 using System;
 using System.Text;
+using Aura.UI.Touch;
 using Cosmos.Kernel.System.Diagnostics;
 using PegasiOS.Storage;
 

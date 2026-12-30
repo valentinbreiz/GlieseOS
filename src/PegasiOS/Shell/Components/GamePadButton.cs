@@ -1,7 +1,6 @@
 // This code is licensed under the BSD 3-Clause license (see LICENSE for details)
 
 using Aura.UI;
-using Aura.UI.Components;
 using Aura.UI.Touch;
 
 namespace PegasiOS.Shell.Components;
@@ -13,7 +12,7 @@ namespace PegasiOS.Shell.Components;
 internal sealed class GamePadButton : TouchButton
 {
     /// <summary>Whether the finger is on the button now.</summary>
-    public bool Held => State == State.Pressed;
+    public bool Held => PressedItem != NoItem;
 
     public GamePadButton(string text, int x, int y, int width, int height) : base(text, x, y, width, height)
     {
@@ -22,12 +21,6 @@ internal sealed class GamePadButton : TouchButton
     public override void Update()
     {
         PointerManager pointer = Gui.Pointer;
-        State next = pointer.IsLeftButtonDown && IsInside(pointer.X, pointer.Y) ? State.Pressed : State.Normal;
-        if (next != State)
-        {
-            State = next;
-            UpdateFrame();
-            MarkDirty();
-        }
+        PressedItem = pointer.IsLeftButtonDown && IsInside(pointer.X, pointer.Y) ? 0 : NoItem;
     }
 }

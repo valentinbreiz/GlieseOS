@@ -55,10 +55,7 @@ internal abstract class Screen : Container
     {
     }
 
-    /// <summary>
-    /// Called when the screen becomes the one shown, before its first pass. The shell has
-    /// shown it by then, and every component it holds with it.
-    /// </summary>
+    /// <summary>Called when the screen becomes the one shown, before its first pass.</summary>
     public virtual void Shown()
     {
     }
@@ -85,7 +82,7 @@ internal abstract class Screen : Container
     /// <returns>The title, for a screen that changes what it says.</returns>
     protected ScaledLabel AddTitle(string title)
     {
-        ScaledLabel label = new(title, Palette.Text, TitleScale, 0, 0);
+        ScaledLabel label = new(title, TouchSkin.TextColor, TitleScale, 0, 0);
         Add(label, Alignment.Start);
         return label;
     }

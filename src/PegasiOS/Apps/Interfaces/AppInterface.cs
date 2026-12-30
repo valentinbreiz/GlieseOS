@@ -2,6 +2,8 @@
 
 using System;
 using System.Collections.Generic;
+using Aura.UI.Touch;
+using Aura.UI.Touch.Layout;
 using PegasiOS.Apps.Abi;
 using PegasiOS.Wasm;
 
@@ -32,7 +34,7 @@ internal sealed class AppInterface
     private readonly Action<string> _log;
 
     /// <summary>The elements the module found, in the order it found them: its number for one is its place here, from 1.</summary>
-    private readonly List<AppElement> _elements = [];
+    private readonly List<LayoutElement> _elements = [];
 
     /// <summary>The action the app asked for, for each event of the layout it named.</summary>
     private readonly Dictionary<string, int> _actions = [];
@@ -97,7 +99,7 @@ internal sealed class AppInterface
     private int Find(Span<byte> memory, ReadOnlySpan<int> arguments)
     {
         string id = AppReader.Read(memory, arguments[0], arguments[1], "app.find");
-        AppElement element = _view.Find(id) ?? throw new WasmException($"app.find: the layout has no element with the id '{id}'.");
+        LayoutElement element = _view.Find(id) ?? throw new WasmException($"app.find: the layout has no element with the id '{id}'.");
 
         // Found again, an element keeps its number.
         for (int i = 0; i < _elements.Count; i++)
@@ -120,13 +122,13 @@ internal sealed class AppInterface
     /// <summary>set-text(element, text, length).</summary>
     private int SetText(Span<byte> memory, ReadOnlySpan<int> arguments)
     {
-        AppElement element = Element(arguments[0], "app.set-text");
-        string text = AppReader.Read(memory, arguments[1], arguments[2], "app.set-text", element.MaxTextBytes);
+        LayoutElement element = Element(arguments[0], "app.set-text");
+        string text = AppReader.Read(memory, arguments[1], arguments[2], "app.set-text", element.HoldsFileText ? StorageInterface.MaxTextBytes : AppReader.MaxLength);
         try
         {
             element.SetText(text);
         }
-        catch (AppException ex)
+        catch (LayoutException ex)
         {
             throw new WasmException($"app.set-text: {ex.Message}");
         }
@@ -137,13 +139,13 @@ internal sealed class AppInterface
     /// <summary>text(element, result): what the element says or holds. The text's address and its length are written at "result".</summary>
     private int GetText(Span<byte> memory, ReadOnlySpan<int> arguments)
     {
-        AppElement element = Element(arguments[0], "app.text");
+        LayoutElement element = Element(arguments[0], "app.text");
         string text;
         try
         {
             text = element.GetText();
         }
-        catch (AppException ex)
+        catch (LayoutException ex)
         {
             throw new WasmException($"app.text: {ex.Message}");
         }
@@ -155,13 +157,13 @@ internal sealed class AppInterface
     /// <summary>set-items(element, items, count): the rows of a list.</summary>
     private int SetItems(Span<byte> memory, ReadOnlySpan<int> arguments)
     {
-        AppElement element = Element(arguments[0], "app.set-items");
+        LayoutElement element = Element(arguments[0], "app.set-items");
         string[] items = AppReader.ReadList(memory, arguments[1], arguments[2], "app.set-items");
         try
         {
             element.SetItems(items);
         }
-        catch (AppException ex)
+        catch (LayoutException ex)
         {
             throw new WasmException($"app.set-items: {ex.Message}");
         }
@@ -172,13 +174,13 @@ internal sealed class AppInterface
     /// <summary>set-rows(element, rows, count): the rows of a list, each a picture and three texts: its title, its note, its detail.</summary>
     private int SetRows(Span<byte> memory, ReadOnlySpan<int> arguments)
     {
-        AppElement element = Element(arguments[0], "app.set-rows");
+        LayoutElement element = Element(arguments[0], "app.set-rows");
         ListRow[] rows = AppReader.ReadRows(memory, arguments[1], arguments[2], "app.set-rows");
         try
         {
             element.SetRows(rows);
         }
-        catch (AppException ex)
+        catch (LayoutException ex)
         {
             throw new WasmException($"app.set-rows: {ex.Message}");
         }
@@ -189,13 +191,13 @@ internal sealed class AppInterface
     /// <summary>add-rows(element, rows, count): rows after the ones a list has.</summary>
     private int AddRows(Span<byte> memory, ReadOnlySpan<int> arguments)
     {
-        AppElement element = Element(arguments[0], "app.add-rows");
+        LayoutElement element = Element(arguments[0], "app.add-rows");
         ListRow[] rows = AppReader.ReadRows(memory, arguments[1], arguments[2], "app.add-rows");
         try
         {
             element.AddRows(rows);
         }
-        catch (AppException ex)
+        catch (LayoutException ex)
         {
             throw new WasmException($"app.add-rows: {ex.Message}");
         }
@@ -206,12 +208,12 @@ internal sealed class AppInterface
     /// <summary>show-row(element, index): scrolls a list no further than it takes to show a row whole.</summary>
     private int ShowRow(Span<byte> memory, ReadOnlySpan<int> arguments)
     {
-        AppElement element = Element(arguments[0], "app.show-row");
+        LayoutElement element = Element(arguments[0], "app.show-row");
         try
         {
             element.ShowRow(arguments[1]);
         }
-        catch (AppException ex)
+        catch (LayoutException ex)
         {
             throw new WasmException($"app.show-row: {ex.Message}");
         }
@@ -222,12 +224,12 @@ internal sealed class AppInterface
     /// <summary>set-marking(element, marking): starts the marking of a list, or stops it with 0.</summary>
     private int SetMarking(Span<byte> memory, ReadOnlySpan<int> arguments)
     {
-        AppElement element = Element(arguments[0], "app.set-marking");
+        LayoutElement element = Element(arguments[0], "app.set-marking");
         try
         {
             element.SetMarking(arguments[1] != 0);
         }
-        catch (AppException ex)
+        catch (LayoutException ex)
         {
             throw new WasmException($"app.set-marking: {ex.Message}");
         }
@@ -238,12 +240,12 @@ internal sealed class AppInterface
     /// <summary>set-mark(element, index, marked): marks a row of a list, or clears its mark with 0. An index of -1 is every row.</summary>
     private int SetMark(Span<byte> memory, ReadOnlySpan<int> arguments)
     {
-        AppElement element = Element(arguments[0], "app.set-mark");
+        LayoutElement element = Element(arguments[0], "app.set-mark");
         try
         {
             element.SetMark(arguments[1], arguments[2] != 0);
         }
-        catch (AppException ex)
+        catch (LayoutException ex)
         {
             throw new WasmException($"app.set-mark: {ex.Message}");
         }
@@ -254,13 +256,13 @@ internal sealed class AppInterface
     /// <summary>marks(element, result): the rows of a list that are marked. The list's address and its count are written at "result".</summary>
     private int GetMarks(Span<byte> memory, ReadOnlySpan<int> arguments)
     {
-        AppElement element = Element(arguments[0], "app.marks");
+        LayoutElement element = Element(arguments[0], "app.marks");
         IReadOnlyList<int> marks;
         try
         {
             marks = element.GetMarks();
         }
-        catch (AppException ex)
+        catch (LayoutException ex)
         {
             throw new WasmException($"app.marks: {ex.Message}");
         }
@@ -292,12 +294,12 @@ internal sealed class AppInterface
 
     private void SetShown(int number, bool shown, string function)
     {
-        AppElement element = Element(number, function);
+        LayoutElement element = Element(number, function);
         try
         {
             element.SetShown(shown);
         }
-        catch (AppException ex)
+        catch (LayoutException ex)
         {
             throw new WasmException($"{function}: {ex.Message}");
         }
@@ -306,12 +308,12 @@ internal sealed class AppInterface
     /// <summary>set-enabled(element, enabled): whether a command can be tapped.</summary>
     private int SetEnabled(Span<byte> memory, ReadOnlySpan<int> arguments)
     {
-        AppElement element = Element(arguments[0], "app.set-enabled");
+        LayoutElement element = Element(arguments[0], "app.set-enabled");
         try
         {
             element.SetEnabled(arguments[1] != 0);
         }
-        catch (AppException ex)
+        catch (LayoutException ex)
         {
             throw new WasmException($"app.set-enabled: {ex.Message}");
         }
@@ -329,12 +331,12 @@ internal sealed class AppInterface
     /// <summary>selected-index(element): the row selected in a list, from 0, or -1.</summary>
     private int GetSelectedIndex(Span<byte> memory, ReadOnlySpan<int> arguments)
     {
-        AppElement element = Element(arguments[0], "app.selected-index");
+        LayoutElement element = Element(arguments[0], "app.selected-index");
         try
         {
             return element.SelectedIndex;
         }
-        catch (AppException ex)
+        catch (LayoutException ex)
         {
             throw new WasmException($"app.selected-index: {ex.Message}");
         }
@@ -343,12 +345,12 @@ internal sealed class AppInterface
     /// <summary>select(element, index): selects a row of a list, or none with -1.</summary>
     private int Select(Span<byte> memory, ReadOnlySpan<int> arguments)
     {
-        AppElement element = Element(arguments[0], "app.select");
+        LayoutElement element = Element(arguments[0], "app.select");
         try
         {
             element.SelectedIndex = arguments[1];
         }
-        catch (AppException ex)
+        catch (LayoutException ex)
         {
             throw new WasmException($"app.select: {ex.Message}");
         }
@@ -359,12 +361,12 @@ internal sealed class AppInterface
     /// <summary>checked(element): whether a switch is on, 1 or 0.</summary>
     private int GetChecked(Span<byte> memory, ReadOnlySpan<int> arguments)
     {
-        AppElement element = Element(arguments[0], "app.checked");
+        LayoutElement element = Element(arguments[0], "app.checked");
         try
         {
             return element.IsChecked ? 1 : 0;
         }
-        catch (AppException ex)
+        catch (LayoutException ex)
         {
             throw new WasmException($"app.checked: {ex.Message}");
         }
@@ -373,12 +375,12 @@ internal sealed class AppInterface
     /// <summary>set-checked(element, state): turns a switch on, or off with 0.</summary>
     private int SetChecked(Span<byte> memory, ReadOnlySpan<int> arguments)
     {
-        AppElement element = Element(arguments[0], "app.set-checked");
+        LayoutElement element = Element(arguments[0], "app.set-checked");
         try
         {
             element.IsChecked = arguments[1] != 0;
         }
-        catch (AppException ex)
+        catch (LayoutException ex)
         {
             throw new WasmException($"app.set-checked: {ex.Message}");
         }
@@ -389,13 +391,13 @@ internal sealed class AppInterface
     /// <summary>set-colors(element, colors, count): the colors of a grid of colors, each 0xRRGGBB.</summary>
     private int SetColors(Span<byte> memory, ReadOnlySpan<int> arguments)
     {
-        AppElement element = Element(arguments[0], "app.set-colors");
+        LayoutElement element = Element(arguments[0], "app.set-colors");
         int[] colors = AppReader.ReadNumbers(memory, arguments[1], arguments[2], "app.set-colors");
         try
         {
             element.SetColors(colors);
         }
-        catch (AppException ex)
+        catch (LayoutException ex)
         {
             throw new WasmException($"app.set-colors: {ex.Message}");
         }
@@ -444,15 +446,10 @@ internal sealed class AppInterface
     /// <summary>buttons(element): the buttons of a GamePad that are held now, as the bits of the flags.</summary>
     private int GetButtons(Span<byte> memory, ReadOnlySpan<int> arguments)
     {
-        AppElement element = Element(arguments[0], "app.buttons");
-        try
-        {
-            return (int)element.HeldButtons;
-        }
-        catch (AppException ex)
-        {
-            throw new WasmException($"app.buttons: {ex.Message}");
-        }
+        LayoutElement element = Element(arguments[0], "app.buttons");
+        return element is IGamePad pad
+            ? (int)pad.HeldButtons
+            : throw new WasmException($"app.buttons: {element.Kind} '{element.Id}' has no buttons.");
     }
 
     /// <summary>opened-file(result): the path of the file the system gave the app to open last. Its address and its length are written at "result".</summary>
@@ -467,7 +464,7 @@ internal sealed class AppInterface
     /// <summary>The element the app has that number for.</summary>
     /// <param name="function">The function the app called, for the message.</param>
     /// <exception cref="WasmException">The app was never given that number.</exception>
-    public AppElement Element(int number, string function)
+    public LayoutElement Element(int number, string function)
     {
         if (number < 1 || number > _elements.Count)
         {

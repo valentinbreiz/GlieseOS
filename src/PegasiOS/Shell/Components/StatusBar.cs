@@ -26,10 +26,10 @@ internal sealed class StatusBar : Container
     public StatusBar(int width) : base(0, 0, width, BarHeight, "window.bar")
     {
         int textY = (BarHeight - Gui.Font.Height) / 2;
-        _time = new Label(string.Empty, Palette.Text, Padding, textY);
+        _time = new Label(string.Empty, TouchSkin.TextColor, Padding, textY);
         AddChild(_time);
 
         int nameX = width - Padding - Gui.Font.MeasureString(SystemName);
-        AddChild(new Label(SystemName, Palette.DimText, nameX, textY));
+        AddChild(new Label(SystemName, TouchSkin.DimTextColor, nameX, textY));
     }
 }

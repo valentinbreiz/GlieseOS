@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using Aura.UI;
 using Aura.UI.Components;
+using Aura.UI.Touch;
 using Cosmos.Kernel.System.Diagnostics;
 using Cosmos.Kernel.System.Graphics;
 using Cosmos.Kernel.System.Input;
@@ -62,9 +63,13 @@ internal sealed class PhoneShell
     private readonly List<Screen> _history = [];
 
     private int _minute = -1;
-    private int _pointerX = -1;
-    private int _pointerY = -1;
-    private bool _pressed;
+
+    /// <summary>
+    /// Where the pointer is, which stands in for the finger on a machine without a touchscreen.
+    /// It is nowhere until the first pass.
+    /// </summary>
+    private readonly PointerMark _mark = new(-1, -1, TouchRadius, RingThickness, PressedRingThickness, TouchSkin.TextColor);
+
     private bool _drawn;
 
     public int Width { get; }
@@ -220,8 +225,7 @@ internal sealed class PhoneShell
     public bool Update(DateTime utc)
     {
         DateTime now = Settings.LocalTime(utc);
-        PointerManager pointer = Gui.Pointer;
-        pointer.Update();
+        Gui.Pointer.Update();
         KeyboardInput.Update();
 
         // The app shown is the one that runs: what its screen takes in a pass, here and when
@@ -281,15 +285,7 @@ internal sealed class PhoneShell
         changed |= _statusBar.RefreshDirty();
         changed |= Current.RefreshDirty();
         changed |= _navigationBar.RefreshDirty();
-
-        if (pointer.X != _pointerX || pointer.Y != _pointerY || pointer.IsLeftButtonDown != _pressed)
-        {
-            _pointerX = pointer.X;
-            _pointerY = pointer.Y;
-            _pressed = pointer.IsLeftButtonDown;
-            changed = true;
-        }
-
+        changed |= _mark.Follow();
         return changed;
     }
 
@@ -379,7 +375,7 @@ internal sealed class PhoneShell
     /// <summary>Marks where the finger is on the frame that was composed, and puts the frame on the panel.</summary>
     private void Present()
     {
-        DrawTouch();
+        _mark.Draw(_canvas);
         _canvas.Display();
         _drawn = true;
     }
@@ -407,8 +403,6 @@ internal sealed class PhoneShell
 
     private void Show(Screen screen)
     {
-        // Shown after it is shown: showing a screen shows every component it holds, and the
-        // screen then hides the ones that were hidden.
         screen.Visible = true;
         screen.Shown();
         screen.MarkDirty();
@@ -429,19 +423,5 @@ internal sealed class PhoneShell
 
         Back();
         return true;
-    }
-
-    /// <summary>
-    /// Marks the pointer, which stands in for the finger on a machine without a touchscreen:
-    /// a ring, thicker while it presses. A ring and not a disc, so the component under the
-    /// finger stays visible.
-    /// </summary>
-    private void DrawTouch()
-    {
-        int thickness = _pressed ? PressedRingThickness : RingThickness;
-        for (int i = 0; i < thickness; i++)
-        {
-            _canvas.DrawCircle(Palette.Text, _pointerX, _pointerY, TouchRadius - i);
-        }
     }
 }
