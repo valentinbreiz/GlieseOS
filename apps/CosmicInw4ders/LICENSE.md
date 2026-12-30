@@ -12,8 +12,8 @@ license: the folder's `LICENSE.txt` has its text and its `README.md` says so. Th
 repository, [pierroelmito/cosmic_inw4ders](https://github.com/pierroelmito/cosmic_inw4ders), states
 no license.
 
-PegasiOS changed nothing in the cartridge. It is offered as it is, and the license disclaims every
+GlieseOS changed nothing in the cartridge. It is offered as it is, and the license disclaims every
 warranty (its section 5). It may not be used for a commercial advantage.
 
-The rest of this folder is PegasiOS's: the console around the cartridge, under the license of the
+The rest of this folder is GlieseOS's: the console around the cartridge, under the license of the
 repository.

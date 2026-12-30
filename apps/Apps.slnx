@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/apps/">
+    <Project Path="About/About.csproj" />
+    <Project Path="CosmicInw4ders/CosmicInw4ders.csproj" />
+    <Project Path="Files/Files.csproj" />
+    <Project Path="PanelPon4/PanelPon4.csproj" />
+    <Project Path="Settings/Settings.csproj" />
+    <Project Path="Store/Store.csproj" />
+    <Project Path="TaskManager/TaskManager.csproj" />
+    <Project Path="TextEditor/TextEditor.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="../tools/WasmValidator/WasmValidator.csproj" />
+  </Folder>
+</Solution>

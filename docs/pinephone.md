@@ -1,6 +1,6 @@
 # PinePhone Beta Edition with Convergence Package
 
-The first device PegasiOS targets. The figures below come from the PINE64 store page and the PINE64 documentation, both read on 18 November 2026:
+The phone GlieseOS targets first. The figures below come from the PINE64 store page and the PINE64 documentation, both read on 18 November 2026:
 
 - <https://pine64.com/product/pinephone-beta-edition-with-convergence-package/>
 - <https://pine64.org/documentation/PinePhone/Further_information/Specifications/>
@@ -60,7 +60,7 @@ What a driver has to talk to, from the Components page of the documentation.
 
 ## The virtual machine
 
-`scripts/run-pinephone.sh` boots PegasiOS in QEMU. QEMU has no Allwinner A64 machine (its Allwinner boards, `cubieboard`, `orangepi-pc` and `bpim2u`, are 32-bit), so the VM is the generic ARM64 `virt` machine given the shape of the phone. It has the phone's CPU model, core count, memory, panel size and storage size. It does not have its chips. It has one thing the kernel cannot use on the phone yet: a network.
+`scripts/run-pinephone.sh` boots GlieseOS in QEMU. QEMU has no Allwinner A64 machine (its Allwinner boards, `cubieboard`, `orangepi-pc` and `bpim2u`, are 32-bit), so the VM is the generic ARM64 `virt` machine given the shape of the phone. It has the phone's CPU model, core count, memory, panel size and storage size. It does not have its chips. It has one thing the kernel cannot use on the phone yet: a network.
 
 | PinePhone | Virtual machine |
 |---|---|
@@ -75,7 +75,7 @@ What a driver has to talk to, from the Components page of the documentation.
 | Bluetooth, cameras, sensors, battery | absent |
 
 <p align="center">
-  <img src="images/about-app.png" alt="About running in PegasiOS" width="320"><br>
+  <img src="images/about-app.png" alt="About running in GlieseOS" width="320"><br>
   <sub>About, in the PinePhone virtual machine: what the kernel found of the machine, and how its network is set.</sub>
 </p>
 
@@ -83,10 +83,10 @@ What the About app reports on this VM (Cosmos 3.0.109):
 
 - Display: `720x1440 virtio-gpu`.
 - CPU: one core online. Cosmos 3.0.109 counts a single CPU on ARM64 (`ARM64PlatformInitializer.GetCpuCount` returns 1), so the three others are never started.
-- Memory: 2779 MB. Cosmos's page allocator takes the largest usable region of the memory map, not all of the 3072 MB.
+- Memory: 2776 MB. Cosmos's page allocator takes the largest usable region of the memory map, not all of the 3072 MB.
 - Storage: `vblk0`, 32 GB.
 - Touch: `virtio-mouse`. Cosmos's pointer manager takes the buttons of an absolute device and not its position (`MouseManager.HandleAbsolute`), so a tablet or a touch device would not move the pointer: the VM uses a relative mouse.
-- Network: `virtio-net`, with the hardware address QEMU gives its device, `52:54:00:12:34:56`, and what QEMU's own DHCP server leases it: the IP address `10.0.2.15`, the subnet mask `255.255.255.0`, the gateway `10.0.2.2` and the DNS server `10.0.2.3`. The phone asks for that lease the first time something needs the network, which is About when nothing was downloaded before it was opened. With `--offline` the six rows read `none`.
+- Network: `virtio-net`, with the hardware address QEMU gives its device, `52:54:00:12:34:56`, and what QEMU's own DHCP server leases it: the IP address `10.0.2.15`, the subnet mask `255.255.255.0`, the gateway `10.0.2.2` and the DNS server `10.0.2.3`. The kernel asks for that lease as soon as it starts. With `--offline` the six rows read `none`.
 
 ## What the real phone needs
 
@@ -98,4 +98,4 @@ None of this is started. The VM proves the kernel, the shell and its components,
 - an I2C driver and the Goodix GT917S on top of it;
 - the A64 MMC controller for the eMMC and the microSD card;
 - the AXP803 for power, the battery level and the power button;
-- a network: the RTL8723CS for Wi-Fi, or the modem. Without one the Store has no repository to read, and the phone has About, Settings and the Store for apps.
+- a network: the RTL8723CS for Wi-Fi, or the modem. Without one the Store has no repository to read, and the phone has Clock, About, Settings and the Store for apps.

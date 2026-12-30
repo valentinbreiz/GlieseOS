@@ -3,7 +3,7 @@
 The Text Editor writes and changes the texts of the phone's storage. Its tile starts a new text, and a tap on a text in [Files](../Files/README.md) opens that text in it. The Store installs it, as it does Files.
 
 <p align="center">
-  <img src="../../docs/images/text-editor-app.png" alt="The Text Editor running in PegasiOS" width="640"><br>
+  <img src="../../docs/images/text-editor-app.png" alt="The Text Editor running in GlieseOS" width="640"><br>
   <sub>The Text Editor, in the PinePhone virtual machine: a text tapped in Files, then the same text with the keyboard out and a change to save.</sub>
 </p>
 
@@ -53,10 +53,10 @@ What the Text Editor stands on in the kernel:
 
 | Path | What it holds |
 |---|---|
-| [`src/PegasiOS/Apps/Interfaces/StorageInterface.cs`](../../src/PegasiOS/Apps/Interfaces/StorageInterface.cs) | `load-text`, `save-text`, `read-text`, `write-text` and `open` |
-| [`src/PegasiOS/Packages/PackageManager.cs`](../../src/PegasiOS/Packages/PackageManager.cs) | the app a file opens in |
+| [`src/Apps/Interfaces/StorageInterface.cs`](../../src/Apps/Interfaces/StorageInterface.cs) | `load-text`, `save-text`, `read-text`, `write-text` and `open` |
+| [`src/Packages/PackageManager.cs`](../../src/Packages/PackageManager.cs) | the app a file opens in |
 | [`Screens/Elements/TextAreaElement.cs`](https://github.com/aura-systems/Aura.UI/blob/main/src/Aura.UI/Screens/Elements/TextAreaElement.cs), in the UI kit | the `TextArea` of a layout, which keeps the ends of a file's lines |
-| [`src/PegasiOS/Shell/Screens/AppScreen.cs`](../../src/PegasiOS/Shell/Screens/AppScreen.cs) | a file given to an app once it is loaded |
+| [`src/Shell/Phone/Screens/AppScreen.cs`](../../src/Shell/Phone/Screens/AppScreen.cs) | a file given to an app once it is loaded |
 | [`Screens/PhoneView.cs`](https://github.com/aura-systems/Aura.UI/blob/main/src/Aura.UI/Screens/PhoneView.cs), in the UI kit | the keyboard that comes and goes with the text, and Back that hides it |
 
 The text area is the UI kit's: `TextArea`, in [Aura.UI](https://github.com/aura-systems/Aura.UI)'s `src/Aura.UI/Touch/Typing/`.

@@ -3,7 +3,7 @@
 The Task Manager shows what the phone runs, ends an app and shows one. The Store installs it, and it is behind the Tasks tile.
 
 <p align="center">
-  <img src="../../docs/images/task-manager.png" alt="The Task Manager running in PegasiOS" width="320"><br>
+  <img src="../../docs/images/task-manager.png" alt="The Task Manager running in GlieseOS" width="320"><br>
   <sub>The Task Manager, an app in WebAssembly, in the PinePhone virtual machine. The game waits while another app is shown.</sub>
 </p>
 
@@ -40,7 +40,7 @@ What the Task Manager stands on in the kernel:
 
 | Path | What it holds |
 |---|---|
-| [`src/PegasiOS/Processes/`](../../src/PegasiOS/Processes) | the table of the phone's processes, and where the time of the kernel's loop went |
-| [`src/PegasiOS/Apps/Interfaces/ProcessesInterface.cs`](../../src/PegasiOS/Apps/Interfaces/ProcessesInterface.cs) | the `processes` interface |
-| [`src/PegasiOS/Apps/Interfaces/MemoryInterface.cs`](../../src/PegasiOS/Apps/Interfaces/MemoryInterface.cs) | the `memory` interface |
-| [`src/PegasiOS/Apps/Interfaces/SystemInterface.cs`](../../src/PegasiOS/Apps/Interfaces/SystemInterface.cs) | the `system` interface |
+| [`src/Processes/`](../../src/Processes) | the table of the phone's processes, and where the time of the kernel's loop went |
+| [`src/Apps/Interfaces/ProcessesInterface.cs`](../../src/Apps/Interfaces/ProcessesInterface.cs) | the `processes` interface |
+| [`src/Apps/Interfaces/MemoryInterface.cs`](../../src/Apps/Interfaces/MemoryInterface.cs) | the `memory` interface |
+| [`src/Apps/Interfaces/SystemInterface.cs`](../../src/Apps/Interfaces/SystemInterface.cs) | the `system` interface |

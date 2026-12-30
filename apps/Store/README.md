@@ -3,7 +3,7 @@
 The Store installs apps on the phone. The phone comes with three apps, About, Settings and the Store, which is behind the Store tile. Every other app is installed by the Store from an online repository, `https://aura.valentin.bzh/pegasi`: a list, `repository.json`, and one file for each package, in the format of [Aura's repository](https://github.com/aura-systems/Aura-Operating-System/tree/main/SRC/Packages).
 
 <p align="center">
-  <img src="../../docs/images/store-app.png" alt="The Store running in PegasiOS" width="320"><br>
+  <img src="../../docs/images/store-app.png" alt="The Store running in GlieseOS" width="320"><br>
   <sub>The Store's page of Files, as it installs, in the PinePhone virtual machine.</sub>
 </p>
 
@@ -48,13 +48,13 @@ The Store is an app like the others: any app has the `packages` interface once i
 | `PendingWork.cs` | what the Store said it is about to do, and does once the phone has shown the words |
 | `TextFormats.cs` | how the Store writes a size, and a text that has to fit a width |
 
-`make apps` builds the package into the kernel's image, under `src/PegasiOS/Resources/Apps/Store/`.
+`make apps` builds the package into the kernel's image, under `Resources/Apps/Store/`.
 
 What the Store stands on in the kernel, and beside it:
 
 | Path | What it holds |
 |---|---|
-| [`src/PegasiOS/Network/`](../../src/PegasiOS/Network) | what downloads: an http or https GET, with a bound on what it takes, over [Cosmos.Network.Http](https://github.com/CosmosOS/Cosmos.Network.Http) |
-| [`src/PegasiOS/Packages/`](../../src/PegasiOS/Packages) | the repository's list, the archive a package travels in, and the package manager: what installs a package, removes one, and reads the installed ones when the phone starts |
-| [`src/PegasiOS/Apps/Interfaces/PackagesInterface.cs`](../../src/PegasiOS/Apps/Interfaces/PackagesInterface.cs) | the `packages` interface |
+| [`src/Network/`](../../src/Network) | what downloads: an http or https GET, with a bound on what it takes, over [Cosmos.Network.Http](https://github.com/CosmosOS/Cosmos.Network.Http) |
+| [`src/Packages/`](../../src/Packages) | the repository's list, the archive a package travels in, and the package manager: what installs a package, removes one, and reads the installed ones when the phone starts |
+| [`src/Apps/Interfaces/PackagesInterface.cs`](../../src/Apps/Interfaces/PackagesInterface.cs) | the `packages` interface |
 | [`packages/`](../../packages), [`scripts/publish-apps.sh`](../../scripts/publish-apps.sh) | the built packages of the apps the phone does not come with, and what publishes them |

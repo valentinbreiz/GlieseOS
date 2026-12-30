@@ -1,21 +1,21 @@
 # Writing an app in C#
 
-The sources of an app for PegasiOS are four files in a folder: a project, a manifest, a layout and code in C#. This page says what building one needs, writes one from an empty folder, builds it, puts it on the home screen and opens it in the virtual machine, and says how an app gets to the Store. Then it goes through what the code has to work with: how it is called, the screen, the system's interfaces, what there is of .NET, what stops an app, and what is not there yet.
+The sources of an app for GlieseOS are four files in a folder: a project, a manifest, a layout and code in C#. This page says what building one needs, writes one from an empty folder, builds it, puts it on the phone's home screen and opens it in the virtual machine, and says how an app gets to the Store. Then it goes through what the code has to work with: how it is called, the screen, the system's interfaces, what there is of .NET, what stops an app, and what is not there yet.
 
 [How an app runs](app-architecture.md) is the same subject seen from the kernel: what happens to the package between the build and a tap.
 
 <p align="center">
-  <img src="images/laps-app.png" alt="The Laps app running in PegasiOS" width="320"><br>
+  <img src="images/laps-app.png" alt="The Laps app running in GlieseOS" width="320"><br>
   <sub>Laps, the app this page writes, in the PinePhone virtual machine.</sub>
 </p>
 
 ## What you need
 
-PegasiOS must build on your machine first: [Building and running](development.md#requirements) lists what that takes, and `make run` should open the phone.
+GlieseOS must build on your machine first: [Building and running](development.md#requirements) lists what that takes, and `make run` should open the phone.
 
 An app's code is compiled by [NetWasm](https://github.com/zion-sati/netwasm), which asks for more:
 
-- A .NET 10 SDK that is 10.0.303 or later. `dotnet --version`, run in `phone/`, says which one a build uses. With an older one `make apps` stops on `error NWSDK086: NetWasm needs .NET SDK 10.0.303 or newer`. The kernel builds with it too, so one SDK does for both.
+- A .NET 10 SDK that is 10.0.303 or later. `dotnet --version`, run in the repository, says which one a build uses. With an older one `make apps` stops on `error NWSDK086: NetWasm needs .NET SDK 10.0.303 or newer`. The kernel builds with it too, so one SDK does for both.
 - NetWasm itself, which the first `make apps` fetches from nuget.org: 1.2 GB of packages.
 
 NetWasm's compiler is not open source. The NetWasm Community License makes it free of charge for a person, for an open source project that is not commercial and for a small organization, and asks the others for a commercial agreement. Read it (`LICENSE.txt` in the `NetWasm.Sdk` package) before you build an app with it. What the compiler puts in a module is under the MIT and Apache-2.0 licenses.
@@ -89,7 +89,7 @@ The code starts in the `Start` method of a class named `Program`, in the namespa
 
 ```csharp
 using System.Collections.Generic;
-using PegasiOS.Sdk;
+using GlieseOS.Sdk;
 
 namespace Laps;
 
@@ -181,46 +181,46 @@ internal static class Program
 
 ## Build it and open it
 
-An app gets on a phone in one of two ways. The phone comes with the packages of the kernel's image, and the Store installs every other from an online repository. To try an app, put it in the image: add its package's folder to the image's list, in `src/PegasiOS/Packages/BuiltInPackages.cs`:
+An app gets on a phone in one of two ways. The phone comes with the packages of the kernel's image, and the Store installs every other from an online repository. To try an app, put it in the image: add its package's folder to the image's list, in `src/Packages/BuiltInPackages.cs`:
 
 ```csharp
 private static readonly string[] s_folders = ["Apps/About", "Apps/Store", "Apps/Settings", "Apps/Laps"];
 ```
 
-`make apps` compiles every app under `apps/`, has the kernel's engine validate each module, and writes each package: under `src/PegasiOS/Resources/Apps/<Name>/`, which the kernel embeds, for an app that line names, and under `packages/<Name>/` for the others. For each app it prints a line of the validator, which starts with the module's full path, then a line for the package. These are the lines of the packages and the last two, for the notices of what the modules carry:
+`make apps` compiles every app under `apps/`, has the kernel's engine validate each module, and writes each package: under `Resources/Apps/<Name>/`, which the kernel embeds, for an app that line names, and under `packages/<Name>/` for the others. For each app it prints a line of the validator, which starts with the module's full path, then a line for the package. These are the lines of the packages and the last two, for the notices of what the modules carry:
 
 ```
-src/PegasiOS/Resources/Apps/About: main.wasm 36676 bytes, About.xml main.wasm package.xml
+Resources/Apps/About: main.wasm 43750 bytes, About.xml main.wasm package.xml
 packages/CosmicInw4ders: main.wasm 37131 bytes, cosmic-inw4ders.wasm CosmicInw4ders.xml main.wasm package.xml
 packages/Files: main.wasm 111925 bytes, Files.xml main.wasm package.xml
-src/PegasiOS/Resources/Apps/Laps: main.wasm 65969 bytes, Laps.xml main.wasm package.xml
+Resources/Apps/Laps: main.wasm 65969 bytes, Laps.xml main.wasm package.xml
 packages/PanelPon4: main.wasm 37172 bytes, main.wasm package.xml panelpon4.wasm PanelPon4.xml
-src/PegasiOS/Resources/Apps/Settings: main.wasm 86594 bytes, main.wasm package.xml Settings.xml
-src/PegasiOS/Resources/Apps/Store: main.wasm 67085 bytes, main.wasm package.xml Store.xml
+Resources/Apps/Settings: main.wasm 105984 bytes, main.wasm package.xml Settings.xml
+Resources/Apps/Store: main.wasm 67085 bytes, main.wasm package.xml Store.xml
 packages/TaskManager: main.wasm 73902 bytes, main.wasm package.xml TaskManager.xml
 packages/TextEditor: main.wasm 59164 bytes, main.wasm package.xml TextEditor.xml
 packages/NOTICES.txt: the notices of NetWasm's runtime 0.16.1, 857 lines
-src/PegasiOS/Resources/Apps/NOTICES.txt: the notices of NetWasm's runtime 0.16.1, 857 lines
+Resources/Apps/NOTICES.txt: the notices of NetWasm's runtime 0.16.1, 857 lines
 ```
 
 `make run` builds the kernel and boots it. The Laps tile comes after Settings'. Tap it, then tap Lap a few times and tap a row of the list. The terminal has the kernel's log. Among its lines, the shell says what it loaded, and each `App.Log` of the app is a line after its name:
 
 ```
-[PegasiOS] screen Laps
-[PegasiOS] app Laps: 65969 bytes, loaded by WACS in 195 ms
-[PegasiOS] app Laps: started in 39 ms
+[GlieseOS] screen Laps
+[GlieseOS] app Laps: 65969 bytes, loaded by WACS in 195 ms
+[GlieseOS] app Laps: started in 39 ms
 [Laps] lap 1 at 0:07.5
 [Laps] lap 2 at 0:09.1
 [Laps] lap 3 at 0:10.5
 ```
 
-The kernel's own build compiles no app: the built package is a part of the repository. Commit `src/PegasiOS/Resources/Apps/Laps/` with the sources, each time `make apps` changed it.
+The kernel's own build compiles no app: the built package is a part of the repository. Commit `Resources/Apps/Laps/` with the sources, each time `make apps` changed it.
 
 `scripts/vm-drive.py` plays the same taps without a window, which is how a change is checked again and again. The finger starts at the center of the panel and `move` is relative. The picture at the top of this page and the lines above come from this command, which opens Laps, taps Lap three times, selects the first row and saves the screen as `out/laps.png`, beside the log, `out/uart.log`:
 
 ```bash
-python3 -I scripts/vm-drive.py --out out sleep=1 move=-248,-76 sleep=0.4 tap sleep=4 \
-    move=74,176 sleep=0.4 tap sleep=1.5 tap sleep=1.2 tap sleep=1 \
+python3 -I scripts/vm-drive.py --out out sleep=1 move=0,-76 sleep=0.4 tap sleep=4 \
+    move=-174,176 sleep=0.4 tap sleep=1.5 tap sleep=1.2 tap sleep=1 \
     move=174,-428 sleep=0.4 tap sleep=0.8 shot=laps
 ```
 
@@ -232,7 +232,7 @@ An app the phone does not come with is left out of `BuiltInPackages.cs`. `make a
 scripts/publish-apps.sh <destination> <base-url>
 ```
 
-The destination is a folder, or an rsync target, that a web server serves at the base address. The script zips each package to `packages/<Name>.pkg` there and writes `repository.json`, the list, from the manifests. The Store reads the list of the one repository whose address is in the kernel (`DefaultUrl`, in `src/PegasiOS/Packages/PackageRepository.cs`), shows each app with what its manifest says, and installs one on the phone's storage. Before it does, it tells the phone's owner what the app can reach: the interfaces the manifest asks for, in a few words each. [Packages and the Store](app-architecture.md#packages-and-the-store) has what the kernel checks of a package on its way in.
+The destination is a folder, or an rsync target, that a web server serves at the base address. The script zips each package to `packages/<Name>.pkg` there and writes `repository.json`, the list, from the manifests. The Store reads the list of the one repository whose address is in the kernel (`DefaultUrl`, in `src/Packages/PackageRepository.cs`), shows each app with what its manifest says, and installs one on the phone's storage. Before it does, it tells the phone's owner what the app can reach: the interfaces the manifest asks for, in a few words each. [Packages and the Store](app-architecture.md#packages-and-the-store) has what the kernel checks of a package on its way in.
 
 ## How the code runs
 
@@ -268,7 +268,7 @@ A layout is in the format of Aura's layout files, with a `Screen` where Aura has
 | `CommandBar`, of one to five `Command` elements | `id`, `hidden` (`true`: not shown until the code shows it) | | `Show`, `Hide` |
 | `Command` | `id`, `icon`, `text` | `onClick` | `SetText`, `Enabled` |
 | `Dialog` | `id`, `title`, `text`, `accept`, `cancel` | `onAccept` | `Show`, `Hide`, `SetText` |
-| `TextField`, in a `Dialog` | `id` | | `GetText`, `SetText` |
+| `TextField`, in a `Dialog` | `id` | | `GetText`, `SetText`, `SetHint`, `SetKeys` |
 | `TextArea`, a text of many lines, which takes the height the screen has left | `id` | `onChange`: keys changed the text | `GetText`, `SetText`, and `Storage.LoadText`, `Storage.SaveText` |
 | `Stack`, of labels and buttons | `orientation` (`vertical` or `horizontal`), `spacing` | | |
 | `GamePad` | `id`, `a` and `b` (what its two action buttons say, `A` and `B` when left out) | | `Buttons` |
@@ -405,7 +405,7 @@ A `Label` with `wrap="true"` puts a text longer than the screen is wide on sever
 
 A `Dialog` is not on the screen until the code opens it, with `Show()`. It then covers the screen: a card with its `title`, its `text` and two buttons. The first says `cancel`, or `Cancel` when the attribute is left out, and closes the dialog. The second says `accept`, closes the dialog and raises `onAccept`. A dialog with no `accept` has one button and only tells. `SetText` changes what a dialog says, and Back closes it as its first button does.
 
-A `Dialog` can hold one `TextField`. The phone's keyboard then shows under the dialog and types in the field, and Enter does what the second button does.
+A `Dialog` can hold one `TextField`. The phone's keyboard then shows under the dialog and types in the field, and Enter does what the second button does. A watch has no keyboard: `SetKeys` says what the field takes (`FieldKeys.Address`, `Time`, `Date` or `Duration`), and the watch shows the keys of that. A field without it cannot be typed in there. `SetHint` is what the field shows, dimmer, while it is empty.
 
 ```xml
 <Dialog id="name-dialog" title="New note" accept="Create" onAccept="create">
@@ -461,13 +461,13 @@ The system runs the cartridge, and only when the code says so. `RunFrames(frames
 
 ## The system's interfaces
 
-Everything an app does outside its own code goes through the classes of `PegasiOS.Sdk`. `App` and `Element` are every app's. Each of the others stands for an interface of the system, which the manifest has to ask for:
+Everything an app does outside its own code goes through the classes of `GlieseOS.Sdk`. `App` and `Element` are every app's. Each of the others stands for an interface of the system, which the manifest has to ask for:
 
 | Class | `Uses interface` | What it gives |
 |---|---|---|
 | `App` | none, every app has it | `Find(id)`, `On(event, action)`, `Every(milliseconds, action)`, `Log(text)`, `Leave()` |
 | `Element` | none for what the system draws; `wasm4` for `RunFrames` | [The screen](#the-screen) lists what each element has |
-| `Phone` | `system` | `Uptime`, milliseconds since the phone started, `Time`, the date and the time, what the system found of the machine when it started: `Panel`, `Cores`, `Ram`, `Disk`, `Pointer`, `Kernel`, and `Network`, how the phone's network is set now |
+| `Phone` | `system` | `Uptime`, milliseconds since the phone started, `Time`, the date and the time, what the system found of the machine when it started: `Panel`, `Cores`, `Ram`, `Disk`, `Pointer`, `Kernel`, whether it is a watch or a phone, `Form`, and what changes: `Battery`, `Link` and `Network`, how the network is set now |
 | `Settings` | `settings` | the phone's settings: `Accents`, `Current`, `Address`, `Kept`, and `SetAccent(index)`, `SetAccentTiles(on)`, `SetWallpaper(shown)`, `SetTimeOffset(minutes)`, `SetClock24(on)`, `SetAutomaticAddress()` and `SetManualAddress(address, subnetMask, gateway, dnsServer)` |
 | `Memory` | `memory` | the kernel's page allocator and its collector in figures: `TotalPages`, `FreePages`, `PageSize`, `Collections` |
 | `Processes` | `processes` | what the phone runs: `All()`, `Clock`, `ThreadCount`, and `End(id)` and `SwitchTo(id)`, which end an app and show one |
@@ -478,11 +478,15 @@ Everything an app does outside its own code goes through the classes of `PegasiO
 
 `Phone.Panel` is a `PanelInfo`: the `Width` and the `Height` of the phone's panel in pixels, and `Display`, the name of the display that drives it. `Phone.Disk` is a `DiskInfo`: the `Name` of the first disk and its size in `Megabytes`. `Phone.Ram` is in megabytes too. A name is the one a driver gave, and it is empty for a part the system did not find, as `Phone.Pointer` is on a phone with nothing that stands for the finger.
 
-`Phone.Network` is a `NetworkInfo`, six texts: the network `Device` and its `MacAddress`, and the `Address`, the `SubnetMask`, the `Gateway` and the `DnsServer` the phone has. A text is empty for what the phone does not have: all six with no network device, the last four while the phone has no address. It is read when the app asks, not when the phone started. The phone takes its address from a DHCP server the first time something needs it, so the first read asks the server when nothing was downloaded before, and the phone waits for its two answers, five seconds each at most. A later read waits for nothing. About, in `apps/About/`, reads all of `Phone` but the up time.
+`Phone.Form` is `DeviceForm.Watch` or `DeviceForm.Phone`. The system draws a layout for the panel it is on, so an app rarely needs it: Settings does, for the wallpaper only a watch has.
+
+`Phone.Battery` is a `BatteryInfo`: `Present`, false where the system knows of no battery, `Percent`, `Charge` (`OffCharger`, `Charging`, `Full` or `NotCharging`), `Millivolts` and `Milliamperes`, which are under 0 while it charges. `Phone.Link` is a `LinkInfo`, how far the device is on its network: `State` (`NoCard`, `Off`, `Asking`, `NoAddress` or `On`), the network's `Name`, and the `Problem` when it is on none and the system knows why. Both change while an app runs, so read them on a timer.
+
+`Phone.Network` is a `NetworkInfo`, six texts: the network `Device` and its `MacAddress`, and the `Address`, the `SubnetMask`, the `Gateway` and the `DnsServer` the phone has. A text is empty for what the phone does not have: all six with no network device, the last four while the phone has no address. It is read when the app asks, not when the phone started. The system asks a DHCP server for the address by itself, and a read waits for nothing. A later read waits for nothing. About, in `apps/About/`, reads all of `Phone` but the up time.
 
 `Phone.Time` is a `LocalTime`: the `Year`, the `Month` (1 to 12), the `Day`, the `Hour` (0 to 23), the `Minute`, the `Second` and the `Weekday` (0, Sunday, to 6), in the phone's time zone, which Settings sets.
 
-`Settings` reads the phone's settings and changes them. `Accents` gives the colors the phone has for its accent, each an `AccentColor` (`Name`, and `Color` as `0xRRGGBB`), and `Current` is a `PhoneSettings`: `Accent`, its place in `Accents`, `AccentTiles`, `Wallpaper`, `TimeOffset`, the difference with UTC in minutes, and `Clock24`. `Address` is an `AddressSettings`: `Automatic`, and the `Address`, the `SubnetMask`, the `Gateway` and the `DnsServer` set by hand, which stay while a DHCP server gives the address. A change is in force when it returns, and answers a `SettingResult`: `Saved`, `NotSaved` when the storage has no volume to keep it or refused it, or `Invalid` for a value the setting does not take, with nothing changed. A time zone is a whole number of quarters of an hour, from -720 to 840 minutes. Settings, in `apps/Settings/`, uses all of it. An app with this interface changes how the phone takes its network address: the Store's dialog says so of any package that asks for it.
+`Settings` reads the settings and changes them. `Wallpaper` is a `WallpaperKind` (`None`, `Picture` or `Animated`), which `SetWallpaper(kind)` changes: a phone answers `Invalid` to `Animated`. `Clock` is a `TimeSettings`, where the time comes from: `Automatic`, `FromNetwork`, `ByHand` and the `Server` that gave it. `SetAutomaticTime(on)`, `SetTime(minutes)` and `SetDate(year, month, day)` change it until the system restarts, and answer `NotSaved` for that. `Accents` gives the colors the phone has for its accent, each an `AccentColor` (`Name`, and `Color` as `0xRRGGBB`), and `Current` is a `PhoneSettings`: `Accent`, its place in `Accents`, `AccentTiles`, `Wallpaper`, `TimeOffset`, the difference with UTC in minutes, and `Clock24`. `Address` is an `AddressSettings`: `Automatic`, and the `Address`, the `SubnetMask`, the `Gateway` and the `DnsServer` set by hand, which stay while a DHCP server gives the address. A change is in force when it returns, and answers a `SettingResult`: `Saved`, `NotSaved` when the storage has no volume to keep it or refused it, or `Invalid` for a value the setting does not take, with nothing changed. A time zone is a whole number of quarters of an hour, from -720 to 840 minutes. Settings, in `apps/Settings/`, uses all of it. An app with this interface changes how the phone takes its network address: the Store's dialog says so of any package that asks for it.
 
 `Packages.All()` gives an array of `PackageInfo`: `Name`, `DisplayName`, `Description`, `Author`, `Version` (the one the repository offers), `InstalledVersion`, `State` (`Available`, `Installed` or `BuiltIn`), `Size` in bytes and `Uses`, the interfaces the package asks for. `Refresh`, `Install`, `Remove` and `Open` answer a `PackageResult`: `Done`, `NoNetwork`, `Unreachable`, `Invalid`, `NotFound`, `PartOfSystem`, `NoStorage` or `Failed`. `Refresh` and `Install` download, and the phone waits until they return: say on the screen what is about to happen, return, and do it from a timer. While it reads the list the phone draws nothing. An install takes seconds, and `Install` takes a `Button` of the layout with the name: the system fills it from the left as the install goes, and the button takes no tap until it is over. The Store, in `apps/Store/`, uses all of it. An app with this interface installs and removes apps: the Store's dialog says so of any package that asks for it.
 
@@ -559,7 +563,7 @@ A manifest that asks for an interface the system does not have is not loaded eit
 Not loaded: The system has no interface named 'camera'.
 ```
 
-The screen has room for four lines of a reason. The log has all of it, after `[PegasiOS] app Laps:`.
+The screen has room for four lines of a reason. The log has all of it, after `[GlieseOS] app Laps:`.
 
 ## What there is of .NET
 
@@ -570,12 +574,12 @@ So an app weighs what it calls, and a larger module takes longer to open:
 | App | Module |
 |---|---|
 | one that sets a text and writes a line in the log | 19 KB |
-| About | 37 KB |
 | the console of Cosmic Inw4ders, without its cartridge | 37 KB |
+| About | 44 KB |
 | Laps | 66 KB |
 | the Task Manager | 74 KB |
-| Settings | 87 KB |
 | an app with one LINQ query over an array | 90 KB |
+| Settings | 106 KB |
 | Files | 112 KB |
 | an app with one call to `Regex.IsMatch` | 376 KB |
 
@@ -594,7 +598,7 @@ What throws does so with an exception the code can catch, a `PlatformNotSupporte
 
 ```
 [Laps] not caught: Thread creation is not supported on this NetWasm platform.
-[PegasiOS] app Laps: Stopped: run: the module threw an exception it did not catch.
+[GlieseOS] app Laps: Stopped: run: the module threw an exception it did not catch.
 ```
 
 A member NetWasm does not have at all stops the build: an app's project turns the warning NetWasm gives for it, `NW1016`, into an error, so that the code does not fail on the phone later.
@@ -640,6 +644,7 @@ The other limits are far from what a screen needs, and going past one stops the 
 | Find an element of the layout | `App.Find("id")` |
 | Set a text | `element.SetText(text)` |
 | Read a text, as what was typed in a dialog's field | `element.GetText()` |
+| Say what a field takes, and what it shows while it is empty | `element.SetKeys(FieldKeys.Time)`, `element.SetHint(text)` |
 | Fill a list | `element.SetItems(rows)` |
 | Fill a list with pictures and notes, and add the rows that follow | `element.SetRows(rows)`, `element.AddRows(rows)` |
 | Read or set the selected row, or the color chosen | `element.SelectedIndex` |
@@ -658,8 +663,9 @@ The other limits are far from what a screen needs, and going past one stops the 
 | Read the up time | `Phone.Uptime` |
 | Read the date and the time | `Phone.Time` |
 | Read the settings, and change one | `Settings.Current`, `Settings.Address`, `Settings.SetAccent(index)` and the other `Set` methods |
-| Read what the system found of the machine | `Phone.Panel`, `Phone.Cores`, `Phone.Ram`, `Phone.Disk`, `Phone.Pointer`, `Phone.Kernel` |
-| Read how the network is set | `Phone.Network` |
+| Read what the system found of the machine | `Phone.Panel`, `Phone.Cores`, `Phone.Ram`, `Phone.Disk`, `Phone.Pointer`, `Phone.Kernel`, `Phone.Form` |
+| Read the battery | `Phone.Battery` |
+| Read how the network is set, and whether the device is on it | `Phone.Network`, `Phone.Link` |
 | Read the memory's figures | `Memory.TotalPages`, `Memory.FreePages`, `Memory.PageSize`, `Memory.Collections` |
 | List what the phone runs | `Processes.All()` |
 | End an app, or show one | `Processes.End(id)`, `Processes.SwitchTo(id)` |

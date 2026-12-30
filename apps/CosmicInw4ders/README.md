@@ -3,11 +3,11 @@
 [Cosmic Inw4ders](https://wasm4.org/play/cosmic-inw4ders) is a game by Pierro for [WASM-4](https://wasm4.org), a small console whose games are WebAssembly modules that draw on a screen of 160 by 160 pixels in four colors. This app is the console around it. The Store installs it, and it is behind the Inw4ders tile.
 
 <p align="center">
-  <img src="../../docs/images/cosmic-inw4ders.png" alt="Cosmic Inw4ders running in PegasiOS" width="320"><br>
+  <img src="../../docs/images/cosmic-inw4ders.png" alt="Cosmic Inw4ders running in GlieseOS" width="320"><br>
   <sub>Cosmic Inw4ders, a WASM-4 game by Pierro, in the PinePhone virtual machine.</sub>
 </p>
 
-Apps on PegasiOS are WebAssembly modules: code the kernel can run without trusting it, because a module reaches nothing but the functions its host hands it. So a game written for another machine runs as its author built it.
+Apps on GlieseOS are WebAssembly modules: code the kernel can run without trusting it, because a module reaches nothing but the functions its host hands it. So a game written for another machine runs as its author built it.
 
 The game is not ported: its cartridge is the file wasm4.org plays. It comes in an app like any other, whose own code, in C#, is the console around it: the gamepad, and what has the cartridge run.
 
@@ -40,9 +40,9 @@ What the app stands on in the kernel:
 
 | Path | What it holds |
 |---|---|
-| [`src/PegasiOS/Wasm/`](../../src/PegasiOS/Wasm) | the engine: what loads a module, hands it its imports and calls its exports. The rest of the kernel names two interfaces only (`IWasmEngine`, `IWasmInstance`); behind them is [WACS](https://github.com/kelnishi/WACS), an interpreter written in C# |
-| [`src/PegasiOS/Wasm4/`](../../src/PegasiOS/Wasm4) | the console: its memory, its drawing functions and its font, over any engine |
-| [`src/PegasiOS/Apps/Interfaces/Wasm4Interface.cs`](../../src/PegasiOS/Apps/Interfaces/Wasm4Interface.cs) | the `wasm4` interface |
+| [`src/Wasm/`](../../src/Wasm) | the engine: what loads a module, hands it its imports and calls its exports. The rest of the kernel names two interfaces only (`IWasmEngine`, `IWasmInstance`); behind them is [WACS](https://github.com/kelnishi/WACS), an interpreter written in C# |
+| [`src/Wasm4/`](../../src/Wasm4) | the console: its memory, its drawing functions and its font, over any engine |
+| [`src/Apps/Interfaces/Wasm4Interface.cs`](../../src/Apps/Interfaces/Wasm4Interface.cs) | the `wasm4` interface |
 
 [A game console in an app](../../docs/app-architecture.md#a-game-console-in-an-app) has how the kernel runs a cartridge, and what holds it.
 

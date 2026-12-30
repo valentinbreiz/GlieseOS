@@ -1,6 +1,6 @@
 # How an app runs
 
-An app on PegasiOS is a package: a manifest, a layout and a WebAssembly module. The phone comes with three, About, Settings and the Store, which the kernel embeds in its image. The Store installs the others on the phone's storage, from an online repository. Every tile of the home screen opens a package: the shell has no screen of its own but Home. This page follows a package from its sources to a tap on one of its buttons. It covers the three choices the design stands on, the parts and where each is in the tree, what a package holds, the build, the loading, the contract between a module and the system, the permissions, how the code is called, what holds an app within bounds, the processes, the storage, the settings, the packages and the Store, a game console in an app, the engine, what all of it costs, and what is not there yet.
+An app on GlieseOS is a package: a manifest, a layout and a WebAssembly module. The system comes with three, About, Settings and the Store, which the kernel embeds in its image. The Store installs the others on the storage, from an online repository. A package is the same on a phone and on a watch. This page tells it as it goes on the phone, and [Apps on the watch](apps.md) has what differs there. [Clock](apps.md#clock) is the one app that is no package. This page follows a package from its sources to a tap on one of its buttons. It covers the three choices the design stands on, the parts and where each is in the tree, what a package holds, the build, the loading, the contract between a module and the system, the permissions, how the code is called, what holds an app within bounds, the processes, the storage, the settings, the packages and the Store, a game console in an app, the engine, what all of it costs, and what is not there yet.
 
 [Writing an app in C#](writing-an-app.md) is the same subject seen from an app's author.
 
@@ -26,7 +26,7 @@ flowchart TB
         sources["apps/Laps/<br/>the code in C#, the layout, the manifest"]
         sdk["apps/sdk/<br/>pegasi.wit and the classes an app calls"]
         netwasm["NetWasm<br/>(make apps)"]
-        validator["PegasiOS.WasmValidator<br/>the kernel's engine"]
+        validator["WasmValidator<br/>the kernel's engine"]
         package["Resources/Apps/Laps/<br/>main.wasm, the layout, the manifest"]
         sources --> netwasm
         sdk --> netwasm
@@ -57,26 +57,26 @@ flowchart TB
 | `apps/<Name>/` | an app's sources |
 | `scripts/build-apps.sh` | `make apps`: compiles each app and writes its package |
 | `scripts/publish-apps.sh` | publishes the packages the phone does not come with to the online repository |
-| `src/PegasiOS.WasmValidator/` | validates a module with the kernel's engine, on the machine that builds |
-| `src/PegasiOS/Resources/Apps/<Name>/` | the built package of an app the phone comes with, which the kernel embeds |
+| `tools/WasmValidator/` | validates a module with the kernel's engine, on the machine that builds |
+| `Resources/Apps/<Name>/` | the built package of an app the phone comes with, which the kernel embeds |
 | `packages/<Name>/` | the built package of any other app, which is published |
-| `src/PegasiOS/Apps/AppPackage.cs` | reads a manifest, from the image or from an installed package's file |
-| `src/PegasiOS/Packages/` | the phone's packages: the ones of the image, the ones installed, the repository's list, and what installs and removes one |
-| `src/PegasiOS/Network/` | what downloads (`PhoneNetwork.cs`), and how the network is set (`NetworkConfiguration.cs`), which `system` hands out |
+| `src/Apps/AppPackage.cs` | reads a manifest, from the image or from an installed package's file |
+| `src/Packages/` | the phone's packages: the ones of the image, the ones installed, the repository's list, and what installs and removes one |
+| `src/Network/` | what gets the address (`NetworkLink.cs`), what downloads (`SystemNetwork.cs`), and how the network is set (`NetworkConfiguration.cs`), which `system` hands out |
 | `src/Aura.UI/Screens/`, in the UI kit's repository | reads a layout and builds its components (`ScreenLayout.cs`), shows it with its dialogs and its keyboard (`PhoneView.cs`), and under `Elements/` the elements the code reaches by `id`. `IScreen.cs` is the app's screen as its code reaches it |
-| `src/PegasiOS/Shell/Layout/` | the two elements the kit does not have, those of the games: `Wasm4` and `GamePad` |
-| `src/PegasiOS/Shell/Screens/AppScreen.cs` | an app on the screen: loads it, stops it, unloads it |
-| `src/PegasiOS/Apps/WasmApp.cs` | a loaded app: its events, its timers and its limits |
-| `src/PegasiOS/Apps/Abi/` | the border: the names on a module (`AppAbi.cs`), and how a text or a list crosses (`AppReader.cs`, `AppWriter.cs`) |
-| `src/PegasiOS/Apps/Interfaces/` | what a module imports: `AppInterface.cs`, the `app` interface every app has, and the `*Interface.cs` a manifest can ask for, which `InterfaceFactory.cs` makes by name |
-| `src/PegasiOS/Hardware/` | what the kernel found of the machine when it started (`PhoneFacts.cs`, which `PhoneFactsReader.cs` reads), which `system` hands out |
-| `src/PegasiOS/Apps/Interfaces/PhoneServices.cs` | what of the phone the interfaces work on, in one object: the processes, the machine's facts, the settings, the network, the storage |
-| `src/PegasiOS/Settings/` | the phone's settings, which `settings` reads and changes, and the file they are kept in (`PhoneSettings.cs`) |
-| `src/PegasiOS/Processes/` | the phone's processes |
-| `src/PegasiOS/Storage/` | the phone's volume over Cosmos's file systems (`PhoneStorage.cs`), what `storage` asks of a volume (`IFileStore.cs`) and what a path is (`FilePath.cs`) |
-| `src/PegasiOS/Wasm4/` | the WASM-4 console a `Wasm4` of a layout runs a cartridge in |
-| `../../Aura.UI/src/Aura.UI/Touch/` | the touch components a layout is built of, in the UI kit's repository |
-| `src/PegasiOS/Wasm/` | the engine: two interfaces the rest of the kernel names, and WACS behind them |
+| `src/Shell/Phone/Layout/` | the two elements the kit does not have, those of the games: `Wasm4` and `GamePad` |
+| `src/Shell/Phone/Screens/AppScreen.cs` | an app on the screen: loads it, stops it, unloads it |
+| `src/Apps/WasmApp.cs` | a loaded app: its events, its timers and its limits |
+| `src/Apps/Abi/` | the border: the names on a module (`AppAbi.cs`), and how a text or a list crosses (`AppReader.cs`, `AppWriter.cs`) |
+| `src/Apps/Interfaces/` | what a module imports: `AppInterface.cs`, the `app` interface every app has, and the `*Interface.cs` a manifest can ask for, which `InterfaceFactory.cs` makes by name |
+| `src/Hardware/` | what the kernel found of the machine when it started (`MachineFacts.cs`, which `MachineFactsReader.cs` reads), which `system` hands out |
+| `src/Apps/Interfaces/SystemServices.cs` | what of the phone the interfaces work on, in one object: the processes, the machine's facts, the settings, the network, the storage |
+| `src/Settings/` | the phone's settings, which `settings` reads and changes, and the file they are kept in (`SystemSettings.cs`) |
+| `src/Processes/` | the phone's processes |
+| `src/Storage/` | the volume over Cosmos's file systems (`DiskStore.cs`), the files a device with no disk keeps in memory (`MemoryStore.cs`), what `storage` asks of a volume (`IFileStore.cs`) and what a path is (`FilePath.cs`) |
+| `src/Wasm4/` | the WASM-4 console a `Wasm4` of a layout runs a cartridge in |
+| `../Aura.UI/src/Aura.UI/Touch/` | the touch components a layout is built of, in the UI kit's repository |
+| `src/Wasm/` | the engine: two interfaces the rest of the kernel names, and WACS behind them |
 
 ## A package
 
@@ -94,9 +94,9 @@ An app is a package: a folder of three files, laid out as [Aura's packages](http
 `make apps` goes through each folder of `apps/` that has a `package.xml`, in two steps:
 
 1. `dotnet publish` with [NetWasm](https://github.com/zion-sati/netwasm). It writes the C# of the system's interfaces from `pegasi.wit`, compiles the app with the SDK's classes, and links one module. The module carries what the app uses of a core library, of a runtime and of a garbage collector.
-2. `PegasiOS.WasmValidator` validates the module with the engine the kernel runs it in, and the cartridges the app comes with: the other `.wasm` files of its folder. A module that is not valid stops here.
+2. `WasmValidator` validates the module with the engine the kernel runs it in, and the cartridges the app comes with: the other `.wasm` files of its folder. A module that is not valid stops here.
 
-The package is then written: the module as `main.wasm`, the layout, the manifest and the cartridges. The package of an app the phone comes with goes under `src/PegasiOS/Resources/Apps/<Name>/`: those apps are the ones `BuiltInPackages.cs` names, and the script reads that list. Every other package goes under `packages/<Name>/`, which `scripts/publish-apps.sh` publishes: see [Packages and the Store](#packages-and-the-store). A build that fails leaves the package that was there. The packages are committed, so the kernel's own build needs neither NetWasm nor the SDK it asks for.
+The package is then written: the module as `main.wasm`, the layout, the manifest and the cartridges. The package of an app the phone comes with goes under `Resources/Apps/<Name>/`: those apps are the ones `BuiltInPackages.cs` names, and the script reads that list. Every other package goes under `packages/<Name>/`, which `scripts/publish-apps.sh` publishes: see [Packages and the Store](#packages-and-the-store). A build that fails leaves the package that was there. The packages are committed, so the kernel's own build needs neither NetWasm nor the SDK it asks for.
 
 The kernel's build embeds every file under `Resources/`. Before it does, it validates each one named `*.wasm` again, whatever put it there, and stops on one that is not valid.
 
@@ -140,7 +140,7 @@ world program {
 }
 ```
 
-Both sides are written from that file. NetWasm generates the app's side in C#. The kernel's side is written by hand, under `src/PegasiOS/Apps/Interfaces/`.
+Both sides are written from that file. NetWasm generates the app's side in C#. The kernel's side is written by hand, under `src/Apps/Interfaces/`.
 
 NetWasm builds a plain module, not a component, and gives the world's parts these names on it:
 
@@ -198,8 +198,8 @@ NetWasm leaves out an import the code never reaches. So a module's imports are w
 | Interface | What it gives | Who has it |
 |---|---|---|
 | `app` | the elements of the app's own layout, its events, its timers, a line in the log, leaving its own screen | every app |
-| `system` | the phone's up time, the date and the time in its time zone, what the kernel found of the machine when it started (the panel's size and its display, the cores online, the memory, the first disk, the pointer, the kernel's version), and how the network is set now: its device and its hardware address, and the address, the subnet mask, the gateway and the DNS server the phone has | an app whose manifest names it |
-| `settings` | the phone's settings: the accents it has, the accent, the tiles and the picture of Start, the time zone, the clock, and an address from a DHCP server or one set by hand; changing each | an app whose manifest names it |
+| `system` | the phone's up time, the date and the time in its time zone, what the kernel found of the machine when it started (the panel's size and its display, the cores online, the memory, the first disk, the pointer, the kernel's version), whether it is a watch or a phone, the battery, how far the device is on its network, and how that network is set now: its device and its hardware address, and the address, the subnet mask, the gateway and the DNS server | an app whose manifest names it |
+| `settings` | the settings: the accents there are, the accent, the tiles, the wallpaper, the time zone, the clock, the time from the network or by hand, and an address from a DHCP server or one set by hand; changing each | an app whose manifest names it |
 | `memory` | the page allocator and the collector, in figures | an app whose manifest names it |
 | `processes` | what the phone runs and the CPU time of each; ending an app, showing one | an app whose manifest names it |
 | `storage` | the folders and the files of the phone's volume: what a folder holds, a part at a time; making one, renaming, deleting; reading and writing a text file, in the app's memory or in a TextArea; opening a file in the app that opens its kind; setting up a blank disk | an app whose manifest names it |
@@ -283,7 +283,7 @@ The `processes` interface reads that table and does two things to a process: end
 
 ## The storage
 
-The phone's storage is one volume: the first partition of the first disk the kernel found, in FAT, which any other system reads. `PhoneStorage` mounts it when the kernel starts, at a place of the kernel's own tree that nothing else knows, and the `storage` interface is how an app reaches it. Files and the Text Editor are the apps of the phone that do.
+The phone's storage is one volume: the first partition of the first disk the kernel found, in FAT, which any other system reads. `DiskStore` mounts it when the kernel starts, at a place of the kernel's own tree that nothing else knows, and the `storage` interface is how an app reaches it. Files and the Text Editor are the apps of the phone that do.
 
 ### What the kernel does with a disk
 
@@ -362,22 +362,23 @@ The choice is the system's and not the asking app's: Files asks for a file to be
 
 ## The settings
 
-The phone's settings are the kernel's (`Settings/PhoneSettings.cs`), and the `settings` interface is how an app reads and changes them. Settings is the app of the phone that does.
+The phone's settings are the kernel's (`src/Settings/SystemSettings.cs`), and the `settings` interface is how an app reads and changes them. Settings is the app of the phone that does.
 
 | Setting | What it takes | Where it shows |
 |---|---|---|
 | The accent | one of ten colors, by its place in the list `accents` gives | the skin: the buttons, the switches, the pictures of the lists, what is selected |
 | The tiles | the accent on every tile, or three colors in turn | Start |
-| The picture | shown behind the tiles, or not | Start |
+| The wallpaper | the picture, nothing, or on a watch the fractals | Start, or the watch's face |
 | The time zone | a difference with UTC, a whole number of quarters of an hour from -12:00 to +14:00 | the clocks of the status bar and of Start, and `system.time` |
 | The clock | 24 or 12 hours | the clocks of the status bar and of Start |
+| The time | from a time server of the network, or a time and a date set by hand. It lasts until a restart | every clock |
 | The address | from a DHCP server, or an address, a subnet mask, a gateway and a DNS server set by hand | the network, at once |
 
 A change is checked, then in force when the function returns, then written to the storage: `/System/Settings.txt`, a line a setting, which the kernel reads when it starts, before the shell draws anything. It answers `saved`, `not-saved` when the storage has no volume or refused to write the file, and `invalid` for a value the setting does not take, which changes nothing. An app that asks for something no setting takes goes on: what it gave is an answer, not a mistake of the border. A line of the file the kernel does not read is left out with a line in the log, and an address set by hand that is no address leaves the phone asking a server.
 
 The shell does not wait for a call to draw a change. A setting that changed moves a revision of the settings, and the shell compares it with its own at the end of each pass: when they differ, it paints the skin's sheet in the accent, makes Start again and writes the clock. The skin is drawn once, in blue, by `scripts/make-skin.py`, which also writes `PegasiAccent.png`: for each pixel of the sheet, how much of it is the accent (red) and how much the color of a pressed button (green). Painting the sheet in another accent moves each pixel by those shares of the difference between the two colors, channel by channel (`Theme.UseAccent`, in the UI kit). For each of the three other accents tried (green, red, slate), the script's own drawing in that accent and the blue sheet painted with the mask differ by one level of a channel at most, on 583 to 699 of the sheet's 88,894 pixels that are drawn.
 
-The phone's clock is taken as UTC. A time zone is only a difference with it: the phone has no table of the world's zones and of their summer times.
+The machine's clock is taken as UTC, and moved to the time a server of the network gives (`src/Timekeeping/SystemClock.cs`). A time zone is only a difference with it: the phone has no table of the world's zones and of their summer times.
 
 ## Packages and the Store
 
@@ -394,7 +395,7 @@ A repository is an address, `https://aura.valentin.bzh/pegasi` in the kernel (`P
 
 ### What the kernel takes of a download
 
-Nothing on its word. A download is an http or https GET (`PhoneNetwork`, over [Cosmos.Network.Http](https://github.com/CosmosOS/Cosmos.Network.Http)), with a bound on what it takes: 256 KiB for a list, 4 MiB for a package. Over https the server proves itself with a certificate that leads to one of Mozilla's roots, which the library carries, and names the host. The network device takes its address from a DHCP server the first time something needs it, and not before: a download, or an app that reads how the network is set, as About does. A read asks once: when no server answered, a later read tells what the phone has without waiting again, and only a download asks again.
+Nothing on its word. A download is an http or https GET (`SystemNetwork`, over [Cosmos.Network.Http](https://github.com/CosmosOS/Cosmos.Network.Http)), with a bound on what it takes: 256 KiB for a list, 4 MiB for a package. Over https the server proves itself with a certificate that leads to one of Mozilla's roots, which the library carries, and names the host. The network device takes its address from a DHCP server as soon as the kernel starts, on a thread of its own, which asks again until one answers. A download waits five seconds for that address at most, and an app that reads how the network is set waits for nothing.
 
 Of the list, an entry is left out when its name is not a package's (letters and digits, 64 at most), or when its link is not under the repository's own address.
 
@@ -408,7 +409,7 @@ Of a package (`PackageArchive`, `PackageManager`), in this order:
 Then the package's file is written to the phone's volume, `/Apps/<Name>.pkg`, under another name first: the package that was there stays until the new one is whole. A package that fails anywhere leaves the phone as it was, and the log says why:
 
 ```
-[PegasiOS] packages: /Apps/BadCrc.pkg: 'main.wasm' is damaged: it is not the file the archive was made with.
+[GlieseOS] packages: /Apps/BadCrc.pkg: 'main.wasm' is damaged: it is not the file the archive was made with.
 [Store] install BadCrc: invalid
 ```
 
@@ -482,7 +483,7 @@ Three things are in the app's package for it:
 - Two elements in the layout: `<Wasm4 id="console" cartridge="cosmic-inw4ders.wasm" />`, the console's screen, and `<GamePad id="pad" a="X" b="Z" />`, four directions and two action buttons.
 - `<Uses interface="wasm4" />` in the manifest. A layout with a `Wasm4` in a package that does not ask for the interface is not loaded.
 
-The kernel loads the cartridge when it builds the layout, into a console of its own (`src/PegasiOS/Wasm4/`): 64 KiB of memory, which the console gives the cartridge, and the functions a cartridge imports to draw. The cartridge is in another instance of the engine than the app, and neither reaches the other's memory.
+The kernel loads the cartridge when it builds the layout, into a console of its own (`src/Wasm4/`): 64 KiB of memory, which the console gives the cartridge, and the functions a cartridge imports to draw. The cartridge is in another instance of the engine than the app, and neither reaches the other's memory.
 
 The console does nothing until the app says so. On a timer, the app's code reads the buttons held on its gamepad (`app.buttons`) and has the console run the frames that are due (`wasm4.run`), with those buttons held. The kernel runs the cartridge's `update` for each frame, inside that call, then copies the console's screen to the panel. So the app keeps the time and maps the buttons. The cartridge's code runs in the kernel's engine, and what it draws is drawn by the kernel's own code.
 
@@ -542,12 +543,10 @@ On About, the smallest app of the phone, on Cosmos 3.0.101, eight boots or more 
 
 | | |
 |---|---|
-| The module | 37 KB, from 53 lines of C# |
+| The module | 37 KB, from 53 lines of C#, before it had the battery: 44 KB since |
 | Loading it, as the first module after a boot | about 140 to 220 ms |
 | Loading it, after another module | about 90 to 140 ms |
-| Its `start`, as the first module, when it is About that takes the phone's address | about 150 to 200 ms: the DHCP exchange is in it |
-| Its `start`, as the first module, on a phone with no network device | about 50 to 60 ms |
-| Its `start`, after the Store, which took the address | about 10 to 20 ms |
+| Its `start` | about 10 to 20 ms |
 
 On Files, the largest, on Cosmos 3.0.97:
 
@@ -575,7 +574,7 @@ On the Store, and on the apps it installs from the online repository, on Cosmos 
 | The kernel's image | 68.3 MB, where it was 56.9 MB: the HTTP client, TLS, and the roots a certificate is checked against |
 | Booting to the home screen | 7.4 to 8.0 s, and 7.5 to 7.6 s for the kernel before it, three boots each in turn |
 
-About was a screen the shell built when it started, and showed at once. As an app it takes about a fifth of a second to open as the first after a boot, its load and its start together, about a third when it is About that takes the phone's address, and about a tenth after another app. The phone boots to its home screen in 7.3 to 7.6 s, three boots. With About as a screen of the shell it took 7.2 to 7.5 s, and a run moves by 0.2 s with the host's load.
+About was a screen the shell built when it started, and showed at once. As an app it takes about a fifth of a second to open as the first after a boot, its load and its start together, and about a tenth after another app. The phone boots to its home screen in 7.3 to 7.6 s, three boots. With About as a screen of the shell it took 7.2 to 7.5 s, and a run moves by 0.2 s with the host's load.
 
 And on Cosmic Inw4ders, the console and its cartridge. These come from a kernel built against Cosmos with the fix of its collector for types built at runtime ([CosmosOS/Cosmos#3437](https://github.com/CosmosOS/Cosmos/pull/3437)), which a cartridge needs and Cosmos has since 3.0.101: see [On Cosmos 3.0.109](#on-cosmos-30109).
 
@@ -593,7 +592,7 @@ And on Cosmic Inw4ders, the console and its cartridge. These come from a kernel 
 
 ### On Cosmos 3.0.109
 
-`global.json` pins Cosmos 3.0.109, the release [GlieseOS](https://github.com/valentinbreiz/GlieseOS) is built against too. The oldest one the kernel can be built against is 3.0.101, the first release whose collector sees an object whose type was built at runtime. The releases before it do not, and free what only that object still holds: [CosmosOS/Cosmos#3437](https://github.com/CosmosOS/Cosmos/pull/3437) is the fix. The engine has such objects, so the defect reached whatever loaded a module. The kernel was built against 3.0.97 until then, and on that release:
+`global.json` pins Cosmos 3.0.109, and the watch needs 3.0.106 or later: [WiFi](wifi.md#what-it-needs-of-cosmos) says why. On a phone the oldest one is 3.0.101, the first release whose collector sees an object whose type was built at runtime. The releases before it do not, and free what only that object still holds: [CosmosOS/Cosmos#3437](https://github.com/CosmosOS/Cosmos/pull/3437) is the fix. The engine has such objects, so the defect reached whatever loaded a module. The kernel was built against 3.0.97 until then, and on that release:
 
 - A cartridge halted the kernel at the first collection after it was loaded: opening the game did, each time.
 - One sequence opens an app and then seven packages made to fail, one after the other. An earlier tree, whose fourth app is no longer in the phone, halted in each of four boots of it, at the load of a module, inside the engine.
@@ -628,7 +627,7 @@ The kernel steers clear of a second defect, which 3.0.101 still has and 3.0.109 
 | 3.0.101 | halted, three boots of three | ran, three of three |
 | 3.0.109 | ran, three of three | ran, one of one |
 
-So what the interfaces work on comes in one object, `PhoneServices`, and no method of the kernel that catches an exception passes an argument on the stack. The rule stays: which change of Cosmos ended the defect was not looked for, and the releases between the two were not tried.
+So what the interfaces work on comes in one object, `SystemServices`, and no method of the kernel that catches an exception passes an argument on the stack. The rule stays: which change of Cosmos ended the defect was not looked for, and the releases between the two were not tried.
 
 ## Not there yet
 

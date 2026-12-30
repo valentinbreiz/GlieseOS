@@ -3,7 +3,7 @@
 Files is the phone's file manager: it shows the folders and the files of the phone's storage, makes a folder, renames, and deletes what is selected. The Store installs it, and it is behind the Files tile.
 
 <p align="center">
-  <img src="../../docs/images/files-app.png" alt="Files running in PegasiOS" width="320"><br>
+  <img src="../../docs/images/files-app.png" alt="Files running in GlieseOS" width="320"><br>
   <sub>Files, on a folder of the phone's storage, in the PinePhone virtual machine.</sub>
 </p>
 
@@ -54,6 +54,6 @@ What Files stands on in the kernel:
 
 | Path | What it holds |
 |---|---|
-| [`src/PegasiOS/Storage/PhoneStorage.cs`](../../src/PegasiOS/Storage/PhoneStorage.cs) | the phone's volume over Cosmos's file systems: what mounts it, what sets a blank disk up, and where a path of an app is in the kernel's own tree |
-| [`src/PegasiOS/Storage/FilePath.cs`](../../src/PegasiOS/Storage/FilePath.cs) | the check every path an app gives goes through |
-| [`src/PegasiOS/Apps/Interfaces/StorageInterface.cs`](../../src/PegasiOS/Apps/Interfaces/StorageInterface.cs) | the `storage` interface |
+| [`src/Storage/DiskStore.cs`](../../src/Storage/DiskStore.cs) | the phone's volume over Cosmos's file systems: what mounts it, what sets a blank disk up, and where a path of an app is in the kernel's own tree |
+| [`src/Storage/FilePath.cs`](../../src/Storage/FilePath.cs) | the check every path an app gives goes through |
+| [`src/Apps/Interfaces/StorageInterface.cs`](../../src/Apps/Interfaces/StorageInterface.cs) | the `storage` interface |

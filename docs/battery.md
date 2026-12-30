@@ -24,7 +24,7 @@ The watch comes with one of two batteries, 307 and 286 mAh, told apart by a resi
   <img src="images/watch-battery.png" width="720" alt="In a virtual machine: the face with the percentage and its bolt, About's card for the battery, and the face with its picture on a clock of 12 hours">
 </p>
 
-The picture is of a virtual machine, on a model of the chip. The face has the percentage at the top, with a bolt on the cradle. About has the percentage, what the charger does, the voltage and the current. The report on the network ([wifi.md](wifi.md#the-report)) has it all, with the registers as they were read. On a machine without the chip, the face shows nothing.
+The picture is of a virtual machine, on a model of the chip. The face has the percentage at the top, with a bolt on the cradle. About has the percentage, what the charger does, the voltage and the current, which any app can read (`Phone.Battery`). The report on the network ([wifi.md](wifi.md#the-report)) has it all, with the registers as they were read. On a machine without the chip, the face shows nothing.
 
 ## What the watch read
 

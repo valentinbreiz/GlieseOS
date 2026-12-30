@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the GlieseOS kernel ISO for the PinePhone (ARM64).
+# Builds the GlieseOS kernel ISO (ARM64), with the serial log a virtual machine shows.
 #
 #   scripts/build.sh [Debug|Release]
 #
