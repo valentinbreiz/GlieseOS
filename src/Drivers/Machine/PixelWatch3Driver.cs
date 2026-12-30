@@ -4,13 +4,13 @@ using Cosmos.Kernel.HAL.DriverKit.Buses.Platform;
 using Cosmos.Kernel.HAL.DriverKit.Buses.Synthetic;
 using Cosmos.Kernel.HAL.DriverKit.Resources;
 using GlieseOS.Drivers.I2c;
-#if INTERRUPT_PROBE
-using GlieseOS.Drivers.Interrupts;
-#endif
 using GlieseOS.Drivers.Power;
 using GlieseOS.Drivers.Qualcomm;
 using GlieseOS.Drivers.Spmi;
 using GlieseOS.Drivers.Touch;
+#if INTERRUPT_PROBE
+using GlieseOS.Drivers.Interrupts;
+#endif
 
 namespace GlieseOS.Drivers.Machine;
 

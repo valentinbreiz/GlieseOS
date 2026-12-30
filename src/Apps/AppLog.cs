@@ -4,7 +4,7 @@ using Cosmos.Kernel.System.Diagnostics;
 namespace GlieseOS.Apps;
 
 /// <summary>
-/// What the apps and what runs them say: each line goes to the kernel's log. The watch's build
+/// What the apps and what runs them say: each line goes to the kernel's log. The device's build
 /// has nowhere to read that log, so a build with the network diagnostics keeps the last lines
 /// for the report too (DiagnosticsReport.cs).
 /// </summary>

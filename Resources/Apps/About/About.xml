@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- About's screen: what the kernel found of the machine, one row per fact, how the phone's
-     network is set, and under them who the wallpaper is credited to. Program.cs fills the
-     first two cards.
-     This is PegasiOS's file with a card of the watch's own, its battery's. -->
+<!-- About's screen: what the kernel found of the machine, one row per fact, its
+     battery when it has one, how its network is set, and under them who the wallpaper is
+     credited to. Program.cs fills every card but the last. -->
 <Screen title="About">
   <Card>
     <Row id="display" label="Display" />
@@ -12,7 +11,7 @@
     <Row id="touch" label="Touch" />
     <Row id="kernel" label="Kernel" />
   </Card>
-  <Card>
+  <Card id="battery-card" hidden="true">
     <Row id="battery" label="Battery" />
     <Row id="charge" label="Charge" />
     <Row id="voltage" label="Voltage" />

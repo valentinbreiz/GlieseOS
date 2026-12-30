@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using GlieseOS.Runtime.Storage;
+using GlieseOS.Storage;
 
 namespace GlieseOS.Tests;
 

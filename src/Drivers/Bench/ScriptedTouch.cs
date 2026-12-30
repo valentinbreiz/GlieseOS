@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using Cosmos.Kernel.System.Diagnostics;
+using GlieseOS.Drivers.Bench.Models;
 using GlieseOS.Drivers.Machine;
 using GlieseOS.Drivers.Touch;
 

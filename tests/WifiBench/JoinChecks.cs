@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
-using GlieseOS.Drivers.Bench;
+using GlieseOS.Drivers.Bench.Models;
 using GlieseOS.Drivers.Wifi;
 using GlieseOS.Drivers.Wifi.Wpa;
 

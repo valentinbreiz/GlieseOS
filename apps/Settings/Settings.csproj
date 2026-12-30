@@ -1,0 +1,11 @@
+<Project Sdk="NetWasm.Sdk">
+
+  <Import Project="../sdk/App.props" />
+
+  <!-- The SDK's class for the "settings" interface is named Settings, as the app is: the app's
+       code is in SettingsApp, so that Settings means the class. -->
+  <PropertyGroup>
+    <RootNamespace>SettingsApp</RootNamespace>
+  </PropertyGroup>
+
+</Project>

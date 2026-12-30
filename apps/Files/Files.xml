@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Files' screen: where the folder shown is, what it holds, and a bar of commands under it.
+     A tap on a row opens a folder or tells of a file, a finger that stays on a row starts a
+     selection, and Back goes to the folder above. One bar shows at a time: the folder's, the
+     selection's, or Set up on a disk with no volume. The dialogs open over the screen when
+     Program.cs, which fills all of it, asks. -->
+<Screen title="Files" onBack="back">
+  <Label id="path" />
+  <ListBox id="entries" fill="true" onTap="open" onHold="hold" onMark="mark" onEnd="more" />
+  <CommandBar id="folder-bar">
+    <Command icon="new-folder" text="New folder" onClick="new-folder" />
+    <Command id="select" icon="select" text="Select" onClick="select" />
+    <Command id="sort" icon="sort" text="By name" onClick="sort" />
+  </CommandBar>
+  <CommandBar id="selection-bar" hidden="true">
+    <Command id="delete" icon="delete" text="Delete" onClick="delete" />
+    <Command id="rename" icon="rename" text="Rename" onClick="rename" />
+    <Command id="select-all" icon="select-all" text="All" onClick="select-all" />
+    <Command icon="cancel" text="Cancel" onClick="cancel" />
+  </CommandBar>
+  <CommandBar id="set-up-bar" hidden="true">
+    <Command icon="set-up" text="Set up" onClick="set-up" />
+  </CommandBar>
+  <Dialog id="new-folder-dialog" title="New folder" accept="Create" onAccept="create">
+    <TextField id="new-folder-name" />
+  </Dialog>
+  <Dialog id="rename-dialog" title="Rename" accept="Rename" onAccept="rename-to">
+    <TextField id="rename-name" />
+  </Dialog>
+  <Dialog id="delete-dialog" title="Delete" accept="Delete" onAccept="delete-marked" />
+  <Dialog id="set-up-dialog" title="Set up the disk"
+          text="This makes the phone's volume on the disk, with the phone's folders in it."
+          accept="Set up" onAccept="set-up-disk" />
+  <Dialog id="details-dialog" title="Details" cancel="Close" />
+  <Dialog id="notice-dialog" title="Files" cancel="OK" />
+</Screen>

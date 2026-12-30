@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package name="PanelPon4" displayName="panelpon4" version="1.0.0" author="PegasiOS"
+         description="panelpon4, a Panel de Pon game by CanyonTurtle for the WASM-4 console: the game's own cartridge, in a console for the phone."
+         main="main.wasm" layout="PanelPon4.xml">
+  <Uses interface="system" />
+  <Uses interface="wasm4" />
+</Package>

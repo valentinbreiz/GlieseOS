@@ -1,4 +1,4 @@
-namespace GlieseOS.Drivers.Bench;
+namespace GlieseOS.Drivers.Bench.Models;
 
 /// <summary>
 /// The WiFi hardware as a Pixel Watch 3 read it at the kernel's start, off the face of a

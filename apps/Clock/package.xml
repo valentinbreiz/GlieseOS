@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package name="Clock" displayName="Clock" version="1.0.0" author="GlieseOS"
+         description="Alarms, a timer, a stopwatch and the time in other cities. An alarm and the timer ring with the app closed."
+         main="main.wasm" layout="Clock.xml">
+  <Uses interface="alarms" />
+  <Uses interface="system" />
+</Package>

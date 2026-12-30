@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace GlieseOS.Drivers.Bench;
+namespace GlieseOS.Drivers.Bench.Models;
 
 /// <summary>
 /// A machine of the bench's network that reads what the watch says on a port: it connects

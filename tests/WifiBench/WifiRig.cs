@@ -1,6 +1,6 @@
 using System;
 using System.Text;
-using GlieseOS.Drivers.Bench;
+using GlieseOS.Drivers.Bench.Models;
 using GlieseOS.Drivers.Qualcomm;
 using GlieseOS.Drivers.Wifi;
 

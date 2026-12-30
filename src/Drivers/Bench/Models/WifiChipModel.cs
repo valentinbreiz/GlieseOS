@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace GlieseOS.Drivers.Bench;
+namespace GlieseOS.Drivers.Bench.Models;
 
 /// <summary>
 /// A model of the watch's WiFi chip as an SDIO card: off until its power pin is driven high,

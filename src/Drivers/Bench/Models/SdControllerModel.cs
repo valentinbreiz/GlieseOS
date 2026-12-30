@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace GlieseOS.Drivers.Bench;
+namespace GlieseOS.Drivers.Bench.Models;
 
 /// <summary>
 /// A model of an SD controller of the SW5100, as far as an SDIO card is found, read and

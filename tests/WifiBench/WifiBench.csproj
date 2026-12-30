@@ -23,13 +23,19 @@
     <Compile Include="..\TouchBench\Check.cs" Link="Shared\%(Filename)%(Extension)" />
     <Compile Include="..\TouchBench\FakeDelay.cs" Link="Shared\%(Filename)%(Extension)" />
     <Compile Include="..\TouchBench\ListLog.cs" Link="Shared\%(Filename)%(Extension)" />
-    <Compile Include="..\..\src\AddressSettings.cs" Link="Settings\%(Filename)%(Extension)" />
-    <Compile Include="..\..\src\ClockText.cs" Link="Settings\%(Filename)%(Extension)" />
-    <Compile Include="..\..\src\WatchBatteryStatus.cs" Link="Settings\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Settings\AddressSettings.cs" Link="Settings\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Hardware\BatteryStatus.cs" Link="Settings\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Hardware\ChargeState.cs" Link="Settings\%(Filename)%(Extension)" />
     <Compile Include="$(AuraUISources)/Touch/Typing/FieldKeys.cs" Link="Settings\%(Filename)%(Extension)" />
     <Compile Include="$(AuraUISources)/Touch/Typing/KeyedText.cs" Link="Settings\%(Filename)%(Extension)" />
-    <Compile Include="..\..\src\Runtime\Storage\*.cs" Link="Storage\%(Filename)%(Extension)" />
-    <Compile Include="..\..\src\Timekeeping\*.cs" Exclude="..\..\src\Timekeeping\Timekeeper.cs" Link="Timekeeping\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Storage\*.cs" Exclude="..\..\src\Storage\DiskStore.cs;..\..\src\Storage\SystemStorage.cs" Link="Storage\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Timekeeping\*.cs" Exclude="..\..\src\Timekeeping\Timekeeper.cs;..\..\src\Timekeeping\SystemClock.cs;..\..\src\Timekeeping\MachineClock.cs" Link="Timekeeping\%(Filename)%(Extension)" />
+    <Compile Include="..\..\apps\Clock\LapTimer.cs" Link="Clock\%(Filename)%(Extension)" />
+    <Compile Include="..\..\apps\Clock\LengthText.cs" Link="Clock\%(Filename)%(Extension)" />
+    <Compile Include="..\..\apps\Clock\SummerTime.cs" Link="Clock\%(Filename)%(Extension)" />
+    <Compile Include="..\..\apps\Clock\TimeText.cs" Link="Clock\%(Filename)%(Extension)" />
+    <Compile Include="..\..\apps\Clock\WorldCity.cs" Link="Clock\%(Filename)%(Extension)" />
+    <Compile Include="..\..\apps\Clock\WorldClock.cs" Link="Clock\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Fractals\*.cs" Exclude="..\..\src\Fractals\FractalShow.cs" Link="Fractals\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\IRegisters.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\IDelay.cs" Link="Drivers\%(Filename)%(Extension)" />

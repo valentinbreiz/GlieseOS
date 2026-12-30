@@ -1,5 +1,3 @@
-using GlieseOS.Drivers.I2c;
-
 namespace GlieseOS.Drivers.Qualcomm;
 
 /// <summary>

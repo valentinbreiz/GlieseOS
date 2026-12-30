@@ -1,11 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Settings' screen, in pages. The first lists the parts of the phone that have settings: a tap
+<!-- Settings' screen, in pages. The first lists the parts of the system that have settings: a tap
      on one shows its page, and Back gives the list back. Date & time has a page of time zones
      under it. Program.cs fills every page from the system's settings, and changes them as the
-     finger does; the dialogs open over the screen when it asks.
-     This is PegasiOS's file with what the watch has of its own: the time and the date can be
-     set, or taken from the network, a switch says what it changes on a watch, and the face
-     has a wallpaper, chosen on a page under Personalization. -->
+     finger does; the dialogs open over the screen when it asks. -->
 <Screen title="Settings" onBack="back">
   <Page id="sections">
     <ListBox id="sections-list" fill="true" onTap="open" />
@@ -73,10 +70,10 @@
   <Dialog id="subnet-mask-dialog" title="Subnet mask" text="255.255.255.0 for a network of 254 addresses." accept="Set" onAccept="set-subnet-mask">
     <TextField id="subnet-mask-field" />
   </Dialog>
-  <Dialog id="gateway-dialog" title="Gateway" text="Where the phone sends what is not for its own network. Empty for none." accept="Set" onAccept="set-gateway">
+  <Dialog id="gateway-dialog" title="Gateway" text="Where the device sends what is not for its own network. Empty for none." accept="Set" onAccept="set-gateway">
     <TextField id="gateway-field" />
   </Dialog>
-  <Dialog id="dns-server-dialog" title="DNS server" text="The server the phone asks for the address of a name. Empty for none." accept="Set" onAccept="set-dns-server">
+  <Dialog id="dns-server-dialog" title="DNS server" text="The server the device asks for the address of a name. Empty for none." accept="Set" onAccept="set-dns-server">
     <TextField id="dns-server-field" />
   </Dialog>
   <Dialog id="notice" title="Network" cancel="OK" />

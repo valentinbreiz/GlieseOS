@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using GlieseOS.Drivers.Qualcomm;
 using GlieseOS.Drivers.Spmi;
 
-namespace GlieseOS.Drivers.Bench;
+namespace GlieseOS.Drivers.Bench.Models;
 
 /// <summary>
 /// A model of the arbiter of the SW5100's SPMI bus, of its fifth version, with the power chip

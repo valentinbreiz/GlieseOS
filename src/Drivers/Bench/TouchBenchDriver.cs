@@ -2,6 +2,7 @@ using System;
 using Cosmos.Kernel.HAL.DriverKit;
 using Cosmos.Kernel.HAL.DriverKit.Buses.Platform;
 using Cosmos.Kernel.HAL.DriverKit.Buses.Synthetic;
+using GlieseOS.Drivers.Bench.Models;
 using GlieseOS.Drivers.I2c;
 using GlieseOS.Drivers.Machine;
 using GlieseOS.Drivers.Qualcomm;

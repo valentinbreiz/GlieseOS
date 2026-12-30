@@ -1,23 +1,25 @@
 using System;
 using System.Collections.Generic;
-#if NETWORK_DIAGNOSTICS
-using System.Text;
-using System.Threading;
-#endif
 using Cosmos.Kernel.HAL.DriverKit;
 using Cosmos.Kernel.HAL.DriverKit.Buses.Platform;
 using Cosmos.Kernel.HAL.DriverKit.Buses.Synthetic;
-#if INTERRUPT_PROBE
-using Cosmos.Kernel.HAL.DriverKit.Resources;
-#endif
 using Cosmos.Kernel.System.Diagnostics;
-#if INTERRUPT_PROBE
-using GlieseOS.Drivers.Interrupts;
-#endif
+using GlieseOS.Diagnostics;
+using GlieseOS.Drivers.Bench.Models;
 using GlieseOS.Drivers.Machine;
 using GlieseOS.Drivers.Power;
 using GlieseOS.Drivers.Qualcomm;
 using GlieseOS.Drivers.Spmi;
+#if NETWORK_DIAGNOSTICS
+using System.Text;
+using System.Threading;
+#endif
+#if INTERRUPT_PROBE
+using Cosmos.Kernel.HAL.DriverKit.Resources;
+#endif
+#if INTERRUPT_PROBE
+using GlieseOS.Drivers.Interrupts;
+#endif
 
 namespace GlieseOS.Drivers.Bench;
 

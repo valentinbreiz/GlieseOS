@@ -1,6 +1,6 @@
 using System;
 
-namespace GlieseOS.Drivers.Bench;
+namespace GlieseOS.Drivers.Bench.Models;
 
 /// <summary>A device on the bench's I2C bus, as the model of the bus's controller drives it.</summary>
 internal interface II2cSlave

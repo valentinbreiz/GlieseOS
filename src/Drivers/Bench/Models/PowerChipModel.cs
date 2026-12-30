@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using GlieseOS.Drivers.Spmi;
 
-namespace GlieseOS.Drivers.Bench;
+namespace GlieseOS.Drivers.Bench.Models;
 
 /// <summary>
 /// A model of the watch's power chip, as far as its registers are read: a watch on its charger,
