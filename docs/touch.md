@@ -39,11 +39,11 @@ synthetic:pixel-watch-3     PixelWatch3Driver   the machine: publishes its devic
 | `Touch/` | The NT38350's protocol, the touchscreen as a pointer, and where the pointer goes on the screen |
 | `Bench/` | Models of the hardware and a scripted finger, only in a bench build |
 
-Three things are the way they are because of Cosmos 3.0.105:
+Three things are the way they are because of Cosmos:
 
-- **The machine is a synthetic node.** A kernel cannot publish a platform node, and Cosmos publishes none from a device tree besides a PCI host and virtio devices. So the kernel publishes one synthetic node for the watch, and the watch's devices are its children. The day Cosmos publishes a tree's nodes, the tree replaces `PixelWatch3Driver` and the two drivers under it stay as they are.
-- **Nothing waits for an interrupt.** On the watch's interrupt controller (a GICv3 with no ITS) the kernel gets no timer interrupt: a diagnostics build counted none on the watch, and in a virtual machine with that controller the kernel starts no thread. So a transfer reads the engine's status until the command is done, and the reports are read at a steady pace: by the kit's worker when the kernel has one, by the kernel's own loop when it has none. Time comes from the processor's counter, which needs no interrupt.
-- **The pointer is placed by hand.** The kit takes an absolute position from a driver and applies its buttons only. Until a release scales the position to the screen, `PointerPlacement` sets it, before the button is reported.
+- **The machine is a synthetic node.** A kernel cannot publish a platform node, and Cosmos 3.0.109 publishes none from a device tree besides a PCI host and virtio devices. So the kernel publishes one synthetic node for the watch, and the watch's devices are its children. The day Cosmos publishes a tree's nodes, the tree replaces `PixelWatch3Driver` and the two drivers under it stay as they are.
+- **Nothing waits for an interrupt.** The drivers were written on Cosmos 3.0.105, which gets no timer interrupt on the watch's interrupt controller (a GICv3 with no ITS): a diagnostics build counted none on the watch, and in a virtual machine with that controller the kernel started no thread. Cosmos sets that controller up since 3.0.106, and the drivers were left as they are. So a transfer reads the engine's status until the command is done, and the reports are read at a steady pace: by the kit's worker when the kernel has one, by the kernel's own loop when it has none. Time comes from the processor's counter, which needs no interrupt.
+- **The pointer is placed by hand.** The kit of 3.0.109 takes an absolute position from a driver and applies its buttons only. Until a release scales the position to the screen, `PointerPlacement` sets it, before the button is reported.
 
 The I2C master was written to do nothing the watch does not forgive: it does not read a register of the engine before the engine's bus clocks are voted for and either run or are gated by the hardware, which starts them with the access, never takes back a clock vote, and stays off the pins that belong to the secure world.
 
@@ -60,7 +60,7 @@ So on the watch Limine must be given a device tree. `Bootloader/trees/pixel-watc
     dtb_path: boot():/boot/pixel-watch-3.dtb
 ```
 
-Cosmos 3.0.105 needs that tree on the watch for a reason of its own: without one it looks for virtio devices where a virtual machine has them, and the watch stops there.
+Cosmos needs that tree on the watch too. It reads the interrupt controller and the timer's line in it, which the watch's UEFI gives wrong. Without a tree it also looks for virtio devices where a virtual machine has them, and the watch stopped there on 3.0.105.
 
 `dtc -I dts -O dtb` rebuilds a tree from the `.dts` beside it.
 

@@ -2,7 +2,7 @@
 
 The Pixel Watch 3's WiFi chip has drivers in the kernel, written on the driver kit of [Cosmos](https://github.com/CosmosOS/Cosmos). They bring up the SD controller the chip is soldered on, find the chip as an SDIO card, load its firmware into it, ask the firmware what it is, have it look once for the networks around, and join the network a build was told, with WPA2's exchange of keys done in the kernel. The chip is then the kernel's network card, and the watch asks the network's DHCP server for an address.
 
-**This needs a Cosmos that is not released yet.** With 3.0.105, the release `GlieseOS.csproj` names, a kernel of this tree builds and stops before it shows the watch face, on an interrupt controller like the watch's: see [What Cosmos needs](#what-cosmos-needs).
+**This needs Cosmos 3.0.106 or later.** `GlieseOS.csproj` names 3.0.109. With 3.0.105 a kernel of this tree builds and stops before it shows the watch face, on an interrupt controller like the watch's: see [What it needs of Cosmos](#what-it-needs-of-cosmos). On the watch these drivers ran on 3.0.105 with those changes added. The kernel on 3.0.109 ran in a virtual machine with such a controller, not on the watch yet.
 
 On a Pixel Watch 3 of 41 mm, the one watch they were tried on, they started the firmware, its scan found the access point beside the watch on two bands, the watch joined it, and it got its address there. Like the [touch drivers](touch.md), they were written from the watch's own kernel sources and are also run against a model of its hardware, on Linux and in a virtual machine. The model of the clocks, the pins and the controller starts from what that watch read, and the drivers must name there, figure for figure, the stages they named on the watch up to the chip's number. The model of the chip's inside is not set yet to what the watch read of it. The model of the firmware was written from the watch's kernel sources, then set to what the watch's firmware did where the two differed: how it answers about its mask of events, a frame with nothing in it, the events of a join, and frames sent in groups.
 
@@ -142,9 +142,9 @@ The line that starts with `irq` is about the kernel, not the chip: its timer cal
 
 A later start, on a Cosmos with the changes below, showed `irq 1420 worker` and `on 18`: the timer calls back, on line 18, and the kit has its worker. On the last start the watch was on its network with an address, and another machine there pinged it: three answers of three. The start after that sent [its report](#the-report) to that machine over TCP, whole 21 times of 21, with no packet lost.
 
-## What Cosmos needs
+## What it needs of Cosmos
 
-Cosmos 3.0.105 gets no interrupt on the watch, so no thread but the first runs there and nothing can wait for an address. These changes to Cosmos are what the watch ran. None is in a release yet:
+Cosmos 3.0.105 gets no interrupt on the watch, so no thread but the first runs there and nothing can wait for an address. These changes to Cosmos are what the watch ran. They are [CosmosOS/Cosmos#3505](https://github.com/CosmosOS/Cosmos/pull/3505), in 3.0.106 and later:
 
 - **A GICv3 with no ITS** is set up through its registers. 3.0.105 trusts the firmware to have done it, and the watch's leaves everything off.
 - **The interrupt controller and the timer's line come from the device tree** when it names them. The ACPI tables of the watch's UEFI name another chip's controller, and another line. `Bootloader/trees/pixel-watch-3.dtb` names the watch's own.
@@ -174,7 +174,6 @@ The join was first flashed without the two fixes that followed, and what those s
 
 ## What is missing
 
-- **A Cosmos release** with the changes above.
 - **Coming back.** When the access point lets the watch go, the drivers do not join again: the watch is off its network until it restarts.
 - **The lease.** The address is asked for once and never renewed.
 - **Picking a network.** Settings shows the network and sets the address, but does not choose the network: that needs a keyboard the watch's screens do not have, and the watch has nowhere to keep a passphrase. The build carries the network's name and its passphrase.

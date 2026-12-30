@@ -1,4 +1,4 @@
-<Project Sdk="Cosmos.Sdk/3.0.105">
+<Project Sdk="Cosmos.Sdk/3.0.109">
 
   <PropertyGroup>
     <CosmosEnableKeyboard>false</CosmosEnableKeyboard>
@@ -21,7 +21,7 @@
          machine it runs on (src/Drivers/Machine/DeviceTreeRoot.cs). -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- The Cosmos release of the packages and of the UI kit: the one of the Sdk attribute above. -->
-    <GlieseCosmosVersion>3.0.105</GlieseCosmosVersion>
+    <GlieseCosmosVersion>3.0.109</GlieseCosmosVersion>
     <!-- The kernel cannot generate code, and a library that asks is told so: the interpreter
          the apps run in looks (PegasiOS's project says the same). -->
     <DynamicCodeSupport>false</DynamicCodeSupport>

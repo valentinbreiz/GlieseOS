@@ -4,7 +4,7 @@ namespace GlieseOS.Drivers.Touch;
 
 /// <summary>
 /// Puts Cosmos's pointer where a touchscreen says the finger is. The driver kit of Cosmos
-/// 3.0.105 takes an absolute position from a driver and applies its buttons only: scaling it
+/// 3.0.109 takes an absolute position from a driver and applies its buttons only: scaling it
 /// to the screen is an open item of its mouse manager. Until a release does it, the position
 /// is set here, before the button is reported, so that a press lands where the finger is.
 /// </summary>

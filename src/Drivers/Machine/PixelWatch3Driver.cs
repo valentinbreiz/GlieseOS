@@ -18,7 +18,7 @@ namespace GlieseOS.Drivers.Machine;
 /// The description of the Pixel Watch 3 for Cosmos's driver kit: the devices of its SoC that
 /// nothing enumerates, published as platform nodes for their drivers to bind.
 /// <para>
-/// Cosmos 3.0.105 lets a kernel publish no platform node and publishes none from a device
+/// Cosmos 3.0.109 lets a kernel publish no platform node and publishes none from a device
 /// tree but a PCI host and virtio devices. So the kernel publishes one synthetic node for the
 /// machine (<see cref="MachineDevices"/>), this driver binds it, and the devices are its
 /// children, named and matched as a device tree would have them. The day Cosmos publishes a

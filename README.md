@@ -18,7 +18,7 @@ The watch's touch controller has drivers, written on Cosmos's driver kit: the I2
 
 ## WiFi
 
-The watch's WiFi chip has drivers: the SD controller it is soldered on, the chip as an SDIO card, and the chip's firmware, loaded and started each time the kernel starts. On a Pixel Watch 3 of 41 mm the firmware came up, gave its version and its address, its scan found the access point beside the watch, the watch joined it with WPA2, the exchange of keys done in the kernel, and it got its address there. Settings shows the network and can set the address by hand. The network's name and passphrase are told to the build. The address needs changes to Cosmos that are not released yet: with 3.0.105 this tree does not reach the watch face on the watch. The firmware is Broadcom's and is not in this repository. [docs/wifi.md](docs/wifi.md) says how the drivers are made, what the watch read and what is missing.
+The watch's WiFi chip has drivers: the SD controller it is soldered on, the chip as an SDIO card, and the chip's firmware, loaded and started each time the kernel starts. On a Pixel Watch 3 of 41 mm the firmware came up, gave its version and its address, its scan found the access point beside the watch, the watch joined it with WPA2, the exchange of keys done in the kernel, and it got its address there. Settings shows the network and can set the address by hand. The network's name and passphrase are told to the build. The address needs Cosmos 3.0.106 or later: with 3.0.105 this tree does not reach the watch face on the watch. The firmware is Broadcom's and is not in this repository. [docs/wifi.md](docs/wifi.md) says how the drivers are made, what the watch read and what is missing.
 
 ## Battery
 
@@ -41,7 +41,7 @@ Use the UEFI image from the [mu_seluna_platforms](https://github.com/valentinbre
 ## Prerequisites
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
-- The [Cosmos](https://github.com/CosmosOS/Cosmos) tools (`dotnet tool install -g Cosmos.Tools`, then `cosmos install`), at the release `GlieseOS.csproj` names: 3.0.105
+- The [Cosmos](https://github.com/CosmosOS/Cosmos) tools (`dotnet tool install -g Cosmos.Tools`, then `cosmos install`), at the release `GlieseOS.csproj` names: 3.0.109
 - The [Aura.UI](https://github.com/aura-systems/Aura.UI) repository, cloned next to this one as `../Aura.UI`
 - `adb` and `fastboot`
 - UEFI image for your watch from [mu_seluna_platforms releases](https://github.com/WOA-Project/mu_seluna_platforms/releases/latest)
