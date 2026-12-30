@@ -49,7 +49,8 @@ internal sealed class Pat9126Driver : Driver
         WorkItem poll = binding.CreateWorkItem(sensor.PollIfDue);
         sensor.PolledByKernel = !binding.TrySchedulePeriodic(PollPeriodMilliseconds, poll);
         RotarySensor.Use(sensor);
-        host.Stage($"crown: read by the {(sensor.PolledByKernel ? "loop" : "kit")}");
+        chip.ReadLight(out byte light);
+        host.Stage($"crown: light {light}, read by the {(sensor.PolledByKernel ? "loop" : "kit")}");
         return ProbeResult.Bound;
     }
 

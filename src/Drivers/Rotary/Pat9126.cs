@@ -61,6 +61,7 @@ internal sealed class Pat9126
     private const int Range = 0x1000;
 
     private const uint RestartMicroseconds = 1000;
+    private const int RestartTries = 20;
     private const uint RetryMicroseconds = 1000;
     private const int WriteTries = 4;
 
@@ -91,37 +92,38 @@ internal sealed class Pat9126
             return $"not the sensor ({product:X2})";
         }
 
-        // Neither can be read back: one chooses what is read, the other clears itself.
-        status = Write(Bank, 0);
-        if (status == I2cStatus.Done)
-        {
-            status = Write(Configuration, Restart);
-        }
-
+        // Neither can be read back: one chooses what is read, the other clears itself. Their answer
+        // stops nothing, as in the watch's own system: the watch's sensor leaves one of the two
+        // without an acknowledgement. The settings that follow are read back.
+        I2cStatus bank = Write(Bank, 0);
+        I2cStatus restart = Write(Configuration, Restart);
+        _log.Stage($"crown: bank {bank}, restart {restart}");
+        status = WaitForRestart();
         if (status != I2cStatus.Done)
         {
-            return $"no restart ({status})";
+            return $"gone after its restart ({status})";
         }
 
-        _delay.Wait(RestartMicroseconds);
         string? failure = Set(WriteProtection, Unprotected)
             ?? Set(ResolutionX, FinestSteps)
             ?? Set(ResolutionY, NoSteps)
             ?? Set(MotionFormat, TwelveBits)
-            ?? Set(SupplyRange, LowSupply)
-            ?? Set(SensorMode, DrivenMotionLine)
-            ?? Set(AutoExposure, ExposureOn)
-            ?? Set(SmallestExposure, 0)
-            ?? Set(SleepMode, AlwaysAwake)
-            ?? Set(WriteProtection, Protected);
+            ?? Set(SupplyRange, LowSupply);
         if (failure is not null)
         {
             return failure;
         }
 
+        // The watch's own system goes on without these.
+        Try(SensorMode, DrivenMotionLine);
+        Try(AutoExposure, ExposureOn);
+        Try(SmallestExposure, 0);
+        Try(SleepMode, AlwaysAwake);
+        Try(WriteProtection, Protected);
+
         // What it counted while it was set is not the crown's.
-        status = ReadMotion(out _);
-        return status == I2cStatus.Done ? null : $"no motion ({status})";
+        ReadMotion(out _);
+        return null;
     }
 
     /// <summary>Reads how far the crown turned since the last call.</summary>
@@ -161,6 +163,32 @@ internal sealed class Pat9126
     public I2cStatus ReadLight(out byte light)
     {
         return Read(FrameAverage, out light);
+    }
+
+    /// <summary>Waits until the sensor says what it is again.</summary>
+    private I2cStatus WaitForRestart()
+    {
+        I2cStatus status = I2cStatus.NoAcknowledge;
+        for (int attempt = 0; attempt < RestartTries; attempt++)
+        {
+            _delay.Wait(RestartMicroseconds);
+            status = Read(Product, out byte product);
+            if (status == I2cStatus.Done && product == ProductNumber)
+            {
+                return status;
+            }
+        }
+
+        return status;
+    }
+
+    /// <summary>Writes a setting the sensor counts without, and says when it does not read back.</summary>
+    private void Try(byte register, byte value)
+    {
+        if (Set(register, value) is string failure)
+        {
+            _log.Stage($"crown: {failure}");
+        }
     }
 
     /// <summary>Writes a setting until it reads back.</summary>

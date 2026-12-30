@@ -13,6 +13,7 @@ internal static class CrownChecks
     public static void Run()
     {
         Found();
+        Restarting();
         NotFound();
         Motion();
         Pace();
@@ -34,6 +35,44 @@ internal static class CrownChecks
         Check.Equal((byte)0x48, light, "light");
         Check.Equal(I2cStatus.Done, rig.Chip.ReadReport(out _), "the touch controller still answers");
         rig.CheckClean();
+    }
+
+    private static void Restarting()
+    {
+        Check.Case("The crown's sensor restarts");
+        Rig rig = Rig.Started();
+        rig.Crown.Unacknowledged.Clear();
+        rig.Crown.CallsMissedByRestart = 0;
+        Check.Null(rig.CrownSensor.Start(), "one that acknowledges it and is back at once is set");
+        Check.That(rig.Crown.IsSet, "and counts");
+
+        rig = Rig.Started();
+        rig.Crown.Unacknowledged.Add(0x7F);
+        rig.Crown.CallsMissedByRestart = 12;
+        Check.Null(rig.CrownSensor.Start(), "one that acknowledges neither of the first two writes and is long to come back is set");
+        Check.That(rig.Crown.IsSet, "and counts");
+
+        rig = Rig.Started();
+        rig.Crown.CallsMissedByRestart = int.MaxValue;
+        ulong before = rig.Delay.Total;
+        Check.Fails(rig.CrownSensor.Start(), "gone after its restart (NoAcknowledge)", "one that never comes back");
+        Check.That(rig.Delay.Total - before < 50000, $"after {(rig.Delay.Total - before) / 1000} ms, not a hang");
+        Check.Equal(I2cStatus.Done, rig.Chip.ReadReport(out _), "the touch controller still answers");
+
+        foreach (byte register in (byte[])[0x7C, 0x2B, 0x2D, 0x05])
+        {
+            rig = Rig.Started();
+            rig.Crown.Stubborn.Add(register);
+            string? failure = rig.CrownSensor.Start();
+            Check.That(failure is null, $"a sensor that keeps its own {register:X2} is still read, as by the watch's own system ({failure})");
+        }
+
+        foreach (byte register in (byte[])[0x0D, 0x19, 0x4B])
+        {
+            rig = Rig.Started();
+            rig.Crown.Stubborn.Add(register);
+            Check.Fails(rig.CrownSensor.Start(), $"setting {register:X2} reads 00", $"one that keeps its own {register:X2} is not");
+        }
     }
 
     private static void NotFound()

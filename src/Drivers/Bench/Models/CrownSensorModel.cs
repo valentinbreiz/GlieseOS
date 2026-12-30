@@ -47,6 +47,17 @@ internal sealed class CrownSensorModel : II2cSlave
 
     public bool KeepsNoSetting { get; set; }
 
+    /// <summary>The registers that take a write and do not acknowledge it: a sensor that restarts is gone before it can.</summary>
+    public HashSet<byte> Unacknowledged { get; } = [Configuration];
+
+    /// <summary>The registers that keep what they hold whatever is written.</summary>
+    public HashSet<byte> Stubborn { get; } = [];
+
+    /// <summary>How many times the sensor is called for nothing after a restart.</summary>
+    public int CallsMissedByRestart { get; set; } = 2;
+
+    private int _missing;
+
     /// <summary>How bright what it sees is.</summary>
     public byte Light { get; set; } = 0x48;
 
@@ -69,7 +80,24 @@ internal sealed class CrownSensorModel : II2cSlave
     /// <inheritdoc/>
     public bool Answers(byte address)
     {
-        return !Absent && address == Address;
+        if (address != Address || Absent)
+        {
+            return false;
+        }
+
+        if (_missing > 0)
+        {
+            _missing--;
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <inheritdoc/>
+    public bool RefusesLastByte(ReadOnlySpan<byte> data)
+    {
+        return data.Length > 1 && Unacknowledged.Contains(data[0]);
     }
 
     /// <inheritdoc/>
@@ -85,6 +113,7 @@ internal sealed class CrownSensorModel : II2cSlave
         if (_register == Configuration && value == Restart)
         {
             Restarts++;
+            _missing = CallsMissedByRestart;
             Array.Clear(_registers);
             return;
         }
@@ -96,7 +125,7 @@ internal sealed class CrownSensorModel : II2cSlave
             return;
         }
 
-        if (!KeepsNoSetting)
+        if (!KeepsNoSetting && !Stubborn.Contains(_register))
         {
             _registers[_register] = value;
         }
