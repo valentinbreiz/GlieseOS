@@ -25,6 +25,9 @@
     <!-- The kernel cannot generate code, and a library that asks is told so: the interpreter
          the apps run in looks (PegasiOS's project says the same). -->
     <DynamicCodeSupport>false</DynamicCodeSupport>
+    <!-- phone/ is the phone's system, a kernel of its own with its own build: no file of it is
+         the watch's. A project takes every source under its folder unless it is told. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);phone/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
