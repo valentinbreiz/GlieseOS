@@ -6,7 +6,7 @@ A tap on the watch face shows the watch's apps: About, the Store and Settings, t
   <img src="images/watch-apps.png" width="860" alt="The watch face, the list of the apps, About, Settings, the accent colors, Files, its commands and a dialog, each on the round panel">
 </p>
 
-On the watch the finger is read by [the touchscreen's drivers](touch.md). In a virtual machine a mouse stands in for it, and what this page says was checked there.
+On the watch the finger is read by [the touchscreen's drivers](touch.md), and [the crown](crown.md) scrolls. In a virtual machine a mouse and its wheel stand in for them, and what this page says was checked there.
 
 ## What an app is made of
 
@@ -40,7 +40,7 @@ The download is over HTTPS, and the server's certificate is checked, its dates i
 
 | Part | What it does |
 |---|---|
-| Alarms | up to 20, or 12 on the phone, whose page does not scroll, each at a time typed on keys, once or on the days chosen. A switch in the list turns one off and back on |
+| Alarms | up to 20, or 12 on the phone, whose page does not scroll, each at a time typed on the phone and picked on the watch, once or on the days chosen. A switch in the list turns one off and back on |
 | Timer | seven lengths a tap starts, or one that is typed, up to a day. It is paused, given a minute more, cancelled |
 | Stopwatch | hundredths of a second, and up to 99 laps |
 | World clock | the time and the day in the cities chosen, of 51, and how far each is from the watch's |
@@ -70,7 +70,7 @@ A layout has no coordinates. It names elements and the order they come in, and t
 | `Button`, `Stack` | a button, and elements side by side or one under the other | a round-ended button in the middle of the column, which fills while an install goes; the buttons of a horizontal `Stack` are side by side when their words leave room, and what another `Stack` holds is one under the other |
 | `TextArea` | a text the keyboard changes | the text, to read |
 | `CommandBar`, `Command` | a bar that stays at the bottom of the screen | round buttons at the bar's place in the column, each with its word under it |
-| `Dialog`, `TextField` | a box in the middle of the screen | the whole panel, with a round button that leaves and the button that goes on. A field that holds an address, a time, a date or a length of time has keys under it: the digits, what separates two numbers, and one that takes a character away, or all of them when the finger stays |
+| `Dialog`, `TextField` | a box in the middle of the screen | the whole panel, with a round button that leaves and the button that goes on. A field that holds a time, a date or a length of time has its numbers picked, each on a drum that [the crown](crown.md) or a finger turns. One that holds an address has keys under it: the digits, the dot, and one that takes a character away, or all of them when the finger stays |
 
 What nears the top or the bottom of the panel fades while the column goes on that way, and a mark on the right edge says how far the column is scrolled.
 
@@ -108,14 +108,14 @@ The page of the network shows how the watch is on it at that moment: the network
 
 Which WiFi network the watch joins is not a setting yet: [the build says it](wifi.md).
 
-The time and the date are the network's while the switch of Date & time is on: the watch asks a time server (NTP) as soon as it has an address, and the page says which one answered. With the switch off it asks none, and the clock goes on from where it is. A tap on the row of the time or of the date sets it by hand and turns the switch off, on keys that put the colon and the slashes in by themselves: `1842` is 18:42, `942` is 9:42, `26122026` is 26/12/2026. A time that is set starts its minute. What is no time or no date is refused, and the clock stays as it is. The time zone and the 24-hour clock change every clock of the watch: the face, the top of each screen, the list of the zones.
+The time and the date are the network's while the switch of Date & time is on: the watch asks a time server (NTP) as soon as it has an address, and the page says which one answered. With the switch off it asks none, and the clock goes on from where it is. A tap on the row of the time or of the date sets it by hand and turns the switch off. Its numbers start on what the clock says, and the crown turns the one that is outlined: pressed, it goes to the next, and after the last sets the clock, as the button does. A finger turns any of them. The day follows its month and its year, so what is no date cannot be picked. A time that is set starts its minute. The time zone and the 24-hour clock change every clock of the watch: the face, the top of each screen, the list of the zones.
 
 `src/Timekeeping/SystemClock.cs` is that clock. The machine's own, which Cosmos reads once at the start, is no time at all on the watch: its firmware gives the 31st of December 2018 plus what the processor's counter counted, which goes on across a restart. So the kernel's clock is moved to the time a server of the network gives, in UTC, and the time zone is the one thing left to choose. When no server gave it, a time set by hand moves the kernel's clock too, since the Store checks a certificate's dates against it. All of it is kept in memory, and nothing is written to the machine.
 
 Personalization has two choices beside the accent. The apps of the list are in it, or in three colors in turn. The face has a wallpaper: none, the picture, or an animated one.
 
 <p align="center">
-  <img src="images/watch-settings.png" width="860" alt="In a virtual machine: a time typed on its keys, the page of the date and the time once both were set, the list of the apps in three colors, and the face with its picture on a clock of 12 hours">
+  <img src="images/watch-settings.png" width="860" alt="In a virtual machine: a time picked, the page of the date and the time once both were set, the list of the apps in three colors, and the face with its picture on a clock of 12 hours">
 </p>
 
 ## The animated wallpaper
@@ -155,7 +155,7 @@ The serial log says what the watch shows and what an app does, and once a minute
 
 - A storage that lasts. What was installed, Clock included, every setting and every alarm is gone once the watch restarts.
 - A sound, or a vibration, for an alarm.
-- A keyboard. Only an address, a time, a date and a length of time can be typed, on keys of their own. The Text Editor shows a text and writes none, and Files cannot name a folder.
+- A keyboard. Only an address can be typed, on keys of its own, and a time, a date and a length of time picked. The Text Editor shows a text and writes none, and Files cannot name a folder.
 - `Wasm4` and `GamePad`, the elements of the games.
 - The Store and its apps say "the phone" where they mean the watch: the words are in their modules.
 - A name longer than its row is cut, with an ellipsis.

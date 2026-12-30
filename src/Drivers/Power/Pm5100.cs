@@ -5,7 +5,8 @@ namespace GlieseOS.Drivers.Power;
 
 /// <summary>
 /// The PM5100, the power chip beside the SW5100: it makes the watch's voltages, charges its
-/// battery and measures it. This reads what it says of the battery, and writes nothing.
+/// battery and measures it. The watch's crown is its power key. This reads what it says of
+/// both, and writes nothing.
 /// <para>
 /// The chip gives no percentage. Its gauge measures the battery's voltage and the current
 /// through it by itself, once the watch's firmware has turned it on.
@@ -33,6 +34,14 @@ internal sealed class Pm5100
     private const ushort ChargerTemperature = 0x280C;
     private const ushort ChargerInput = 0x2910;
 
+    // The keys: which kind of block they are on, and whether each is pressed now. On the third
+    // generation of it, which has two kinds, the power key is the highest bit.
+    private const ushort KeysKind = 0x1305;
+    private const ushort KeysNow = 0x1310;
+    private const byte ThirdGenerationFirmware = 0x08;
+    private const byte ThirdGenerationSystem = 0x09;
+    private const byte PowerKey = 1 << 7;
+
     /// <summary>
     /// Where the watch's own system notes which battery it found, as its resistor in kilohms, in
     /// a memory of the chip that lasts as long as the battery does. Measuring the resistor would
@@ -57,6 +66,9 @@ internal sealed class Pm5100
 
     /// <summary>The battery's resistor in kilohms, by the watch's own system; 0 when it noted none.</summary>
     public int BatteryKilohms { get; private set; }
+
+    /// <summary>Whether the chip says when the crown is pressed, in the way this reads.</summary>
+    public bool HasCrownKey { get; private set; }
 
     /// <summary>The power chip of the machine the kernel runs on, null on one without.</summary>
     public static Pm5100? Current { get; private set; }
@@ -103,7 +115,25 @@ internal sealed class Pm5100
         Take(BatteryNote, note, ref lost);
         BatteryKilohms = Word(note, 0);
         _log.Stage($"pm: battery of {BatteryKilohms} kOhm{(lost.Length == 0 ? string.Empty : $", lost {lost}")}");
+
+        lost = string.Empty;
+        byte kind = Take(KeysKind, ref lost);
+        HasCrownKey = kind is ThirdGenerationFirmware or ThirdGenerationSystem;
+        _log.Stage($"pm: keys of kind {kind:X}{(lost.Length == 0 ? string.Empty : $", lost {lost}")}");
         return null;
+    }
+
+    /// <summary>
+    /// Reads whether the crown is pressed now. Thread context, by whoever reads the battery:
+    /// the chip's bus takes one caller at a time.
+    /// </summary>
+    public SpmiStatus ReadCrownKey(out bool pressed)
+    {
+        Span<byte> keys = stackalloc byte[1];
+        keys[0] = 0;
+        SpmiStatus status = _chip.Read(KeysNow, keys);
+        pressed = status == SpmiStatus.Done && (keys[0] & PowerKey) != 0;
+        return status;
     }
 
     /// <summary>

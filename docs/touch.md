@@ -23,12 +23,13 @@ A report is 17 bytes read from the firmware: six for each of two fingers, with a
 
 ## The drivers
 
-Everything is under `src/Drivers`. Three drivers bind one under the other, each to a node the one above it published:
+Everything is under `src/Drivers`. The drivers bind one under the other, each to a node the one above it published:
 
 ```
 synthetic:pixel-watch-3     PixelWatch3Driver   the machine: publishes its devices
   platform:i2c@4a84000      GeniI2cDriver       the I2C bus: clocks, pins, serial engine
     i2c:4a84000-62          Nt38350Driver       the touch controller: publishes a pointer
+    i2c:4a84000-75          Pat9126Driver       the sensor of the crown (crown.md)
 ```
 
 | Folder | What is in it |
@@ -79,7 +80,7 @@ dotnet run
 dotnet build -r linux-arm64 -p:TouchBench=true -p:CosmosEnableUART=true
 ```
 
-Started with `Bootloader/trees/touch-bench.dtb` as its device tree, it runs the three drivers, the pointer and the shell as on the watch. A scripted finger taps the middle of the panel, which opens the list of the apps, then drags across it. The serial log says each step.
+Started with `Bootloader/trees/touch-bench.dtb` as its device tree, it runs the drivers, the pointer and the shell as on the watch. A scripted finger taps the middle of the panel, which opens the list of the apps, drags across it, then turns the crown. The serial log says each step.
 
 **On a watch.** A kernel built with `-p:NetworkDiagnostics=true` says what the drivers found on the watch's network, once it is on one: [the report](wifi.md#the-report) gives the devices and why one has no driver, the controller's firmware and range, where the finger is, how many reports were read and lost, and the stages the drivers went through as they started. If the watch stops while the drivers start, the last line on the panel is the stage it stopped at.
 

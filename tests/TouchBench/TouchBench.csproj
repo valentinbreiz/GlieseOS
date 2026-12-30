@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The touchscreen's drivers run on Linux against a model of the watch's hardware:
+  <!-- The drivers of the touchscreen and of the crown's sensor run on Linux against a model of the watch's hardware:
        "dotnet run" from this folder; the exit code is 0 when every check passes.
        It compiles the files of the kernel that talk to hardware through IRegisters, and the
        models of src/Drivers/Bench/Models. What needs Cosmos's driver kit (the Driver classes,
@@ -31,6 +31,8 @@
     <Compile Include="..\..\src\Drivers\Touch\TouchReportKind.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Touch\TouchReport.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Touch\Nt38350.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Rotary\Pat9126.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Rotary\RotarySensor.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\*.cs" Exclude="..\..\src\Drivers\Bench\Models\PowerChipModel.cs;..\..\src\Drivers\Bench\Models\SpmiArbiterModel.cs" Link="Models\%(Filename)%(Extension)" />
     <!-- The WiFi models are compiled here too: the one of an access point needs the arithmetic of a WPA2 join. -->
     <Compile Include="..\..\src\Drivers\Wifi\Wpa\*.cs" Link="Drivers\Wpa\%(Filename)%(Extension)" />

@@ -22,8 +22,9 @@ interface app {
   /// What a TextField shows while it is empty, dimmer.
   set-hint: func(element: u32, text: string);
 
-  /// What is typed in a TextField. A watch has no keyboard, and gives the field the keys of
-  /// what it takes; a phone types all of them on its keyboard.
+  /// What a TextField holds. A watch has no keyboard: it gives an address keys of its own, and
+  /// has the numbers of the others picked, with its crown or a finger; a phone types all of
+  /// them on its keyboard.
   enum field-keys {
     none,
     /// Four numbers with a dot between two.

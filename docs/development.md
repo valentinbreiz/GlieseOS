@@ -36,7 +36,7 @@ The image is the same. When it starts, the kernel asks `src/Hardware/DeviceForms
 |---|---|---|
 | Interface | a face, a list of apps, one app at a time | a home screen, several apps open, two bars |
 | Back | the screen pulled from the left edge | a button |
-| Typing | keys for a time, a date, a length of time and an address | a keyboard |
+| Typing | a time, a date and a length of time are picked, with the crown or a finger. Keys for an address | a keyboard |
 | Settings at first | apps in the accent, no wallpaper | tiles in three colors, the picture |
 | Games | no console | the WASM-4 console |
 
@@ -56,7 +56,7 @@ The virtual machine has a network, behind QEMU's own NAT: the Store reaches the 
 
 ### The watch
 
-`make run-watch` opens one window of 800x600 with the watch's round panel in its middle. A click takes the mouse and Ctrl+Alt+G gives it back. A white ring marks where the pointer is. The kernel log is on the terminal, and `--offline` boots without a network. [Apps on the watch](apps.md#getting-around) has the gestures.
+`make run-watch` opens one window of 800x600 with the watch's round panel in its middle. A click takes the mouse and Ctrl+Alt+G gives it back. Its wheel is the watch's crown, and its middle button the crown pressed. A white ring marks where the pointer is. The kernel log is on the terminal, and `--offline` boots without a network. [Apps on the watch](apps.md#getting-around) has the gestures.
 
 The script starts QEMU with `highmem=off`, as the phone's does. Without it QEMU puts its PCI window where Cosmos 3.0.109 cannot map it, and the kernel then finds no device at all, the mouse included.
 

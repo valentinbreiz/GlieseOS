@@ -10,6 +10,7 @@ using GlieseOS.Drivers;
 using GlieseOS.Drivers.Machine;
 using GlieseOS.Drivers.Power;
 using GlieseOS.Drivers.Qualcomm;
+using GlieseOS.Drivers.Rotary;
 using GlieseOS.Drivers.Sdio;
 using GlieseOS.Drivers.Touch;
 using GlieseOS.Drivers.Wifi;
@@ -30,7 +31,7 @@ namespace GlieseOS.Diagnostics;
 /// The devices and why one has no driver, the kernel (whether its timer calls back, which
 /// the network needs), the watch's clock beside the machine's with what it times (the alarms,
 /// the timer, the stopwatch), what the face costs, the network, the memory and what the apps
-/// and the store said last, the battery as its power chip says it, the touchscreen, the WiFi
+/// and the store said last, the battery as its power chip says it, the touchscreen, the crown, the WiFi
 /// chip and its firmware, its radio with the networks the scan found, the join, the frames,
 /// the card's bus, in a build that reads the interrupt controller
 /// (<c>-p:InterruptProbe=true</c>) what it held, then the stages the drivers named as they
@@ -81,6 +82,7 @@ internal static class DiagnosticsReport
         Part(report, "apps", WriteApps);
         Part(report, "battery", WriteBattery);
         Part(report, "touch", WriteTouch);
+        Part(report, "crown", WriteCrown);
         Part(report, "wifi chip", WriteChip);
         Part(report, "radio", WriteRadio);
         Part(report, "join", WriteJoin);
@@ -92,6 +94,7 @@ internal static class DiagnosticsReport
 #endif
         Part(report, "start: battery", static text => WriteStages(text, DriverTrace.Battery));
         Part(report, "start: touch", static text => WriteStages(text, DriverTrace.Touch));
+        Part(report, "start: crown", static text => WriteStages(text, DriverTrace.Crown));
         Part(report, "start: wifi", static text => WriteStages(text, DriverTrace.Wifi));
         Line(report, string.Empty);
         Line(report, End);
@@ -278,6 +281,21 @@ internal static class DiagnosticsReport
 
         GeniI2cMaster? bus = StateOf<GeniI2cMaster>();
         Line(report, bus is null ? "no bus" : $"bus: {bus.Transfers} transfers, {bus.Failures} lost, last fault {bus.LastFault:X}");
+    }
+
+    private static void WriteCrown(StringBuilder report)
+    {
+        if (RotarySensor.Current is RotarySensor sensor)
+        {
+            Line(report, $"sensor: {sensor.Readings} readings, {sensor.Failures} lost, last {sensor.LastStatus}, read by the {(sensor.PolledByKernel ? "kernel's loop" : "driver kit")}");
+            Line(report, $"turned: {sensor.Forward} steps forward, {sensor.Backward} back, light {sensor.Light}");
+        }
+        else
+        {
+            Line(report, "no sensor");
+        }
+
+        Line(report, StateOf<Pm5100>() is { HasCrownKey: true } ? $"key: {(Crown.IsPressed ? "down" : "up")}, pressed {Crown.Presses} times, {Crown.Failures} looks lost" : "no key");
     }
 
     private static void WriteChip(StringBuilder report)

@@ -6,6 +6,7 @@ using Cosmos.Kernel.System.Diagnostics;
 using Cosmos.Kernel.System.Graphics;
 using Cosmos.Kernel.System.Input;
 using GlieseOS.Drivers.Touch;
+using GlieseOS.Hardware;
 
 namespace GlieseOS.Shell.Watch;
 
@@ -13,7 +14,8 @@ namespace GlieseOS.Shell.Watch;
 /// The pointer: the finger on the watch, whose touchscreen Cosmos takes as a pointer, and a
 /// mouse that stands in for it on a machine with no touchscreen, the virtual machine for one.
 /// A ring marks where it is, thicker while it presses. A ring and not a disc, so what is
-/// under the finger stays visible.
+/// under the finger stays visible. The watch's crown is the pointer's wheel, and the mouse's
+/// own stands in for it.
 /// <para>
 /// A mouse's mark shows from the first time it moves or presses, and stays. A finger's shows
 /// while it touches, and nothing is drawn over the face once it has lifted.
@@ -53,7 +55,7 @@ internal sealed class TouchPointer
             Color.White);
     }
 
-    /// <summary>Reads the pointer, and gives the kit's components its clicks. Call it once a pass.</summary>
+    /// <summary>Reads the pointer and the crown, and gives the kit's components its clicks. Call it once a pass.</summary>
     /// <returns>True when the pointer moved, pressed or lifted since the last call.</returns>
     public bool Update()
     {
@@ -65,8 +67,17 @@ internal sealed class TouchPointer
             touch.PollIfDue();
         }
 
+        // Cosmos counts the wheel until someone takes it. The mouse of a virtual machine counts
+        // it up where MouseManager says down is.
+        int wheel = Crown.Read() - (MouseManager.ScrollDelta * PointerManager.WheelNotch);
+        MouseManager.ResetScrollDelta();
+
         PointerManager pointer = Gui.Pointer;
-        pointer.Update();
+        pointer.Update(MouseManager.X, MouseManager.Y, MouseManager.LeftButton, MouseManager.RightButton, wheel, Crown.IsPressed || MouseManager.MiddleButton);
+        if (pointer.IsWheelPressed)
+        {
+            Log.WriteString("[GlieseOS] crown pressed\n");
+        }
 
         bool pressed = _mark.IsPressed;
         if (!_mark.Follow())

@@ -85,8 +85,9 @@ public readonly struct Element
     }
 
     /// <summary>
-    /// Says what is typed in a TextField: a watch, which has no keyboard, gives the field the
-    /// keys of that. A phone has its keyboard for all of them.
+    /// Says what a TextField holds: a watch, which has no keyboard, gives an address keys of its
+    /// own, and has the numbers of a time, of a date or of a length of time picked, starting on
+    /// the field's text or else on its hint. A phone has its keyboard for all of them.
     /// </summary>
     public void SetKeys(FieldKeys keys)
     {

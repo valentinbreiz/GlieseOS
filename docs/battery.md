@@ -5,6 +5,8 @@ The watch's battery is measured by its power chip, a PM5100 from Qualcomm, which
 - **The bus** (`src/Drivers/Qualcomm/SpmiArbiter*.cs`). The chip is on SPMI, a bus of two wires that the SW5100 shares between its processors through an arbiter. The driver finds the channel of each part of the chip and reads through it. `src/Drivers/Spmi/` is what the bus publishes: a chip, its number, its registers.
 - **The chip** (`src/Drivers/Power/Pm5100*.cs`). Its gauge gives the battery's voltage and current, its charger what it is doing and whether the watch is on its cradle.
 
+The chip also has the watch's keys, and [the crown](crown.md) is one: it is read there too.
+
 The drivers only read. The chip also makes the voltages the watch runs on, so the bus has no way to write, and the channels that would are not mapped.
 
 ## The percentage

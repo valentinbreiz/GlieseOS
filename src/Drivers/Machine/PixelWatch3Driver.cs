@@ -6,6 +6,7 @@ using Cosmos.Kernel.HAL.DriverKit.Resources;
 using GlieseOS.Drivers.I2c;
 using GlieseOS.Drivers.Power;
 using GlieseOS.Drivers.Qualcomm;
+using GlieseOS.Drivers.Rotary;
 using GlieseOS.Drivers.Spmi;
 using GlieseOS.Drivers.Touch;
 #if INTERRUPT_PROBE
@@ -34,7 +35,7 @@ internal sealed class PixelWatch3Driver : Driver
     /// <summary>The key of the machine's node on the synthetic bus.</summary>
     public const string Key = "pixel-watch-3";
 
-    /// <summary>Serial engine 1 of the SoC's first QUP wrapper, the I2C bus of the touch controller.</summary>
+    /// <summary>Serial engine 1 of the SoC's first QUP wrapper, the I2C bus of the touch controller and of the crown's sensor.</summary>
     public const ulong TouchBusBase = 0x04A84000;
     private const ulong TouchBusLength = 0x4000;
 
@@ -117,7 +118,11 @@ internal sealed class PixelWatch3Driver : Driver
             DeviceResource.MemoryWindow(ClockControllerBase, ClockControllerLength),
             DeviceResource.MemoryWindow(PinControllerBase, PinControllerLength),
         ];
-        I2cDevice[] devices = [new I2cDevice(Nt38350.ChipAddress, [Nt38350Driver.Compatible])];
+        I2cDevice[] devices =
+        [
+            new I2cDevice(Nt38350.ChipAddress, [Nt38350Driver.Compatible]),
+            new I2cDevice(Pat9126.Address, [Pat9126Driver.Compatible]),
+        ];
         GeniI2cBoard board = new(TouchBusDataPin, TouchBusClockPin, TouchBusPinFunction, devices, bench: null);
 
         binding.PublishChild(new PlatformIdentity($"i2c@{TouchBusBase:x}", [GeniI2cDriver.Compatible]), resources, [], board);

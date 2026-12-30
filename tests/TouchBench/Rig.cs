@@ -1,6 +1,7 @@
 using GlieseOS.Drivers.Bench.Models;
 using GlieseOS.Drivers.I2c;
 using GlieseOS.Drivers.Qualcomm;
+using GlieseOS.Drivers.Rotary;
 using GlieseOS.Drivers.Touch;
 
 namespace GlieseOS.Tests;
@@ -31,11 +32,12 @@ internal sealed class Rig
         Clocks = new ClockControllerModel(Ledger, vote, generatorConfig);
         Pins = new PinControllerModel(Ledger);
         Touch = new TouchControllerModel { Record = true };
-        Engine = new SerialEngineModel(Ledger, Clocks, Pins, DataPin, ClockPin, PinFunction, [Touch, Pattern]);
+        Engine = new SerialEngineModel(Ledger, Clocks, Pins, DataPin, ClockPin, PinFunction, [Touch, Crown, Pattern]);
 
         GeniI2cBoard board = new(DataPin, ClockPin, PinFunction, [new I2cDevice(Nt38350.ChipAddress, ["novatek,NVT-ts"])], bench: null);
         Bus = new Sw5100I2cBus(Engine, Clocks, Pins, board, Delay, Log);
         Chip = new Nt38350(Bus.Master, Delay, Log);
+        CrownSensor = new Pat9126(Bus.Master, Delay, Log);
     }
 
     public BenchLedger Ledger { get; } = new();
@@ -45,6 +47,8 @@ internal sealed class Rig
     public PinControllerModel Pins { get; }
 
     public TouchControllerModel Touch { get; }
+
+    public CrownSensorModel Crown { get; } = new();
 
     public PatternSlave Pattern { get; } = new(PatternAddress);
 
@@ -57,6 +61,8 @@ internal sealed class Rig
     public Sw5100I2cBus Bus { get; }
 
     public Nt38350 Chip { get; }
+
+    public Pat9126 CrownSensor { get; }
 
     /// <summary>A rig whose bus and controller both started, with the controller's transfers so far forgotten.</summary>
     public static Rig Started()
