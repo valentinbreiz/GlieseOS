@@ -77,6 +77,7 @@
     <Compile Include="..\..\src\Drivers\Wifi\WifiNetwork.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Wifi\WifiNetworkFile.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Wifi\WifiOutgoing.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Crypto\Aes128.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Wifi\Wpa\*.cs" Link="Drivers\Wpa\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Spmi\SpmiStatus.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Spmi\ISpmiBus.cs" Link="Drivers\%(Filename)%(Extension)" />

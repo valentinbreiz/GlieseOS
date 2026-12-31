@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <Compile Include="*.cs" />
+    <None Include="session.txt" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="..\TouchBench\Check.cs" Link="Shared\%(Filename)%(Extension)" />
     <Compile Include="..\TouchBench\FakeDelay.cs" Link="Shared\%(Filename)%(Extension)" />
     <Compile Include="..\TouchBench\ListLog.cs" Link="Shared\%(Filename)%(Extension)" />
@@ -24,6 +25,7 @@
     <Compile Include="..\..\src\Drivers\IDriverLog.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\IRegisterProvider.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\DriverTrace.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Crypto\*.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Serial\*.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Qualcomm\PinPull.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Qualcomm\Sw5100Pins.cs" Link="Drivers\%(Filename)%(Extension)" />
@@ -36,6 +38,7 @@
     <Compile Include="..\..\src\Drivers\Qualcomm\Sw5100DevicePower.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bluetooth\HciPort.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bluetooth\BluetoothVersion.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Bluetooth\Link\*.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bluetooth\Bcm4381Bluetooth.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\BenchLedger.cs" Link="Models\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\ClockControllerModel.cs" Link="Models\%(Filename)%(Extension)" />
@@ -43,6 +46,7 @@
     <Compile Include="..\..\src\Drivers\Bench\Models\ISerialPeer.cs" Link="Models\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\UartWires.cs" Link="Models\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\UartEngineModel.cs" Link="Models\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Bench\Models\LinkSession.cs" Link="Models\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\BluetoothChipModel.cs" Link="Models\%(Filename)%(Extension)" />
   </ItemGroup>
 

@@ -1,6 +1,7 @@
 using System;
 using System.Security.Cryptography;
 using System.Text;
+using GlieseOS.Drivers.Crypto;
 using GlieseOS.Drivers.Wifi.Wpa;
 
 namespace GlieseOS.Tests;

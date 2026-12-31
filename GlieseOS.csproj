@@ -177,4 +177,11 @@
     </EmbeddedResource>
   </ItemGroup>
 
+  <!-- The touch bench has a phone come, whose link was written down (tests/BluetoothBench/phone.py). -->
+  <ItemGroup Condition="'$(TouchBench)' == 'true'">
+    <EmbeddedResource Include="tests\BluetoothBench\session.txt">
+      <LogicalName>GlieseOS/Bench/session.txt</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
 </Project>

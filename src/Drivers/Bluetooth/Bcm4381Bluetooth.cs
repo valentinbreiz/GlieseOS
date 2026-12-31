@@ -1,5 +1,6 @@
 using System;
 using System.Text;
+using GlieseOS.Drivers.Bluetooth.Link;
 using GlieseOS.Drivers.Serial;
 
 namespace GlieseOS.Drivers.Bluetooth;
@@ -49,7 +50,7 @@ internal sealed class Bcm4381Bluetooth
     private const int RecordHeader = 3;
 
     private const int VersionLength = 8;
-    private const int AddressLength = 6;
+    private const int AddressLength = LinkAddress.Length;
 
     private readonly ISerialLine _line;
     private readonly ISerialDevicePower _power;
@@ -86,8 +87,8 @@ internal sealed class Bcm4381Bluetooth
 
     public string Name { get; private set; } = string.Empty;
 
-    /// <summary>Its address on the air, as it is written.</summary>
-    public string Address { get; private set; } = string.Empty;
+    /// <summary>The address it gives itself, its lowest byte first; empty until its firmware runs.</summary>
+    public byte[] Address { get; private set; } = [];
 
     /// <summary>The try that got the chip's first answer, from 1; 0 when none did.</summary>
     public int AnsweredTry { get; private set; }
@@ -344,9 +345,8 @@ internal sealed class Bcm4381Bluetooth
             return $"address of {address.Length} bytes";
         }
 
-        // It comes with its last byte first.
-        Address = $"{address[5]:X2}:{address[4]:X2}:{address[3]:X2}:{address[2]:X2}:{address[1]:X2}:{address[0]:X2}";
-        _log.Stage($"bt: address {Address}, {_line.BitsPerSecond / 1000} kbit/s");
+        Address = address[..AddressLength].ToArray();
+        _log.Stage($"bt: address {new LinkAddress(false, Address)}, {_line.BitsPerSecond / 1000} kbit/s");
         return null;
     }
 

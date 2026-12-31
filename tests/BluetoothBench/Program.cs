@@ -1,7 +1,9 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using GlieseOS.Drivers.Bluetooth;
+using GlieseOS.Drivers.Bluetooth.Link;
 using GlieseOS.Drivers.Qualcomm;
 
 namespace GlieseOS.Tests;
@@ -16,6 +18,17 @@ internal static class Program
 {
     private static int Main(string[] arguments)
     {
+        if (arguments is ["link", string port, ..])
+        {
+            return LinkRun.Run(int.Parse(port, CultureInfo.InvariantCulture), arguments.Length > 2 ? arguments[2] : null);
+        }
+
+        Directory.SetCurrentDirectory(AppContext.BaseDirectory);
+        CryptoChecks.Run();
+        SessionChecks.Run();
+        AttributeChecks.Run();
+        LinkChecks.Run();
+        TrustChecks.Run();
         Speeds();
         LineAlone();
         LineRefused();
@@ -276,7 +289,7 @@ internal static class Program
             Check.Equal(3000000u, rig.Line.BitsPerSecond, "the line ends at the watch's own speed");
             Check.Equal(new BluetoothVersion(0x0C, 0x0486, 0x6119, 15), rig.Chip.Version, "its version is another");
             Check.Equal("model with a firmware", rig.Chip.Name, "its name too");
-            Check.Equal("02:1A:2B:3C:4D:5E", rig.Chip.Address, "and it has an address");
+            Check.Equal("02:1A:2B:3C:4D:5E", new LinkAddress(false, rig.Chip.Address).ToString(), "and it has an address");
             Check.Equal(0, rig.Peer.Garbled, "nothing reached it at a wrong speed");
             Check.Equal(0, rig.Chip.Port.Noise, "nothing came that is no packet");
             Check.Equal(0, rig.Line.Engine.BadFrames + rig.Line.Engine.Lost, "nothing was badly framed or lost");

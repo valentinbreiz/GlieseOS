@@ -22,7 +22,8 @@ namespace GlieseOS.Drivers.Bench;
 /// place of its registers, a scripted finger on its controller and a crown that turns before a
 /// sensor whose laser is off until the RPM, a model too, is asked for its voltage, and the chip of
 /// the vibrator on its own bus, stopped until the power chip's pin lets it go, and the
-/// Bluetooth chip at the end of its serial line, which speaks in the machine's own time. It publishes
+/// Bluetooth chip at the end of its serial line, which speaks in the machine's own time and has a
+/// phone come that was written down (<see cref="LinkSession"/>). It publishes
 /// the nodes the watch's own description publishes, in the same order, so the drivers of the
 /// buses and of what is on them, the pointer and the shell all run as on the watch, in a virtual machine. Only a kernel built
 /// with <c>-p:TouchBench=true</c> has it, and only a device tree that names the bench starts it.
@@ -109,6 +110,9 @@ internal sealed class TouchBenchDriver : Driver
         ClockControllerModel lineClocks = new(ledger, FirmwareVote, generatorConfig: 0, PixelWatch3Driver.BluetoothLineEngine) { SlaveBusGated = true };
         PinControllerModel linePins = new(ledger, PinControllerModel.SocPinCount);
         BluetoothChipModel bluetooth = new(ledger, linePins, PixelWatch3Driver.BluetoothPowerPin, PixelWatch3Driver.BluetoothWakePin, now);
+        LinkSession session = new(EmbeddedFiles.ReadText("Bench/session.txt")) { PhoneMayCome = () => finger.PhoneIsNear };
+        bluetooth.Session = session;
+        finger.Session = session;
         UartWires wires = new(
             PixelWatch3Driver.BluetoothClearToSendPin,
             PixelWatch3Driver.BluetoothReadyPin,

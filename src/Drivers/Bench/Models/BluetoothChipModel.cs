@@ -17,6 +17,9 @@ namespace GlieseOS.Drivers.Bench.Models;
 internal sealed class BluetoothChipModel : ISerialPeer
 {
     private const double FirstSpeed = 115200;
+
+    /// <summary>The first command of a host that goes on the air: the events it asks for.</summary>
+    private const int FirstOfLink = 0x0C01;
     private const double Heard = 0.03;
 
     /// <summary>What the chip takes, in microseconds: to start, to forget what it was told, to prepare, to start with a firmware.</summary>
@@ -43,6 +46,7 @@ internal sealed class BluetoothChipModel : ISerialPeer
     private double _speed = FirstSpeed;
     private bool _prepared;
     private bool _starts;
+    private bool _plays;
     private int _resetsLost;
 
     /// <param name="now">The time, in microseconds.</param>
@@ -88,6 +92,9 @@ internal sealed class BluetoothChipModel : ISerialPeer
 
     public bool DiesOfFirmware { get; set; }
 
+    /// <summary>A link with a phone to play once the firmware runs and the host has it on the air; null for none.</summary>
+    public LinkSession? Session { get; set; }
+
     /// <summary>What the host did: the times it turned the chip on, the pieces of firmware, their bytes, and those heard at a wrong speed.</summary>
     public int TurnedOn { get; private set; }
 
@@ -129,6 +136,12 @@ internal sealed class BluetoothChipModel : ISerialPeer
             return;
         }
 
+        if (_plays)
+        {
+            Session?.Hear(value);
+            return;
+        }
+
         if (_command.Count == 0 && value != 1)
         {
             _ledger.Violation($"bluetooth: 0x{value:X2} where a command starts");
@@ -138,6 +151,14 @@ internal sealed class BluetoothChipModel : ISerialPeer
         _command.Add(value);
         if (_command.Count >= 4 && _command.Count == 4 + _command[3])
         {
+            if (Session is not null && RunsFirmware && (_command[1] | (_command[2] << 8)) == FirstOfLink)
+            {
+                _plays = true;
+                _command.ForEach(Session.Hear);
+                _command.Clear();
+                return;
+            }
+
             byte[] parameters = _command.GetRange(4, _command[3]).ToArray();
             int number = _command[1] | (_command[2] << 8);
             _command.Clear();
@@ -148,6 +169,11 @@ internal sealed class BluetoothChipModel : ISerialPeer
     /// <inheritdoc/>
     public bool TrySay(double at, out byte value)
     {
+        if (_on && _plays && Session is not null)
+        {
+            return Session.TrySay(at, out value);
+        }
+
         if (!_on || !_toSay.TryDequeue(out value))
         {
             value = 0;
@@ -181,6 +207,7 @@ internal sealed class BluetoothChipModel : ISerialPeer
 
         _on = !_on;
         _starts = false;
+        _plays = false;
         _command.Clear();
         _toSay.Clear();
         if (!_on)

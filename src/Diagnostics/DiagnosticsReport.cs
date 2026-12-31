@@ -8,6 +8,7 @@ using Cosmos.Kernel.System.Timers;
 using GlieseOS.Apps;
 using GlieseOS.Drivers;
 using GlieseOS.Drivers.Bluetooth;
+using GlieseOS.Drivers.Bluetooth.Link;
 using GlieseOS.Drivers.Haptics;
 using GlieseOS.Drivers.Machine;
 using GlieseOS.Drivers.Power;
@@ -436,6 +437,27 @@ internal static class DiagnosticsReport
         Line(report, $"wake line: {(bus.HostWakeIsHigh ? "high" : "low")}");
     }
 
+    /// <summary>
+    /// The watch on the air. Anyone on the network can read this: no code of a pairing, nothing a
+    /// phone wrote and not which phone it is.
+    /// </summary>
+    private static void WriteLink(StringBuilder report)
+    {
+        if (PhoneLink.Current is not PhoneLink link)
+        {
+            Line(report, "air: off");
+            return;
+        }
+
+        string state = link.Failure is string failure ? $"off, {failure}" : link.IsTrusted ? "a paired phone is there" : link.IsConnected ? "a phone is there, not paired" : "waiting for a phone";
+        Line(report, $"air: {state}, \"{link.Name}\" {link.Address}");
+        Line(report, $"links: {link.Links}, last ended by {link.LastEnd:X2}, {link.KeysMissing} keys missing, {(link.HasPhone ? "one phone known" : "no phone known")}");
+        Line(report, $"pairings: {link.Pairing.Successes} done, {link.Pairing.Failures} failed (last {link.Pairing.LastFailure:X2}), random {link.Random.Draws} drawn {link.Random.Failures} not");
+        Line(report, $"requests: {link.Service.Server.Requests}, {link.Service.Server.Refusals} refused (last {link.Service.Server.LastRefusal:X2}), messages of {link.Service.Server.MessageLength}, {(link.Service.IsHeard ? "listens" : "does not listen")}");
+        Line(report, $"lines: {link.Service.Lines} in {link.Service.Bytes} bytes, {link.Service.TooLong} too long");
+        Line(report, $"packets: {link.Packets?.Taken} taken, {link.Packets?.Dropped} dropped, {link.Packets?.Refused} refused, {link.Port.Lost} lost");
+    }
+
     /// <summary>The Bluetooth chip and its serial line. Nothing is asked of the chip here: only its line's wires and its pins are read.</summary>
     private static void WriteBluetooth(StringBuilder report)
     {
@@ -461,7 +483,7 @@ internal static class DiagnosticsReport
 
         Line(report, chip.FirmwareRuns && chip.Version is BluetoothVersion version ? $"firmware: version {version}, \"{chip.Name}\"" : "firmware: not running");
         Line(report, $"loaded: {chip.FirmwareCommands} commands in {chip.FirmwareMilliseconds} ms");
-        Line(report, $"address: {OrNone(chip.Address)}");
+        WriteLink(report);
         Line(report, $"commands: {chip.Port.Commands}, {chip.Port.OtherEvents} other events (last {chip.Port.LastOtherEvent:X2}), {chip.Port.Noise} bytes of noise");
         Line(report, $"pins: {chip.Power.Condition}");
     }
