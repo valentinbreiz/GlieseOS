@@ -12,4 +12,10 @@ internal sealed class FakeDelay : IDelay
     {
         Total += microseconds;
     }
+
+    public uint Pause(uint microseconds)
+    {
+        Total += microseconds;
+        return microseconds;
+    }
 }

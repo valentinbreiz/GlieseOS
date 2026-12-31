@@ -9,11 +9,10 @@ namespace GlieseOS.Drivers.Wifi;
 /// <summary>
 /// The driver of the Pixel Watch 3's WiFi chip over Cosmos's driver kit, as far as it goes
 /// yet: it reaches the chip behind its SDIO card and reads what it is, gives it the
-/// firmware the build holds, asks the firmware what it is and which address it has, has it
-/// look once for the networks around, and joins the one the build names when it names one
+/// firmware the build holds, and asks the firmware what it is and which address it has
 /// (<see cref="Bcm4381"/>). The chip is then the kernel's network card
-/// (<see cref="WifiInterface"/>); who asks for an address on that network is not the
-/// driver's to say.
+/// (<see cref="WifiCard"/>), whose thread looks for the networks around and joins the ones it
+/// is told to; which ones, and who asks for an address there, is not the driver's to say.
 /// <see cref="Probe"/> runs in thread context.
 /// </summary>
 [Driver]
@@ -27,7 +26,7 @@ internal sealed class Bcm4381Driver : Driver
     /// <inheritdoc/>
     public override ReadOnlySpan<DeviceMatch> Matches => _matches;
 
-    /// <summary>Reaches the chip, reads what it is, starts its firmware, looks for networks, joins the build's and gives the kernel its card.</summary>
+    /// <summary>Reaches the chip, reads what it is, starts its firmware and gives the kernel its card.</summary>
     /// <param name="binding">The card's node and the kit's facilities for it.</param>
     /// <returns>Bound when it is the watch's chip, whatever its firmware does; failed with the step that did not pass.</returns>
     public override ProbeResult Probe(DeviceBinding binding)
@@ -58,44 +57,19 @@ internal sealed class Bcm4381Driver : Driver
             return StopAt(host, "bcm", WithLoss(card, failure));
         }
 
-        failure = chip.LookForNetworks();
-        if (failure is not null)
-        {
-            return StopAt(host, "wl", failure);
-        }
-
-        // A build that names no network joins none. One whose file does not read says what it lacks.
-        WifiKnownNetwork? known = WifiNetworkFile.Load(out string why);
-        if (known is null)
-        {
-            if (why.Length != 0)
-            {
-                return StopAt(host, "join", why);
-            }
-
-            WifiStatus.Problem = "this build names no network";
-            return ProbeResult.Bound;
-        }
-
-        WifiStatus.Network = WifiNetwork.Printable(known.Name);
-        failure = chip.Join(known);
-        if (failure is not null)
-        {
-            return StopAt(host, "join", failure);
-        }
-
         if (!NetworkManager.IsEnabled)
         {
             return StopAt(host, "net", "network support is compiled out");
         }
 
-        failure = WifiInterface.Publish(binding, chip, chip.Station!, host);
+        // The radio, the networks around and the one to join are the card's thread's: nothing
+        // of the start waits for them.
+        failure = WifiCard.Publish(binding, chip, chip.Station!, host);
         if (failure is not null)
         {
             return StopAt(host, "net", failure);
         }
 
-        host.Stage("net: the kernel's card");
         return ProbeResult.Bound;
     }
 

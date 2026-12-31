@@ -43,6 +43,8 @@ internal static class InterfaceFactory
                 return NotificationsInterface.Create(PhoneNotifications.Book, writer);
             case AlarmsInterface.Name:
                 return AlarmsInterface.Create(writer);
+            case WifiInterface.Name:
+                return WifiInterface.Create(writer);
             case MemoryInterface.Name:
                 return MemoryInterface.Create();
             case ProcessesInterface.Name:

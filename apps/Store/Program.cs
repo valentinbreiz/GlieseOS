@@ -581,6 +581,8 @@ internal static class Program
                 return "what the notifications of your paired phone say";
             case "alarms":
                 return "the alarms and the timer";
+            case "wifi":
+                return "the WiFi networks around and the one the device is on";
             case "memory":
                 return "the memory's figures";
             case "processes":

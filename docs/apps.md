@@ -110,7 +110,7 @@ The page of the network shows how the watch is on it at that moment: the network
   <img src="images/watch-network.png" width="860" alt="The page of the network in a virtual machine, on the bench's made-up network: the address a server gave, the note under the rows, an address typed on the keys, and the page once it was set by hand">
 </p>
 
-Which WiFi network the watch joins is not a setting yet: [the build says it](wifi.md).
+Its WiFi row opens the networks around: a tap on one joins it, once its password is typed on a small keyboard the first time. [WiFi](wifi.md#choosing-a-network) has the rest. A watch forgets them when it restarts, since it has no disk the kernel can write.
 
 On a device with Bluetooth that page leads to another, for [the phone](bluetooth.md#in-settings): a switch, how the watch is with the phone, and a button that forgets it.
 

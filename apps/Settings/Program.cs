@@ -6,10 +6,11 @@ using GlieseOS.Sdk;
 namespace SettingsApp;
 
 /// <summary>
-/// Settings: the device's accent color and its wallpaper, its time zone and clock, the phone
-/// paired with it, and how it takes its network address. The screen is Settings.xml, in pages:
-/// the list of the parts of the device that have settings, a page for each, the time zones under
-/// Date &amp; time, and the phone under Network (BluetoothPage.cs).
+/// Settings: the device's accent color and its wallpaper, its time zone and clock, its WiFi, the
+/// phone paired with it, and how it takes its network address. The screen is Settings.xml, in
+/// pages: the list of the parts of the device that have settings, a page for each, the time zones
+/// under Date &amp; time, and under Network the WiFi networks (WifiPage.cs) and the phone
+/// (BluetoothPage.cs).
 /// Every value comes from the system and goes back to it: a change is in force at once, and
 /// the system keeps it on the device's storage.
 /// </summary>
@@ -82,6 +83,8 @@ internal static class Program
     private static Element s_zonesList;
 
     private static Element s_networkPage;
+    private static Element s_wifiCard;
+    private static Element s_wifi;
     private static Element s_bluetoothCard;
     private static Element s_bluetooth;
     private static Element s_automatic;
@@ -130,6 +133,8 @@ internal static class Program
         s_zonesPage = App.Find("zones");
         s_zonesList = App.Find("zones-list");
         s_networkPage = App.Find("network");
+        s_wifiCard = App.Find("wifi-card");
+        s_wifi = App.Find("wifi");
         s_bluetoothCard = App.Find("bluetooth-card");
         s_bluetooth = App.Find("bluetooth");
         s_automatic = App.Find("automatic");
@@ -180,6 +185,8 @@ internal static class Program
             App.Find($"{part}-field").SetKeys(FieldKeys.Address);
         }
 
+        App.On("wifi", ShowWifi);
+        WifiPage.Start();
         App.On("bluetooth", ShowBluetooth);
         BluetoothPage.Start();
         App.Every(LookPeriod, OnLook);
@@ -218,6 +225,11 @@ internal static class Program
         else if (s_shown == "wallpapers")
         {
             ShowPersonalization();
+        }
+        else if (s_shown == "wifi-page")
+        {
+            WifiPage.Leave();
+            ShowNetwork();
         }
         else if (s_shown == "bluetooth-page")
         {
@@ -447,7 +459,8 @@ internal static class Program
     {
         LinkInfo link = Phone.Link;
         TimeSettings clock = Settings.Clock;
-        string seen = $"{Phone.Time.Minute} {(int)link.State} {link.Name} {link.Problem} {Phone.Network.Address} {clock.Server} {clock.Automatic} {(int)Bluetooth.Status.State}";
+        WifiStatus wifi = Wifi.Status;
+        string seen = $"{Phone.Time.Minute} {(int)link.State} {link.Name} {link.Problem} {Phone.Network.Address} {clock.Server} {clock.Automatic} {(int)wifi.State} {wifi.Name} {(int)Bluetooth.Status.State}";
         if (seen == s_seen)
         {
             return;
@@ -522,6 +535,13 @@ internal static class Program
         Show(s_networkPage, "network");
     }
 
+    /// <summary>The WiFi's row was tapped: the networks around.</summary>
+    private static void ShowWifi()
+    {
+        WifiPage.Open();
+        Show(App.Find("wifi-page"), "wifi-page");
+    }
+
     /// <summary>The Bluetooth's row was tapped: the phone paired with the device.</summary>
     private static void ShowBluetooth()
     {
@@ -590,6 +610,24 @@ internal static class Program
             ? [network.Address, network.SubnetMask, network.Gateway, network.DnsServer]
             : [settings.Address, settings.SubnetMask, settings.Gateway, settings.DnsServer];
         s_automatic.Checked = settings.Automatic;
+
+        // A device with no WiFi has a card of another kind, or none.
+        WifiStatus wifi = Wifi.Status;
+        if (wifi.State == WifiState.Absent)
+        {
+            s_wifiCard.Hide();
+        }
+        else
+        {
+            s_wifiCard.Show();
+        }
+
+        s_wifi.SetText(wifi.State switch
+        {
+            WifiState.On => wifi.Name,
+            WifiState.Joining => "Connecting...",
+            _ => "Not connected"
+        });
 
         BluetoothStatus bluetooth = Bluetooth.Status;
         if (bluetooth.State == BluetoothState.Absent)

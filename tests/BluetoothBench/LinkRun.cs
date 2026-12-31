@@ -32,7 +32,7 @@ internal static class LinkRun
         RecordingLine line = new(socket);
         RandomFiller random = record is null ? RandomNumberGenerator.Fill : static bytes => bytes.Clear();
         long start = Stopwatch.GetTimestamp();
-        PhoneLink link = new(new HciPort(line, new Pause()), s_chipAddress, "Espruino Gliese", random, new Output(), () => (ulong)Stopwatch.GetElapsedTime(start).TotalMicroseconds);
+        PhoneLink link = new(new HciPort(line, new MachineDelay()), s_chipAddress, "Espruino Gliese", random, new Output(), () => (ulong)Stopwatch.GetElapsedTime(start).TotalMicroseconds);
         NotificationBook book = new(static () => Environment.TickCount64);
         PhoneFeed feed = new(book);
         feed.Join(link);
@@ -135,7 +135,7 @@ internal static class LinkRun
     }
 
     /// <summary>Waits by the machine's own time.</summary>
-    private sealed class Pause : IDelay
+    private sealed class MachineDelay : IDelay
     {
         public void Wait(uint microseconds)
         {
@@ -144,6 +144,12 @@ internal static class LinkRun
             {
                 Thread.SpinWait(8);
             }
+        }
+
+        public uint Pause(uint microseconds)
+        {
+            Wait(microseconds);
+            return microseconds;
         }
     }
 

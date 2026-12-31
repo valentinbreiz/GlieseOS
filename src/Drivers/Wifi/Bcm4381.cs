@@ -403,6 +403,26 @@ internal sealed class Bcm4381
     }
 
     /// <summary>
+    /// Looks for the networks around again. <see cref="LookForNetworks"/> brought the radio up
+    /// before. A station that is on a network stays on it (<see cref="BcmStation.Scan"/>).
+    /// </summary>
+    /// <param name="taker">Whom the network's packets are for, null when the station is on none.</param>
+    /// <param name="between">Called after each look at the chip, null for nothing.</param>
+    /// <returns>Null once the scan ended by itself, else what stopped it.</returns>
+    public string? LookAgain(PacketTaker? taker, Action? between)
+    {
+        RadioFailure = Station is null ? "no firmware running" : Station.Scan(taker, between);
+        return RadioFailure;
+    }
+
+    /// <summary>Leaves the network the station is on (<see cref="BcmStation.LeaveNetwork"/>).</summary>
+    public void Leave()
+    {
+        Station?.LeaveNetwork();
+        JoinFailure = null;
+    }
+
+    /// <summary>
     /// Joins the network the watch was told, on an access point the scan heard.
     /// <see cref="LookForNetworks"/> returned null before. What stops it is kept in
     /// <see cref="JoinFailure"/> too.
