@@ -1,9 +1,9 @@
 namespace GlieseOS.Drivers.Bench.Models;
 
 /// <summary>
-/// A model of the part of the SW5100's clock controller the touch bus needs: the processor's
+/// A model of the part of the SW5100's clock controller an I2C bus needs: the processor's
 /// vote register, the status of the five clocks it votes for and the clock generator of
-/// serial engine 1. A clock runs when it is voted for, unless the bench says it never starts.
+/// the bus's serial engine, 1 unless told otherwise. A clock runs when it is voted for, unless the bench says it never starts.
 /// A bus clock the bench says the hardware gates reads what a watch's did at rest, off and
 /// gated, and still runs for an access once it is voted for.
 /// </summary>
@@ -14,21 +14,23 @@ internal sealed class ClockControllerModel : IRegisters
     private const uint SlaveBusVote = 1u << 7;
     private const uint CoreVote = 1u << 8;
     private const uint DoubleCoreVote = 1u << 9;
-    private const uint EngineVote = 1u << 11;
+    private const uint FirstEngineVote = 1u << 10;
 
     private const uint MasterBusStatus = 0x1F004;
     private const uint SlaveBusStatus = 0x1F008;
     private const uint CoreStatus = 0x1F00C;
     private const uint DoubleCoreStatus = 0x1F018;
-    private const uint EngineStatus = 0x1F280;
+    private const uint FirstEngine = 0x1F14C;
+    private const uint EngineBytes = 0x134;
+    private const uint EngineStatus = 0x00;
     private const uint ClockOff = 1u << 31;
 
     /// <summary>What the status of the watch's slave bus clock read, voted for and at rest: off, gated by the hardware.</summary>
     private const uint GatedAtRest = 0x8000000A;
 
-    private const uint GeneratorCommand = 0x1F288;
-    private const uint GeneratorConfig = 0x1F28C;
-    private const uint GeneratorLevels = 0x1F29C;
+    private const uint GeneratorCommand = 0x08;
+    private const uint GeneratorConfig = 0x0C;
+    private const uint GeneratorLevels = 0x1C;
     private const uint GeneratorUpdate = 1u << 0;
     private const uint SourceBits = 0x371F;
 
@@ -38,13 +40,19 @@ internal sealed class ClockControllerModel : IRegisters
 
     private readonly BenchLedger _ledger;
 
+    private readonly uint _engine;
+    private readonly uint _engineVote;
+
     private uint _appliedConfig;
 
     /// <param name="vote">What the vote register holds when the kernel starts.</param>
     /// <param name="generatorConfig">What the engine's generator is set to then: 0 is the crystal.</param>
-    public ClockControllerModel(BenchLedger ledger, uint vote, uint generatorConfig)
+    /// <param name="engine">The number of the serial engine.</param>
+    public ClockControllerModel(BenchLedger ledger, uint vote, uint generatorConfig, uint engine = 1)
     {
         _ledger = ledger;
+        _engine = FirstEngine + (engine * EngineBytes);
+        _engineVote = FirstEngineVote << (int)engine;
         VoteValue = vote;
         ConfigValue = generatorConfig;
         _appliedConfig = generatorConfig;
@@ -79,7 +87,7 @@ internal sealed class ClockControllerModel : IRegisters
 
     /// <summary>Whether the engine can run a command.</summary>
     public bool EngineRuns => !EngineClockNeverStarts && !CoreClocksNeverStart
-        && (VoteValue & EngineVote) != 0 && (VoteValue & CoreVote) != 0 && (VoteValue & DoubleCoreVote) != 0;
+        && (VoteValue & _engineVote) != 0 && (VoteValue & CoreVote) != 0 && (VoteValue & DoubleCoreVote) != 0;
 
     /// <summary>The frequency the engine's clock runs at.</summary>
     public uint EngineHertz => (LevelsValue & 1) != 0 || (_appliedConfig & SourceBits) == 0 ? CrystalHertz : OtherSourceHertz;
@@ -99,13 +107,13 @@ internal sealed class ClockControllerModel : IRegisters
                 return Status(!CoreClocksNeverStart && (VoteValue & CoreVote) != 0);
             case DoubleCoreStatus:
                 return Status(!CoreClocksNeverStart && (VoteValue & DoubleCoreVote) != 0);
-            case EngineStatus:
-                return Status(!EngineClockNeverStarts && (VoteValue & EngineVote) != 0);
-            case GeneratorCommand:
+            case uint at when at == _engine + EngineStatus:
+                return Status(!EngineClockNeverStarts && (VoteValue & _engineVote) != 0);
+            case uint at when at == _engine + GeneratorCommand:
                 return GeneratorNeverSettles && _appliedConfig != ConfigValue ? GeneratorUpdate : 0;
-            case GeneratorConfig:
+            case uint at when at == _engine + GeneratorConfig:
                 return ConfigValue;
-            case GeneratorLevels:
+            case uint at when at == _engine + GeneratorLevels:
                 return LevelsValue;
             default:
                 _ledger.Violation($"clock controller: read of 0x{offset:X}, which the bench has no model of");
@@ -131,10 +139,10 @@ internal sealed class ClockControllerModel : IRegisters
 
                 VoteValue = value;
                 break;
-            case GeneratorConfig:
+            case uint at when at == _engine + GeneratorConfig:
                 ConfigValue = value;
                 break;
-            case GeneratorCommand:
+            case uint at when at == _engine + GeneratorCommand:
                 if ((value & GeneratorUpdate) != 0 && !GeneratorNeverSettles)
                 {
                     _appliedConfig = ConfigValue;

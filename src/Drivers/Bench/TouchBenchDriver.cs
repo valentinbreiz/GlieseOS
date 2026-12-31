@@ -3,6 +3,7 @@ using Cosmos.Kernel.HAL.DriverKit;
 using Cosmos.Kernel.HAL.DriverKit.Buses.Platform;
 using Cosmos.Kernel.HAL.DriverKit.Buses.Synthetic;
 using GlieseOS.Drivers.Bench.Models;
+using GlieseOS.Drivers.Haptics;
 using GlieseOS.Drivers.I2c;
 using GlieseOS.Drivers.Machine;
 using GlieseOS.Drivers.Power;
@@ -17,7 +18,8 @@ namespace GlieseOS.Drivers.Bench;
 /// <summary>
 /// The description of a machine that is not one: the watch's touch bus with models in the
 /// place of its registers, a scripted finger on its controller and a crown that turns before a
-/// sensor whose laser is off until the RPM, a model too, is asked for its voltage. It publishes
+/// sensor whose laser is off until the RPM, a model too, is asked for its voltage, and the chip of
+/// the vibrator on its own bus, stopped until the power chip's pin lets it go. It publishes
 /// the nodes the watch's own description publishes, in the same order, so the drivers of the
 /// buses and of what is on them, the pointer and the shell all run as on the watch, in a virtual machine. Only a kernel built
 /// with <c>-p:TouchBench=true</c> has it, and only a device tree that names the bench starts it.
@@ -51,7 +53,10 @@ internal sealed class TouchBenchDriver : Driver
         PinControllerModel pins = new(ledger);
         PowerLinesModel lines = new(ledger);
         CrownSensorModel crown = new() { Supply = lines };
-        ScriptedTouch finger = new(new TouchControllerModel(), crown, ledger);
+        PowerChipModel chip = new(ledger);
+        VibratorChipModel vibrator = new(ledger) { IsLetGo = () => chip.PinIsHigh, HasVoltage = () => lines.VibratorIsOn };
+        chip.Changed = vibrator.Look;
+        ScriptedTouch finger = new(new TouchControllerModel(), crown, chip, vibrator, ledger);
         SerialEngineModel engine = new(
             ledger,
             clocks,
@@ -67,23 +72,49 @@ internal sealed class TouchBenchDriver : Driver
             new I2cDevice(Pat9126.Address, [Pat9126Driver.Compatible]),
         ];
         GeniI2cBoard board = new(
+            PixelWatch3Driver.TouchBusEngine,
             PixelWatch3Driver.TouchBusDataPin,
             PixelWatch3Driver.TouchBusClockPin,
             PixelWatch3Driver.TouchBusPinFunction,
             devices,
             new BenchRegisters(engine, clocks, pins));
 
+        ClockControllerModel vibratorClocks = new(ledger, FirmwareVote, generatorConfig: 0, PixelWatch3Driver.VibratorBusEngine) { SlaveBusGated = true };
+        SerialEngineModel vibratorEngine = new(
+            ledger,
+            vibratorClocks,
+            pins,
+            PixelWatch3Driver.VibratorBusDataPin,
+            PixelWatch3Driver.VibratorBusClockPin,
+            PixelWatch3Driver.VibratorBusPinFunction,
+            [vibrator]);
+        GeniI2cBoard vibratorBoard = new(
+            PixelWatch3Driver.VibratorBusEngine,
+            PixelWatch3Driver.VibratorBusDataPin,
+            PixelWatch3Driver.VibratorBusClockPin,
+            PixelWatch3Driver.VibratorBusPinFunction,
+            [new I2cDevice(Cs40l26.Address, [Cs40l26Driver.Compatible])],
+            new BenchRegisters(vibratorEngine, vibratorClocks, pins))
+        {
+            Topic = DriverTrace.Vibrator,
+        };
+
         SpmiArbiterBoard power = new(
             PixelWatch3Driver.PowerBusEnvironment,
-            [new SpmiDevice(PixelWatch3Driver.PowerChipLines, [Pm5100LinesDriver.Compatible])],
-            new SpmiArbiterModel(ledger, new PowerChipModel(ledger), PixelWatch3Driver.PowerBusEnvironment, lines));
+            [new SpmiDevice(PixelWatch3Driver.PowerChip, [Pm5100Driver.Compatible]), new SpmiDevice(PixelWatch3Driver.PowerChipLines, [Pm5100LinesDriver.Compatible])],
+            new SpmiArbiterModel(ledger, chip, PixelWatch3Driver.PowerBusEnvironment, lines))
+        {
+            Writable = PixelWatch3Driver.PowerBusWritable,
+        };
         binding.PublishChild(new PlatformIdentity($"spmi@{PixelWatch3Driver.PowerBusBase:x}", [SpmiArbiterDriver.Compatible]), [], [], power);
 
         RpmBoard rpm = new(PixelWatch3Supplies.All, new RpmModel(ledger, lines, PixelWatch3Supplies.All));
         binding.PublishChild(new PlatformIdentity($"rpm@{PixelWatch3Driver.RpmMemoryBase:x}", [RpmDriver.Compatible]), [], [], rpm);
 
         // No memory window: the bus's driver takes its registers from the board's bench.
-        SimpleBus buses = new(new SimpleBus.Device(new PlatformIdentity($"i2c@{PixelWatch3Driver.TouchBusBase:x}", [GeniI2cDriver.Compatible]), [], board));
+        SimpleBus buses = new(
+            new SimpleBus.Device(new PlatformIdentity($"i2c@{PixelWatch3Driver.TouchBusBase:x}", [GeniI2cDriver.Compatible]), [], board),
+            new SimpleBus.Device(new PlatformIdentity($"i2c@{PixelWatch3Driver.VibratorBusBase:x}", [GeniI2cDriver.Compatible]), [], vibratorBoard));
         binding.PublishChild(new PlatformIdentity(PixelWatch3Driver.BusesAddress, [SimpleBusDriver.Compatible]), [], [], buses);
         return ProbeResult.Bound;
     }

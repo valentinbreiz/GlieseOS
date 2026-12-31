@@ -9,7 +9,7 @@ using GlieseOS.Drivers.Spmi;
 
 namespace GlieseOS.Tests;
 
-/// <summary>The voltages the kernel asks for, the crown's laser and the WiFi chip's bus: the line to the RPM, the requests, and what the power chip says of its lines.</summary>
+/// <summary>The voltages the kernel asks for, the crown's laser, the vibrator's chip and the WiFi chip's bus: the line to the RPM, the requests, and what the power chip says of its lines.</summary>
 internal static class SupplyChecks
 {
     private const uint Out = 0x1200;
@@ -49,7 +49,7 @@ internal static class SupplyChecks
     private static void LetGoOf()
     {
         Check.Case("An RPM that lets go of the lines nobody asks for");
-        Check.Equal("28 3000|17 1800", string.Join('|', Array.ConvertAll(PixelWatch3Supplies.All, static supply => $"{supply.Line} {supply.Millivolts}")), "the watch's two voltages, the WiFi's last");
+        Check.Equal("28 3000|19 1800|17 1800", string.Join('|', Array.ConvertAll(PixelWatch3Supplies.All, static supply => $"{supply.Line} {supply.Millivolts}")), "the watch's three voltages, the WiFi's last");
         Rig rig = new();
         Pm5100Lines lines = new(new SpmiAccess(rig.Arbiter, 1));
         rig.Rpm.LetsGoOfLines = true;

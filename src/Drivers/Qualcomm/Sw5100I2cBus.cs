@@ -20,7 +20,7 @@ internal sealed class Sw5100I2cBus
     /// <param name="board">Which pins the bus is on.</param>
     public Sw5100I2cBus(IRegisters engine, IRegisters clocks, IRegisters pins, GeniI2cBoard board, IDelay delay, IDriverLog log)
     {
-        _clocks = new Sw5100QupClocks(clocks, delay, log);
+        _clocks = new Sw5100QupClocks(clocks, board.Engine, delay, log);
         _pins = new Sw5100Pins(pins);
         _master = new GeniI2cMaster(engine, delay, log);
         _board = board;

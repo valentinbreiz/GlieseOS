@@ -7,6 +7,7 @@ using Cosmos.Kernel.System.Diagnostics;
 using Cosmos.Kernel.System.Timers;
 using GlieseOS.Apps;
 using GlieseOS.Drivers;
+using GlieseOS.Drivers.Haptics;
 using GlieseOS.Drivers.Machine;
 using GlieseOS.Drivers.Power;
 using GlieseOS.Drivers.Qualcomm;
@@ -83,6 +84,7 @@ internal static class DiagnosticsReport
         Part(report, "battery", WriteBattery);
         Part(report, "touch", WriteTouch);
         Part(report, "crown", WriteCrown);
+        Part(report, "vibrator", WriteVibrator);
         Part(report, "wifi chip", WriteChip);
         Part(report, "radio", WriteRadio);
         Part(report, "join", WriteJoin);
@@ -96,6 +98,7 @@ internal static class DiagnosticsReport
         Part(report, "start: touch", static text => WriteStages(text, DriverTrace.Touch));
         Part(report, "start: supplies", static text => WriteStages(text, DriverTrace.Supplies));
         Part(report, "start: crown", static text => WriteStages(text, DriverTrace.Crown));
+        Part(report, "start: vibrator", static text => WriteStages(text, DriverTrace.Vibrator));
         Part(report, "start: wifi", static text => WriteStages(text, DriverTrace.Wifi));
         Line(report, string.Empty);
         Line(report, End);
@@ -223,7 +226,7 @@ internal static class DiagnosticsReport
             Line(report, "power chip not read");
         }
 
-        Line(report, $"bus: version {bus.VersionNumber:X}, {bus.Channels} channels, {bus.Peripherals} peripherals");
+        Line(report, $"bus: version {bus.VersionNumber:X}, {bus.Channels} channels, {bus.Peripherals} peripherals, {bus.Writes} writes");
         Line(report, $"reads: {bus.Reads}, {bus.Failures} lost{(bus.Failures == 0 ? string.Empty : $", last {bus.LastFailure} at {bus.LastFailedAddress:X4}")}");
     }
 
@@ -297,6 +300,21 @@ internal static class DiagnosticsReport
         }
 
         Line(report, StateOf<Pm5100>() is { HasCrownKey: true } ? $"key: {(Crown.IsPressed ? "down" : "up")}, pressed {Crown.Presses} times, {Crown.Failures} looks lost" : "no key");
+    }
+
+    /// <summary>The vibrator as the kernel's loop left it: nothing is asked of its chip here.</summary>
+    private static void WriteVibrator(StringBuilder report)
+    {
+        if (VibratorMotor.Current is not VibratorMotor motor)
+        {
+            Line(report, "no vibrator");
+            return;
+        }
+
+        Cs40l26 chip = motor.Chip;
+        Line(report, $"chip: {chip.Kind:X} revision {chip.Revision:X}, {(chip.IsAwake ? "awake" : "asleep")}");
+        Line(report, $"vibrations: {motor.Vibrations}, {motor.LeftOut} light ones left out, {motor.Failures} failed");
+        Line(report, $"faults: {chip.FaultsSeen:X}, started again {chip.Restarts} times{(chip.Problem.Length == 0 ? string.Empty : $", last problem: {chip.Problem}")}");
     }
 
     private static void WriteChip(StringBuilder report)

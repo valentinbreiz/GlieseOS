@@ -6,7 +6,8 @@ namespace GlieseOS.Drivers.Power;
 
 /// <summary>
 /// The driver of the watch's power chip, over Cosmos's driver kit: it checks what the chip is
-/// and leaves it on its node (<see cref="Pm5100"/>), for whoever wants the battery to read.
+/// and leaves it on its node (<see cref="Pm5100"/>), for whoever wants the battery to read, and
+/// its pin for the driver of the vibrator's chip (<see cref="Pm5100Pin"/>).
 /// <see cref="Probe"/> runs in thread context.
 /// </summary>
 [Driver]
@@ -14,6 +15,9 @@ internal sealed class Pm5100Driver : Driver
 {
     /// <summary>The string that names the chip. The watch's own device tree says "qcom,spmi-pmic", which any of its maker's chips would match.</summary>
     public const string Compatible = "qcom,pm5100";
+
+    /// <summary>The pin the vibrator's chip runs by. It is written to only where the machine's description lets it be.</summary>
+    private const byte VibratorPin = 13;
 
     private readonly DeviceMatch[] _matches = [SpmiMatch.Compatible(Compatible)];
 
@@ -41,6 +45,7 @@ internal sealed class Pm5100Driver : Driver
 
         binding.DriverState = chip;
         Pm5100.Use(chip);
+        Pm5100Pin.UseForVibrator(new Pm5100Pin(access, VibratorPin));
         return ProbeResult.Bound;
     }
 
@@ -50,6 +55,7 @@ internal sealed class Pm5100Driver : Driver
         if (ReferenceEquals(Pm5100.Current, binding.DriverState))
         {
             Pm5100.Use(null);
+            Pm5100Pin.UseForVibrator(null);
         }
     }
 }
