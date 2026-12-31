@@ -1,6 +1,6 @@
 # The phone's shell
 
-The shell is what the phone shows on its 720x1440 panel: a status bar, a navigation bar with Back and Home, and a home screen with the clock and a tile for each app over a wallpaper. A tile opens an app, which is a package: [How an app runs](app-architecture.md) has what happens then. The shell has two screens of its own, Home and the one [an alarm rings on](apps.md#clock).
+The shell is what the phone shows, drawn for the 720x1440 panel of [its virtual machine](fairphone.md#the-virtual-machine): a status bar, a navigation bar with Back and Home, and a home screen with the clock and a tile for each app over a wallpaper. A tile opens an app, which is a package: [How an app runs](app-architecture.md) has what happens then. The shell has two screens of its own, Home and the one [an alarm rings on](apps.md#clock).
 
 ## The components
 
@@ -21,7 +21,7 @@ The device's main button held for 0.8 s opens a menu over whatever is shown, on 
 | | The main button | In a virtual machine |
 |---|---|---|
 | Watch | [the crown](crown.md) | the mouse's middle button |
-| Phone | the power key, which [has no driver yet](pinephone.md#what-the-real-phone-needs) | the mouse's middle button |
+| Phone | the power key, which [has no driver yet](fairphone.md#what-the-real-phone-needs) | the mouse's middle button |
 
 The menu is one class and one layout for both (`src/Shell/PowerMenu.cs`, `Resources/Power.xml`). Nothing has to be saved first: a file is on the disk by the time what wrote it goes on.
 

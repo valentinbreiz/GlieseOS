@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Boots GlieseOS headless in the PinePhone VM, drives it and takes screenshots.
+"""Boots GlieseOS headless in the phone's VM, drives it and takes screenshots.
 
     scripts/vm-drive.py --out DIR [--emmc PATH] [--offline] [--wait-for TEXT] [--boot-timeout S] STEP...
 

@@ -46,7 +46,7 @@ A device with no disk keeps its files in memory, up to 32 MB: that is the watch,
 
 ### The phone
 
-[The PinePhone](pinephone.md) has what the virtual machine reproduces of the phone. QEMU opens two windows: the tall one is the phone's panel, the other is the firmware's framebuffer, where the boot log is drawn. Click the panel to give it the mouse, and press Ctrl+Alt+G to take it back. The kernel log is on the terminal.
+[The Fairphone](fairphone.md#the-virtual-machine) has how the virtual machine compares with the phone. QEMU opens two windows: the tall one is the phone's panel, the other is the firmware's framebuffer, where the boot log is drawn. Click the panel to give it the mouse, and press Ctrl+Alt+G to take it back. The kernel log is on the terminal.
 
 The mouse stands in for the finger: the pointer is where the finger is, a click is a tap. Its middle button is the phone's power key, which [opens a menu](shell.md#restart-and-shut-down) once it is held. Escape is Back.
 

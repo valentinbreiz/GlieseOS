@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Boots the GlieseOS ISO in a QEMU virtual machine sized like the
-# PinePhone Beta Edition with Convergence Package (docs/pinephone.md).
+# PinePhone, which GlieseOS aimed at before the Fairphone (docs/fairphone.md).
 #
 #   scripts/run-pinephone.sh [--headless] [--offline] [--iso PATH] [--emmc PATH] [--serial SPEC] [-- extra QEMU args]
 #
