@@ -6,7 +6,8 @@ namespace GlieseOS.Shell;
 
 /// <summary>
 /// What a device asks over everything else once its main button was held
-/// (<see cref="MainButton"/>): to restart, to shut down, or nothing. A shell puts it on its panel.
+/// (<see cref="MainButton"/>): to restart, to shut down, or nothing. A shell puts it on its panel,
+/// and the vibrator says it is there.
 /// </summary>
 internal sealed class PowerMenu
 {
@@ -27,6 +28,7 @@ internal sealed class PowerMenu
         Host.On("shutDown", OnShutDown);
         _dialog = Host.Find("menu");
         _dialog.Visible = true;
+        Vibrator.Knock();
     }
 
     private void OnRestart()

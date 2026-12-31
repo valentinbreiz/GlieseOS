@@ -10,10 +10,10 @@ namespace GlieseOS.Drivers.Qualcomm;
 /// arbiter says of itself (<see cref="SpmiArbiter"/>) and publishes each device the machine
 /// has on the bus as a child node, for the device's own driver to bind.
 /// <para>
-/// Its node has three memory windows, in this order: the arbiter's core, the channels that
-/// observe and the configuration. The window of the channels that write is not among them. Its
-/// access object is the machine's <see cref="SpmiArbiterBoard"/>. <see cref="Probe"/> runs in
-/// thread context.
+/// Its node has four memory windows, in this order: the arbiter's core, the channels that
+/// observe, the configuration and the channels that write. Its access object is the machine's
+/// <see cref="SpmiArbiterBoard"/>, which names the few peripherals that are written to.
+/// <see cref="Probe"/> runs in thread context.
 /// </para>
 /// </summary>
 [Driver]
@@ -46,7 +46,11 @@ internal sealed class SpmiArbiterDriver : Driver
             KitRegisters.Open(binding, SpmiArbiter.ConfigurationResource, board.Bench),
             board.Environment,
             host,
-            host);
+            host)
+        {
+            Writers = KitRegisters.Open(binding, SpmiArbiter.WritersResource, board.Bench),
+            Writable = board.Writable,
+        };
 
         string? failure = arbiter.Start();
         if (failure is not null)

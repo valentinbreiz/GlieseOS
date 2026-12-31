@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The drivers of the touchscreen and of the crown's sensor run on Linux against a model of the watch's hardware:
+  <!-- The drivers of the touchscreen, of the crown's sensor and of the vibrator run on Linux against a model of the watch's hardware:
        "dotnet run" from this folder; the exit code is 0 when every check passes.
        It compiles the files of the kernel that talk to hardware through IRegisters, and the
        models of src/Drivers/Bench/Models. What needs Cosmos's driver kit (the Driver classes,
@@ -21,6 +21,7 @@
     <Compile Include="..\..\src\Drivers\IRegisterProvider.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\I2c\I2cStatus.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\I2c\II2cController.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\I2c\I2cAccess.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\I2c\I2cDevice.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Qualcomm\PinPull.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Qualcomm\Sw5100Pins.cs" Link="Drivers\%(Filename)%(Extension)" />
@@ -33,6 +34,11 @@
     <Compile Include="..\..\src\Drivers\Touch\Nt38350.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Rotary\Pat9126.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Rotary\RotarySensor.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\DriverTrace.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Haptics\Vibration.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Haptics\Cs40l26.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Haptics\VibratorMotor.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Power\Pm5100Pin.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Rpm\RpmSupply.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Rpm\RpmQueue.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Rpm\RpmLink.cs" Link="Drivers\%(Filename)%(Extension)" />

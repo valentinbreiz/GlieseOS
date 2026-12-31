@@ -5,8 +5,9 @@ namespace GlieseOS.Drivers.Qualcomm;
 
 /// <summary>
 /// The arbiter in front of the SW5100's SPMI bus, which its processors share to reach the
-/// power chip. This reads and does nothing else: the only register it writes is the command
-/// of the channels that observe, which take no command but a read.
+/// power chip. Reads go through the channels that observe, which take no command but a read.
+/// Writes go through channels of their own, a register at a time, and only for the peripherals
+/// the machine names (<see cref="Writable"/>) that the arbiter says are this processor's.
 /// <para>
 /// The arbiter has a channel for each peripheral of the devices on the bus, and its table says
 /// which. A peripheral may have several, one for each processor that may write to it: the one
@@ -21,6 +22,7 @@ internal sealed class SpmiArbiter : ISpmiBus
     public const int CoreResource = 0;
     public const int ChannelsResource = 1;
     public const int ConfigurationResource = 2;
+    public const int WritersResource = 3;
 
     // The core's registers.
     private const uint Version = 0x0000;
@@ -47,13 +49,18 @@ internal sealed class SpmiArbiter : ISpmiBus
     private const uint EnvironmentBytes = 0x10000;
     private const uint ChannelBytes = 0x80;
 
+    /// <summary>The place of a channel among those that write.</summary>
+    private const uint WriterBytes = 0x10000;
+
     // A channel's registers.
     private const uint Command = 0x00;
     private const uint Status = 0x08;
+    private const uint FirstWritten = 0x10;
     private const uint FirstData = 0x18;
     private const uint SecondData = 0x1C;
 
-    /// <summary>The command that reads registers at an address of sixteen bits, and the places of its register and of its count of bytes less one.</summary>
+    /// <summary>The commands that write and read registers at an address of sixteen bits, and the places of its register and of its count of bytes less one.</summary>
+    private const uint WriteLong = 0;
     private const uint ReadLong = 1;
     private const int OperationShift = 27;
     private const int RegisterShift = 4;
@@ -63,7 +70,7 @@ internal sealed class SpmiArbiter : ISpmiBus
     private const uint StatusDenied = 1u << 2;
     private const uint StatusDropped = 1u << 3;
 
-    /// <summary>How long a read may take, looked at each microsecond.</summary>
+    /// <summary>How long a command may take, looked at each microsecond.</summary>
     private const int MostMicroseconds = 1000;
 
     private const uint RegisterBytes = 4;
@@ -80,6 +87,9 @@ internal sealed class SpmiArbiter : ISpmiBus
     /// <summary>The channel of each peripheral, by a device's number then a peripheral's.</summary>
     private readonly short[] _channelOf = new short[PeripheralMask + 1];
 
+    /// <summary>Whether that channel is this processor's, which is the one that may write to the peripheral.</summary>
+    private readonly bool[] _isOwn = new bool[PeripheralMask + 1];
+
     /// <param name="core">The arbiter's core registers, which name it and hold the table of its channels.</param>
     /// <param name="channels">The channels that observe.</param>
     /// <param name="configuration">The arbiter's configuration, which says who owns a channel.</param>
@@ -95,12 +105,21 @@ internal sealed class SpmiArbiter : ISpmiBus
         _channelOf.AsSpan().Fill(NoChannel);
     }
 
+    /// <summary>The channels that write, null for a bus that is only read.</summary>
+    public IRegisters? Writers { get; init; }
+
+    /// <summary>The peripherals that may be written to, a device's number then a peripheral's.</summary>
+    public ushort[] Writable { get; init; } = [];
+
     /// <summary>What the arbiter says it is, and how many channels and peripherals it has.</summary>
     public uint VersionNumber { get; private set; }
     public uint Channels { get; private set; }
     public int Peripherals { get; private set; }
 
-    /// <summary>The reads asked of the bus, those that did not end well, and how the last of these ended and where.</summary>
+    /// <summary>The registers written since the start.</summary>
+    public int Writes { get; private set; }
+
+    /// <summary>The reads asked of the bus, the transfers that did not end well, and how the last of these ended and where.</summary>
     public int Reads { get; private set; }
     public int Failures { get; private set; }
     public SpmiStatus LastFailure { get; private set; }
@@ -138,10 +157,12 @@ internal sealed class SpmiArbiter : ISpmiBus
             {
                 Peripherals++;
                 _channelOf[peripheral] = (short)channel;
+                _isOwn[peripheral] = owner == _environment;
             }
             else if (owner == _environment)
             {
                 _channelOf[peripheral] = (short)channel;
+                _isOwn[peripheral] = true;
             }
         }
 
@@ -159,7 +180,23 @@ internal sealed class SpmiArbiter : ISpmiBus
         ArgumentOutOfRangeException.ThrowIfGreaterThan(register + read.Length, ISpmiBus.PeripheralBytes, nameof(address));
 
         Reads++;
-        SpmiStatus status = Ask((slave * ISpmiBus.PeripheralBytes) + (address / ISpmiBus.PeripheralBytes), register, read);
+        return Counted(address, Ask(PeripheralAt(slave, address), register, read));
+    }
+
+    /// <inheritdoc/>
+    public SpmiStatus Write(byte slave, ushort address, byte value)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(slave, MostSlaves);
+        return Counted(address, Tell(PeripheralAt(slave, address), address % ISpmiBus.PeripheralBytes, value));
+    }
+
+    private static int PeripheralAt(byte slave, ushort address)
+    {
+        return (slave * ISpmiBus.PeripheralBytes) + (address / ISpmiBus.PeripheralBytes);
+    }
+
+    private SpmiStatus Counted(ushort address, SpmiStatus status)
+    {
         if (status != SpmiStatus.Done)
         {
             Failures++;
@@ -168,6 +205,32 @@ internal sealed class SpmiArbiter : ISpmiBus
         }
 
         return status;
+    }
+
+    private SpmiStatus Tell(int peripheral, int register, byte value)
+    {
+        if (Writers is not IRegisters writers || Array.IndexOf(Writable, (ushort)peripheral) < 0)
+        {
+            return SpmiStatus.Denied;
+        }
+
+        int channel = _channelOf[peripheral];
+        if (channel == NoChannel)
+        {
+            return SpmiStatus.NoPeripheral;
+        }
+
+        // Another processor's channel is that processor's to write on.
+        if (!_isOwn[peripheral])
+        {
+            return SpmiStatus.Denied;
+        }
+
+        Writes++;
+        uint at = (uint)channel * WriterBytes;
+        writers.Write32(at + FirstWritten, value);
+        writers.Write32(at + Command, (WriteLong << OperationShift) | ((uint)register << RegisterShift));
+        return WaitFor(writers, at + Status);
     }
 
     private SpmiStatus Ask(int peripheral, int register, Span<byte> read)
@@ -180,7 +243,7 @@ internal sealed class SpmiArbiter : ISpmiBus
 
         uint at = (_environment * EnvironmentBytes) + ((uint)channel * ChannelBytes);
         _channels.Write32(at + Command, (ReadLong << OperationShift) | ((uint)register << RegisterShift) | (uint)(read.Length - 1));
-        SpmiStatus status = WaitFor(at + Status);
+        SpmiStatus status = WaitFor(_channels, at + Status);
         if (status != SpmiStatus.Done)
         {
             return status;
@@ -202,11 +265,11 @@ internal sealed class SpmiArbiter : ISpmiBus
         return SpmiStatus.Done;
     }
 
-    private SpmiStatus WaitFor(uint statusRegister)
+    private SpmiStatus WaitFor(IRegisters channels, uint statusRegister)
     {
         for (int waited = 0; waited < MostMicroseconds; waited++)
         {
-            uint status = _channels.Read32(statusRegister);
+            uint status = channels.Read32(statusRegister);
             if ((status & StatusDone) != 0)
             {
                 return (status & StatusDenied) != 0 ? SpmiStatus.Denied

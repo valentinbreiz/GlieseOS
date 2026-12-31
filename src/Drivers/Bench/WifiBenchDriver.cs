@@ -200,7 +200,10 @@ internal sealed class WifiBenchDriver : Driver
         SpmiArbiterBoard power = new(
             PixelWatch3Driver.PowerBusEnvironment,
             [new SpmiDevice(PixelWatch3Driver.PowerChip, [Pm5100Driver.Compatible]), new SpmiDevice(PixelWatch3Driver.PowerChipLines, [Pm5100LinesDriver.Compatible])],
-            new SpmiArbiterModel(ledger, new PowerChipModel(ledger), PixelWatch3Driver.PowerBusEnvironment, lines));
+            new SpmiArbiterModel(ledger, new PowerChipModel(ledger), PixelWatch3Driver.PowerBusEnvironment, lines))
+        {
+            Writable = PixelWatch3Driver.PowerBusWritable,
+        };
         binding.PublishChild(new PlatformIdentity($"spmi@{PixelWatch3Driver.PowerBusBase:x}", [SpmiArbiterDriver.Compatible]), [], [], power);
 
         // An RPM that lets go of what is not asked for: the chip is there only if its bus's

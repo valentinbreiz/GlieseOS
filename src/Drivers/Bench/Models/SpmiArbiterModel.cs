@@ -6,9 +6,10 @@ namespace GlieseOS.Drivers.Bench.Models;
 
 /// <summary>
 /// A model of the arbiter of the SW5100's SPMI bus, of its fifth version, with the power chip
-/// behind it. Its registers are the three blocks of the bus's node. It holds a driver to
-/// reading: the core and the configuration take no write, and the channels take one command
-/// only, the one that reads, in the processor's own part of them.
+/// behind it. Its registers are the four blocks of the bus's node. It holds a driver to little:
+/// the core and the configuration take no write, the channels that observe take one command
+/// only, the one that reads, in the processor's own part of them, and those that write take one
+/// byte, on a channel of the processor's own.
 /// <para>
 /// Each peripheral has three channels, each another processor's, and the second is the one of
 /// the processor the driver runs on: a driver that takes the first or the last is seen.
@@ -31,8 +32,10 @@ internal sealed class SpmiArbiterModel : IRegisterProvider
     // A processor's part of the channels, a channel, and its registers.
     private const uint EnvironmentBytes = 0x10000;
     private const uint ChannelBytes = 0x80;
+    private const uint WriterBytes = 0x10000;
     private const uint CommandRegister = 0x00;
     private const uint StatusRegister = 0x08;
+    private const uint WrittenRegister = 0x10;
     private const uint FirstDataRegister = 0x18;
     private const uint SecondDataRegister = 0x1C;
 
@@ -63,6 +66,10 @@ internal sealed class SpmiArbiterModel : IRegisterProvider
     private readonly List<uint> _owners = [];
 
     private uint _asked = uint.MaxValue;
+    private uint _told = uint.MaxValue;
+    private uint _toldAnswer;
+    private uint _toldValue;
+    private uint _toldValueAt = uint.MaxValue;
     private uint _answer;
     private ulong _data;
     private int _looks;
@@ -106,6 +113,9 @@ internal sealed class SpmiArbiterModel : IRegisterProvider
 
     /// <summary>The commands the arbiter was given, and how many times any of its registers was read or written.</summary>
     public List<uint> Commands { get; } = [];
+
+    /// <summary>What was written, an address and a value each.</summary>
+    public List<string> Written { get; } = [];
     public int Accesses { get; private set; }
 
     /// <summary>Makes a channel another peripheral's, 0 for nothing's.</summary>
@@ -142,6 +152,8 @@ internal sealed class SpmiArbiterModel : IRegisterProvider
                 return OtherOwnerBits | (channel < _owners.Count ? _owners[channel] : 0);
             case SpmiArbiter.ChannelsResource when offset == _asked + StatusRegister:
                 return NeverDone || _looks++ < LooksACommand ? 0 : _answer;
+            case SpmiArbiter.WritersResource when offset == _told + StatusRegister:
+                return NeverDone || _looks++ < LooksACommand ? 0 : _toldAnswer;
             case SpmiArbiter.ChannelsResource when offset == _asked + FirstDataRegister:
                 return (uint)_data;
             case SpmiArbiter.ChannelsResource when offset == _asked + SecondDataRegister:
@@ -155,6 +167,12 @@ internal sealed class SpmiArbiterModel : IRegisterProvider
     private void Write(int block, uint offset, uint value)
     {
         Accesses++;
+        if (block == SpmiArbiter.WritersResource)
+        {
+            WriteRegister(offset / WriterBytes, offset % WriterBytes, value);
+            return;
+        }
+
         uint channel = offset % EnvironmentBytes / ChannelBytes;
         if (block != SpmiArbiter.ChannelsResource || offset / EnvironmentBytes != _environment || offset % ChannelBytes != CommandRegister
             || channel >= _peripherals.Count || _peripherals[(int)channel] == 0)
@@ -185,13 +203,7 @@ internal sealed class SpmiArbiterModel : IRegisterProvider
         SpmiStatus status = lines is not null ? lines.Refusals.GetValueOrDefault(address, SpmiStatus.Done)
             : peripheral >= SecondHalf ? SpmiStatus.Failed
             : _chip.Refusals.GetValueOrDefault(address, SpmiStatus.Done);
-        _answer = status switch
-        {
-            SpmiStatus.Denied => Done | Denied,
-            SpmiStatus.Failed => Done | Failed,
-            SpmiStatus.Dropped => Done | Dropped,
-            _ => Done,
-        };
+        _answer = AnswerOf(status);
         _data = 0;
         for (int i = 0; i < ISpmiBus.MostBytes; i++)
         {
@@ -199,6 +211,52 @@ internal sealed class SpmiArbiterModel : IRegisterProvider
             ulong read = status == SpmiStatus.Done && i < bytes ? lines?.Read(at) ?? _chip.Read(at) : Stale;
             _data |= read << (8 * i);
         }
+    }
+
+    private void WriteRegister(uint channel, uint register, uint value)
+    {
+        ushort peripheral = channel < _peripherals.Count ? _peripherals[(int)channel] : (ushort)0;
+        if (peripheral == 0 || _owners[(int)channel] != _environment)
+        {
+            _ledger.Violation($"arbiter: write on channel {channel}, which is not this processor's");
+            return;
+        }
+
+        if (register == WrittenRegister)
+        {
+            _toldValue = value;
+            _toldValueAt = channel;
+            return;
+        }
+
+        if (register != CommandRegister || _toldValueAt != channel || (value & ~0xFF0u) != 0)
+        {
+            _ledger.Violation($"arbiter: write of 0x{value:X} to 0x{register:X} of channel {channel}, which writes no byte");
+            return;
+        }
+
+        _told = channel * WriterBytes;
+        _toldValueAt = uint.MaxValue;
+        _looks = 0;
+        ushort address = (ushort)(((uint)peripheral << 8) | (value >> 4));
+        SpmiStatus status = peripheral >= SecondHalf ? SpmiStatus.Failed : _chip.WriteRefusals.GetValueOrDefault(address, SpmiStatus.Done);
+        _toldAnswer = AnswerOf(status);
+        if (status == SpmiStatus.Done)
+        {
+            Written.Add($"{address:X4} {_toldValue:X2}");
+            _chip.Write(address, (byte)_toldValue);
+        }
+    }
+
+    private static uint AnswerOf(SpmiStatus status)
+    {
+        return status switch
+        {
+            SpmiStatus.Denied => Done | Denied,
+            SpmiStatus.Failed => Done | Failed,
+            SpmiStatus.Dropped => Done | Dropped,
+            _ => Done,
+        };
     }
 
     /// <summary>The line of a table a register is, when it is one.</summary>

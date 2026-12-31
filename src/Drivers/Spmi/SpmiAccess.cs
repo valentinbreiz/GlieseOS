@@ -21,4 +21,10 @@ internal sealed class SpmiAccess
     {
         return _bus.Read(_slave, address, read);
     }
+
+    /// <summary>Writes a register, where <see cref="ISpmiBus.Write"/> lets it be written.</summary>
+    public SpmiStatus Write(ushort address, byte value)
+    {
+        return _bus.Write(_slave, address, value);
+    }
 }

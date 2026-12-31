@@ -3,6 +3,7 @@ using Cosmos.Kernel.HAL.DriverKit;
 using Cosmos.Kernel.HAL.DriverKit.Buses.Platform;
 using Cosmos.Kernel.HAL.DriverKit.Buses.Synthetic;
 using Cosmos.Kernel.HAL.DriverKit.Resources;
+using GlieseOS.Drivers.Haptics;
 using GlieseOS.Drivers.I2c;
 using GlieseOS.Drivers.Power;
 using GlieseOS.Drivers.Qualcomm;
@@ -39,12 +40,18 @@ internal sealed class PixelWatch3Driver : Driver
     /// <summary>Serial engine 1 of the SoC's first QUP wrapper, the I2C bus of the touch controller and of the crown's sensor.</summary>
     public const ulong TouchBusBase = 0x04A84000;
     private const ulong TouchBusLength = 0x4000;
+    public const uint TouchBusEngine = 1;
+
+    /// <summary>Serial engine 0 of the same wrapper, the I2C bus of the vibrator's chip, which is alone on it.</summary>
+    public const ulong VibratorBusBase = 0x04A80000;
+    private const ulong VibratorBusLength = 0x4000;
+    public const uint VibratorBusEngine = 0;
 
     /// <summary>The SoC's clock controller, up to the processor's vote registers.</summary>
     private const ulong ClockControllerBase = 0x01400000;
     private const ulong ClockControllerLength = 0x80000;
 
-    /// <summary>The SoC's pin controller: its first sixteen pins, which hold the bus's two.</summary>
+    /// <summary>The SoC's pin controller: its first sixteen pins, which hold the two of each of these buses.</summary>
     private const ulong PinControllerBase = 0x00500000;
     private const ulong PinControllerLength = 0x10000;
 
@@ -52,6 +59,11 @@ internal sealed class PixelWatch3Driver : Driver
     public const uint TouchBusDataPin = 10;
     public const uint TouchBusClockPin = 11;
     public const uint TouchBusPinFunction = 1;
+
+    /// <summary>Those of the vibrator's bus.</summary>
+    public const uint VibratorBusDataPin = 4;
+    public const uint VibratorBusClockPin = 5;
+    public const uint VibratorBusPinFunction = 1;
 
     /// <summary>The SoC's second SD controller, the bus of the WiFi chip.</summary>
     public const ulong WifiBusBase = 0x04784000;
@@ -72,8 +84,8 @@ internal sealed class PixelWatch3Driver : Driver
 
     /// <summary>
     /// The arbiter of the SoC's SPMI bus, the bus of the power chip: its core, the channels
-    /// that observe as far as those of the processor go, and its configuration as far as the
-    /// table of who owns a channel. The channels that write, at 0x01E00000, are left out.
+    /// that observe as far as those of the processor go, its configuration as far as the table
+    /// of who owns a channel, and the channels that write, 64 KiB for each of 512.
     /// </summary>
     public const ulong PowerBusBase = 0x01C40000;
     private const ulong PowerBusLength = 0x1100;
@@ -81,11 +93,16 @@ internal sealed class PixelWatch3Driver : Driver
     private const ulong PowerBusChannelsLength = 0x10000;
     private const ulong PowerBusConfigurationBase = 0x01C0A000;
     private const ulong PowerBusConfigurationLength = 0x1000;
+    private const ulong PowerBusWritersBase = 0x01E00000;
+    private const ulong PowerBusWritersLength = 0x2000000;
 
     /// <summary>The number that arbiter knows the processor by, and those of the power chip's two halves on the bus: the second has its low-dropout lines.</summary>
     public const uint PowerBusEnvironment = 0;
     public const byte PowerChip = 0;
     public const byte PowerChipLines = 1;
+
+    /// <summary>The power chip's peripherals the kernel writes to: pin 13, which lets the vibrator's chip run, and no other.</summary>
+    public static ushort[] PowerBusWritable => [0x094];
 
     /// <summary>The memory the processor shares with the RPM, and the register it rings at the RPM's door with.</summary>
     public const ulong RpmMemoryBase = 0x045F0000;
@@ -127,19 +144,20 @@ internal sealed class PixelWatch3Driver : Driver
     /// </summary>
     public override ProbeResult Probe(DeviceBinding binding)
     {
-        // The resources in the order SpmiArbiterDriver reads them: the core, the channels, the configuration.
+        // The resources in the order SpmiArbiterDriver reads them: the core, the channels, the configuration, the channels that write.
         DeviceResource[] powerResources =
         [
             DeviceResource.MemoryWindow(PowerBusBase, PowerBusLength),
             DeviceResource.MemoryWindow(PowerBusChannelsBase, PowerBusChannelsLength),
             DeviceResource.MemoryWindow(PowerBusConfigurationBase, PowerBusConfigurationLength),
+            DeviceResource.MemoryWindow(PowerBusWritersBase, PowerBusWritersLength),
         ];
         SpmiDevice[] powerDevices =
         [
             new SpmiDevice(PowerChip, [Pm5100Driver.Compatible]),
             new SpmiDevice(PowerChipLines, [Pm5100LinesDriver.Compatible]),
         ];
-        SpmiArbiterBoard power = new(PowerBusEnvironment, powerDevices, bench: null);
+        SpmiArbiterBoard power = new(PowerBusEnvironment, powerDevices, bench: null) { Writable = PowerBusWritable };
         binding.PublishChild(new PlatformIdentity($"spmi@{PowerBusBase:x}", [SpmiArbiterDriver.Compatible]), powerResources, [], power);
 
         // The resources in the order RpmDriver reads them: the shared memory, the doorbell.
@@ -163,7 +181,19 @@ internal sealed class PixelWatch3Driver : Driver
             new I2cDevice(Nt38350.ChipAddress, [Nt38350Driver.Compatible]),
             new I2cDevice(Pat9126.Address, [Pat9126Driver.Compatible]),
         ];
-        GeniI2cBoard board = new(TouchBusDataPin, TouchBusClockPin, TouchBusPinFunction, devices, bench: null);
+        GeniI2cBoard board = new(TouchBusEngine, TouchBusDataPin, TouchBusClockPin, TouchBusPinFunction, devices, bench: null);
+
+        // The same three, for the vibrator's.
+        DeviceResource[] vibratorResources =
+        [
+            DeviceResource.MemoryWindow(VibratorBusBase, VibratorBusLength),
+            DeviceResource.MemoryWindow(ClockControllerBase, ClockControllerLength),
+            DeviceResource.MemoryWindow(PinControllerBase, PinControllerLength),
+        ];
+        GeniI2cBoard vibrator = new(VibratorBusEngine, VibratorBusDataPin, VibratorBusClockPin, VibratorBusPinFunction, [new I2cDevice(Cs40l26.Address, [Cs40l26Driver.Compatible])], bench: null)
+        {
+            Topic = DriverTrace.Vibrator,
+        };
 
         // The resources in the order SdhciMsmDriver reads them: the controller, the clocks, the pins.
         DeviceResource[] wifiResources =
@@ -178,7 +208,8 @@ internal sealed class PixelWatch3Driver : Driver
         };
         SimpleBus buses = new(
             new SimpleBus.Device(new PlatformIdentity($"i2c@{TouchBusBase:x}", [GeniI2cDriver.Compatible]), resources, board),
-            new SimpleBus.Device(new PlatformIdentity($"sdhci@{WifiBusBase:x}", [SdhciMsmDriver.Compatible]), wifiResources, wifi));
+            new SimpleBus.Device(new PlatformIdentity($"sdhci@{WifiBusBase:x}", [SdhciMsmDriver.Compatible]), wifiResources, wifi),
+            new SimpleBus.Device(new PlatformIdentity($"i2c@{VibratorBusBase:x}", [GeniI2cDriver.Compatible]), vibratorResources, vibrator));
         binding.PublishChild(new PlatformIdentity(BusesAddress, [SimpleBusDriver.Compatible]), [], [], buses);
 
 #if INTERRUPT_PROBE

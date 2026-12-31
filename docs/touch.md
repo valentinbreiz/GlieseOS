@@ -30,6 +30,8 @@ synthetic:pixel-watch-3     PixelWatch3Driver   the machine: publishes its devic
   platform:i2c@4a84000      GeniI2cDriver       the I2C bus: clocks, pins, serial engine
     i2c:4a84000-62          Nt38350Driver       the touch controller: publishes a pointer
     i2c:4a84000-75          Pat9126Driver       the sensor of the crown (crown.md)
+  platform:i2c@4a80000      GeniI2cDriver       the second I2C bus, on an engine of its own
+    i2c:4a80000-43          Cs40l26Driver       the chip of the vibrator (vibrator.md)
 ```
 
 | Folder | What is in it |

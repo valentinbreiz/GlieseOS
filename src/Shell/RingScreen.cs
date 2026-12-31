@@ -1,13 +1,14 @@
 using Aura.UI.Screens;
 using GlieseOS.Apps;
+using GlieseOS.Hardware;
 using GlieseOS.Timekeeping;
 
 namespace GlieseOS.Shell;
 
 /// <summary>
 /// What a device shows over everything else while an alarm or the timer rings. The kernel has
-/// no driver for a speaker nor for a vibrator, so what rings is the panel: it goes from dark
-/// to the accent and back. It stays until it is answered.
+/// no driver for a speaker, so what rings is the panel, which goes from dark to the accent and
+/// back, and the vibrator with it on a device that has one. It stays until it is answered.
 /// </summary>
 internal sealed class RingScreen
 {
@@ -17,6 +18,9 @@ internal sealed class RingScreen
     private const long HalfPeriod = 500;
 
     private readonly long _start = Timekeeper.Milliseconds;
+
+    /// <summary>The flash the panel is in, counted from the first. The vibrator beats once in each.</summary>
+    private long _flash = -1;
 
     public AppHost Host { get; }
 
@@ -46,14 +50,21 @@ internal sealed class RingScreen
         Host.Find("later").Text = "+1 min";
     }
 
-    /// <summary>Lights the panel, or not. Call it once a pass.</summary>
+    /// <summary>Lights the panel, or not, and has the vibrator beat as it lights. Call it once a pass.</summary>
     public void Pass()
     {
-        Host.Screen.IsLit = (Timekeeper.Milliseconds - _start) / HalfPeriod % 2 == 0;
+        long halves = (Timekeeper.Milliseconds - _start) / HalfPeriod;
+        Host.Screen.IsLit = halves % 2 == 0;
+        if (Host.Screen.IsLit && halves / 2 != _flash)
+        {
+            _flash = halves / 2;
+            Vibrator.Ring();
+        }
     }
 
     private void OnStop()
     {
+        Vibrator.Stop();
         Timekeeper.Ringer.Stop();
         Host.Log("stopped");
         IsOver = true;
@@ -62,6 +73,7 @@ internal sealed class RingScreen
     /// <summary>The alarm is put off, and the timer has a minute more. Back is that too: a gesture made by mistake stops no alarm.</summary>
     private void OnLater()
     {
+        Vibrator.Stop();
         bool isTimer = Timekeeper.Ringer.Current?.Alarm is null;
         Timekeeper.Ringer.Snooze(Timekeeper.Milliseconds);
         if (isTimer)

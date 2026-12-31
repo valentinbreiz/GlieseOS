@@ -6,13 +6,14 @@ using GlieseOS.Drivers.Bench.Models;
 using GlieseOS.Drivers.Machine;
 using GlieseOS.Drivers.Rotary;
 using GlieseOS.Drivers.Touch;
+using GlieseOS.Timekeeping;
 
 namespace GlieseOS.Drivers.Bench;
 
 /// <summary>
 /// The bench's finger: the model of the touch controller with a script that touches it. Once
 /// the kernel's screen is up it taps the middle of the panel, then drags across it, then turns
-/// the crown, and says each step in the kernel's log, where the bench's runner reads it to take its screen dumps.
+/// the crown, holds it until the power menu is there, has a timer ring, and says each step in the kernel's log, where the bench's runner reads it to take its screen dumps.
 /// The script moves on when a report is read, so it runs on whichever thread reads them.
 /// </summary>
 internal sealed class ScriptedTouch : II2cSlave
@@ -23,7 +24,13 @@ internal sealed class ScriptedTouch : II2cSlave
     private const long DragAt = 9000;
     private const long DragLiftAt = 15000;
     private const long TurnAt = 17000;
-    private const long EndAt = 20000;
+    private const long HoldAt = 20000;
+    private const long LetGoAt = 21500;
+    private const long RingAt = 22500;
+    private const long EndAt = 28000;
+
+    /// <summary>The length of the timer that rings.</summary>
+    private const long TimerMilliseconds = 1000;
 
     /// <summary>How far the crown turns, a few steps at each report: some five notches.</summary>
     private const int TurnSteps = 100;
@@ -38,6 +45,8 @@ internal sealed class ScriptedTouch : II2cSlave
 
     private readonly TouchControllerModel _chip;
     private readonly CrownSensorModel _crown;
+    private readonly PowerChipModel _power;
+    private readonly VibratorChipModel _vibrator;
     private readonly BenchLedger _ledger;
 
     private long _armedAt;
@@ -45,10 +54,12 @@ internal sealed class ScriptedTouch : II2cSlave
     private bool _moved;
     private int _turned;
 
-    public ScriptedTouch(TouchControllerModel chip, CrownSensorModel crown, BenchLedger ledger)
+    public ScriptedTouch(TouchControllerModel chip, CrownSensorModel crown, PowerChipModel power, VibratorChipModel vibrator, BenchLedger ledger)
     {
         _chip = chip;
         _crown = crown;
+        _power = power;
+        _vibrator = vibrator;
         _ledger = ledger;
     }
 
@@ -136,8 +147,23 @@ internal sealed class ScriptedTouch : II2cSlave
                 _crown.Turn(TurnStepsAReport);
                 _turned += TurnStepsAReport;
                 break;
-            case 6 when now >= EndAt:
+            case 6 when now >= HoldAt:
+                _power.PressCrown(true);
                 _step = 7;
+                Say("hold");
+                break;
+            case 7 when now >= LetGoAt:
+                _power.PressCrown(false);
+                _step = 8;
+                Say("hold done");
+                break;
+            case 8 when now >= RingAt:
+                Timekeeper.Timer.Start(TimerMilliseconds, Timekeeper.Milliseconds);
+                _step = 9;
+                Say("ring");
+                break;
+            case 9 when now >= EndAt:
+                _step = 10;
                 Report();
                 break;
         }
@@ -161,6 +187,7 @@ internal sealed class ScriptedTouch : II2cSlave
         string read = screen is null ? "no touchscreen" : $"reports {screen.Reports}, lost {screen.Failures}, read by the {(screen.PolledByKernel ? "kernel's loop" : "kit")}";
         RotarySensor? sensor = RotarySensor.Current;
         Say(sensor is null ? "no crown" : $"crown: {sensor.Forward} steps forward, {sensor.Backward} back, lost {sensor.Failures}, light {sensor.Light}, settings refused {_crown.Refused.Count}");
+        Say($"vibrator: restarted {_vibrator.Restarts} times, slept {_vibrator.Sleeps}, vibrated {_vibrator.Played.Count}: {string.Join(", ", _vibrator.Played)}");
         Say($"end: {read}, violations {_ledger.Violations.Count}");
     }
 

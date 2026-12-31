@@ -1,17 +1,24 @@
+using System;
 using System.Collections.Generic;
 using GlieseOS.Drivers.Spmi;
 
 namespace GlieseOS.Drivers.Bench.Models;
 
 /// <summary>
-/// A model of the watch's power chip, as far as its registers are read: a watch on its charger,
+/// A model of the watch's power chip, as far as its registers are used: a watch on its charger,
 /// its battery at 4319 mV as the bootloader said of one. The registers that name the chip's
-/// model and revision, and those of the charger's paths, hold made-up numbers.
+/// model and revision, and those of the charger's paths, hold made-up numbers. It takes a write
+/// to the pin that lets the vibrator's chip run, and to nothing else.
 /// </summary>
 internal sealed class PowerChipModel
 {
-    /// <summary>The peripherals the model has: the chip's name, the keys, the charger's four, the gauge, the memory that has the battery's resistor.</summary>
-    public static readonly byte[] Peripherals = [0x01, 0x13, 0x26, 0x27, 0x28, 0x29, 0x4F, 0x77];
+    /// <summary>The peripherals the model has: the chip's name, the keys, the charger's four, the gauge, the memory that has the battery's resistor, pin 13.</summary>
+    public static readonly byte[] Peripherals = [0x01, 0x13, 0x26, 0x27, 0x28, 0x29, 0x4F, 0x77, Pin];
+
+    /// <summary>Pin 13, and the registers of it that take a write.</summary>
+    public const byte Pin = 0x94;
+    private const ushort FirstWritten = 0x9440;
+    private const ushort LastWritten = 0x9446;
 
     private readonly BenchLedger _ledger;
 
@@ -34,10 +41,25 @@ internal sealed class PowerChipModel
         [0x4F46] = 0x80,
         [0x7745] = 38,
         [0x7746] = 0x00,
+        [0x9404] = 0x10,
+        [0x9405] = 0x10,
+        [0x9440] = 0x00,
+        [0x9441] = 0x00,
+        [0x9442] = 0x04,
+        [0x9443] = 0x00,
+        [0x9444] = 0x00,
+        [0x9445] = 0x01,
+        [0x9446] = 0x00,
     };
 
     /// <summary>How the chip answers at an address, where it does not answer well.</summary>
     public Dictionary<ushort, SpmiStatus> Refusals { get; } = [];
+
+    /// <summary>Called once a register was written.</summary>
+    public Action? Changed { get; set; }
+
+    /// <summary>The same for a write.</summary>
+    public Dictionary<ushort, SpmiStatus> WriteRefusals { get; } = [];
 
     public PowerChipModel(BenchLedger ledger)
     {
@@ -63,6 +85,27 @@ internal sealed class PowerChipModel
             _registers[(ushort)(address + (2 * i))] = (byte)words[i];
             _registers[(ushort)(address + (2 * i) + 1)] = (byte)(words[i] >> 8);
         }
+    }
+
+    /// <summary>Presses the crown, whose key is the chip's, or lets it go.</summary>
+    public void PressCrown(bool down)
+    {
+        _registers[0x1310] = (byte)(down ? 0x80 : 0x00);
+    }
+
+    /// <summary>Whether pin 13 is on, an output, high and at 1.8 V: the vibrator's chip runs.</summary>
+    public bool PinIsHigh => (_registers[0x9446] & 0x80) != 0 && _registers[0x9440] == 1 && _registers[0x9444] == 0x80 && _registers[0x9441] == 1 && (_registers[0x9445] & 3) != 0;
+
+    public void Write(ushort address, byte value)
+    {
+        if (address is < FirstWritten or > LastWritten)
+        {
+            _ledger.Violation($"power chip: write of 0x{value:X2} to 0x{address:X4}");
+            return;
+        }
+
+        _registers[address] = value;
+        Changed?.Invoke();
     }
 
     public byte Read(ushort address)

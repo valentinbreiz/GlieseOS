@@ -5,19 +5,21 @@ namespace GlieseOS.Drivers.Bench.Models;
 
 /// <summary>
 /// A model of the half of the watch's power chip that has its low-dropout lines, as far as they
-/// are read: the one that is always on, the one of the WiFi chip's bus, which the boot firmware
-/// leaves on, and the one of the crown's laser, off until the RPM turns it on. The bytes that
+/// are read: the one that is always on, those of the WiFi chip's bus and of the vibrator's chip,
+/// which the boot firmware leaves on, and the one of the crown's laser, off until the RPM turns it on. The bytes that
 /// name a line's kind are made up.
 /// </summary>
 internal sealed class PowerLinesModel
 {
-    /// <summary>The peripherals the model has: lines 17, 21 and 28.</summary>
-    public static readonly byte[] Peripherals = [0x50, 0x54, 0x5B];
+    /// <summary>The peripherals the model has: lines 17, 19, 21 and 28.</summary>
+    public static readonly byte[] Peripherals = [0x50, 0x52, 0x54, 0x5B];
 
     private const ushort WifiLine = 0x5000;
+    private const ushort VibratorLine = 0x5200;
     private const ushort KnownLine = 0x5400;
     private const ushort LaserLine = 0x5B00;
     private const uint WifiNumber = 17;
+    private const uint VibratorNumber = 19;
     private const uint LaserNumber = 28;
 
     private readonly BenchLedger _ledger;
@@ -27,6 +29,7 @@ internal sealed class PowerLinesModel
     {
         _ledger = ledger;
         Set(WifiLine, 1800, on: true);
+        Set(VibratorLine, 1800, on: true);
         Set(KnownLine, 1800, on: true);
         Set(LaserLine, 0, on: false);
     }
@@ -40,12 +43,15 @@ internal sealed class PowerLinesModel
     /// <summary>Whether the bus of the WiFi chip has its voltage.</summary>
     public bool WifiIsOn => IsOn(WifiLine);
 
+    /// <summary>Whether the vibrator's chip has its voltage.</summary>
+    public bool VibratorIsOn => IsOn(VibratorLine);
+
     /// <summary>Does what the RPM was asked.</summary>
     public void Turn(uint line, uint microvolts, bool on)
     {
-        if (line is WifiNumber or LaserNumber)
+        if (line is WifiNumber or VibratorNumber or LaserNumber)
         {
-            Set(line == WifiNumber ? WifiLine : LaserLine, (int)(microvolts / 1000), on);
+            Set(line switch { WifiNumber => WifiLine, VibratorNumber => VibratorLine, _ => LaserLine }, (int)(microvolts / 1000), on);
         }
     }
 

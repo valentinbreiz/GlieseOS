@@ -17,6 +17,12 @@ internal static class PixelWatch3Supplies
     public static RpmSupply CrownLaser { get; } = new("the crown's laser", line: 28, millivolts: 3000);
 
     /// <summary>
+    /// The chip of the vibrator, on line 19, which its reset pin and the microphones are on as
+    /// well. The watch's own system holds it to 1800 mV.
+    /// </summary>
+    public static RpmSupply Vibrator { get; } = new("the vibrator's chip", line: 19, millivolts: 1800);
+
+    /// <summary>
     /// The bus of the WiFi chip, on line 17, which the watch's UWB chip is on as well. The
     /// watch's own system holds it to 1800 mV, and asks for a full load while the bus is used.
     /// </summary>
@@ -26,5 +32,5 @@ internal static class PixelWatch3Supplies
     /// All of them, in the order they are asked for. The WiFi's comes last: where its line can
     /// be read, what the log says of it before it is asked for is what the RPM made of it by then.
     /// </summary>
-    public static RpmSupply[] All => [CrownLaser, WifiBus];
+    public static RpmSupply[] All => [CrownLaser, Vibrator, WifiBus];
 }

@@ -11,9 +11,10 @@ namespace GlieseOS.Drivers;
 /// </summary>
 internal static class DriverTrace
 {
-    /// <summary>What the stages are about: the touchscreen's drivers, the crown's, the voltages turned on, the WiFi chip's, the battery's, and the reading of the interrupt controller.</summary>
+    /// <summary>What the stages are about: the touchscreen's drivers, the crown's, the vibrator's, the voltages turned on, the WiFi chip's, the battery's, and the reading of the interrupt controller.</summary>
     public const string Touch = "touch";
     public const string Crown = "crown";
+    public const string Vibrator = "vibrator";
     public const string Supplies = "supplies";
     public const string Wifi = "wifi";
     public const string Battery = "battery";
@@ -24,6 +25,7 @@ internal static class DriverTrace
 
     private static readonly List<string> s_touch = [];
     private static readonly List<string> s_crown = [];
+    private static readonly List<string> s_vibrator = [];
     private static readonly List<string> s_supplies = [];
     private static readonly List<string> s_wifi = [];
     private static readonly List<string> s_battery = [];
@@ -49,6 +51,7 @@ internal static class DriverTrace
         return topic switch
         {
             Crown => s_crown,
+            Vibrator => s_vibrator,
             Supplies => s_supplies,
             Wifi => s_wifi,
             Battery => s_battery,

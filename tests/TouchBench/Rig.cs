@@ -18,6 +18,9 @@ internal sealed class Rig
     /// <summary>The vote register as a watch read it at the kernel's start: every clock of the bus voted for, and three votes of others.</summary>
     public const uint WatchVote = 0x10BE0;
 
+    /// <summary>The serial engine of the touch controller's bus.</summary>
+    private const uint TouchEngine = 1;
+
     public const uint DataPin = 10;
     public const uint ClockPin = 11;
     public const uint PinFunction = 1;
@@ -34,7 +37,7 @@ internal sealed class Rig
         Touch = new TouchControllerModel { Record = true };
         Engine = new SerialEngineModel(Ledger, Clocks, Pins, DataPin, ClockPin, PinFunction, [Touch, Crown, Pattern]);
 
-        GeniI2cBoard board = new(DataPin, ClockPin, PinFunction, [new I2cDevice(Nt38350.ChipAddress, ["novatek,NVT-ts"])], bench: null);
+        GeniI2cBoard board = new(TouchEngine, DataPin, ClockPin, PinFunction, [new I2cDevice(Nt38350.ChipAddress, ["novatek,NVT-ts"])], bench: null);
         Bus = new Sw5100I2cBus(Engine, Clocks, Pins, board, Delay, Log);
         Chip = new Nt38350(Bus.Master, Delay, Log);
         CrownSensor = new Pat9126(Bus.Master, Delay, Log);

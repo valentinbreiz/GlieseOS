@@ -22,6 +22,12 @@ internal sealed class SpmiArbiterBoard
 
     public SpmiDevice[] Devices { get; }
 
+    /// <summary>
+    /// The peripherals the kernel may write to, a device's number then a peripheral's: none,
+    /// unless the machine names them. The rest of a power chip is only read.
+    /// </summary>
+    public ushort[] Writable { get; init; } = [];
+
     /// <summary>The registers a bench puts in the place of the node's memory windows.</summary>
     public IRegisterProvider? Bench { get; }
 }

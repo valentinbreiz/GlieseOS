@@ -1,7 +1,9 @@
+using System;
+
 namespace GlieseOS.Drivers.Qualcomm;
 
 /// <summary>
-/// The clocks of serial engine 1 of the SW5100's first QUP wrapper, in the SoC's clock
+/// The clocks of a serial engine of the SW5100's first QUP wrapper, in the SoC's clock
 /// controller (GCC): the wrapper's two bus clocks, without which a register of an engine
 /// cannot be read, its two core clocks and the engine's own.
 /// <para>
@@ -21,15 +23,14 @@ internal sealed class Sw5100QupClocks
     private const uint SlaveBusVote = 1u << 7;
     private const uint CoreVote = 1u << 8;
     private const uint DoubleCoreVote = 1u << 9;
-    private const uint EngineVote = 1u << 11;
-    private const uint Votes = MasterBusVote | SlaveBusVote | CoreVote | DoubleCoreVote | EngineVote;
+    private const uint FirstEngineVote = 1u << 10;
+    private const uint WrapperVotes = MasterBusVote | SlaveBusVote | CoreVote | DoubleCoreVote;
 
     /// <summary>Each clock's status register: bit 31 reads 1 while the clock is off.</summary>
     private const uint MasterBusStatus = 0x1F004;
     private const uint SlaveBusStatus = 0x1F008;
     private const uint CoreStatus = 0x1F00C;
     private const uint DoubleCoreStatus = 0x1F018;
-    private const uint EngineStatus = 0x1F280;
     private const uint ClockOff = 1u << 31;
 
     /// <summary>
@@ -38,15 +39,23 @@ internal sealed class Sw5100QupClocks
     /// </summary>
     private const uint GatedByHardware = 1u << 1;
 
-    /// <summary>The engine's clock generator: its command, its configuration, and whether the engine picks its frequency itself.</summary>
-    private const uint GeneratorCommand = 0x1F288;
-    private const uint GeneratorConfig = 0x1F28C;
-    private const uint GeneratorLevels = 0x1F29C;
+    /// <summary>The registers of the first engine's clock, and the distance to the next engine's.</summary>
+    private const uint FirstEngine = 0x1F14C;
+    private const uint EngineBytes = 0x134;
+
+    /// <summary>The engine's clock's status, then its generator: its command, its configuration, and whether the engine picks its frequency itself.</summary>
+    private const uint EngineStatus = 0x00;
+    private const uint GeneratorCommand = 0x08;
+    private const uint GeneratorConfig = 0x0C;
+    private const uint GeneratorLevels = 0x1C;
     private const uint GeneratorUpdate = 1u << 0;
     private const uint LevelsEnabled = 1u << 0;
 
     /// <summary>The source (bits 10:8), the divider (4:0) and the mode (13:12): all 0 is the 19.2 MHz crystal, undivided.</summary>
     private const uint GeneratorSourceBits = 0x371F;
+
+    /// <summary>The engines whose registers were read in the clock controller's description: the first two.</summary>
+    private const uint KnownEngines = 2;
 
     /// <summary>How long a clock is given to start or a generator to switch, and how often it is asked.</summary>
     private const uint WaitMicroseconds = 5000;
@@ -56,10 +65,18 @@ internal sealed class Sw5100QupClocks
     private readonly IDelay _delay;
     private readonly IDriverLog _log;
 
+    /// <summary>The engine's place among the clock controller's registers, and the votes its bus needs.</summary>
+    private readonly uint _engine;
+    private readonly uint _votes;
+
     /// <param name="registers">The clock controller's registers, from its base.</param>
-    public Sw5100QupClocks(IRegisters registers, IDelay delay, IDriverLog log)
+    /// <param name="engine">The engine's number in the wrapper, from 0.</param>
+    public Sw5100QupClocks(IRegisters registers, uint engine, IDelay delay, IDriverLog log)
     {
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(engine, KnownEngines);
         _registers = registers;
+        _engine = FirstEngine + (engine * EngineBytes);
+        _votes = WrapperVotes | (FirstEngineVote << (int)engine);
         _delay = delay;
         _log = log;
     }
@@ -73,13 +90,13 @@ internal sealed class Sw5100QupClocks
     {
         _log.Stage("clk: reading the votes");
         uint before = _registers.Read32(Vote);
-        _registers.Write32(Vote, before | Votes);
+        _registers.Write32(Vote, before | _votes);
         uint after = _registers.Read32(Vote);
         _log.Stage($"clk: votes {before:X} > {after:X}");
 
         // A register that does not keep the votes is not the one this was written for:
         // nothing further is touched on its word that the clocks run.
-        if ((after & Votes) != Votes)
+        if ((after & _votes) != _votes)
         {
             return $"clock votes did not take ({after:X})";
         }
@@ -100,22 +117,22 @@ internal sealed class Sw5100QupClocks
             _log.Stage($"clk: core off {_registers.Read32(CoreStatus):X} {_registers.Read32(DoubleCoreStatus):X}");
         }
 
-        uint config = _registers.Read32(GeneratorConfig);
-        uint levels = _registers.Read32(GeneratorLevels);
+        uint config = _registers.Read32(_engine + GeneratorConfig);
+        uint levels = _registers.Read32(_engine + GeneratorLevels);
         _log.Stage($"clk: generator {config:X}, levels {levels:X}");
         if ((levels & LevelsEnabled) == 0 && (config & GeneratorSourceBits) != 0)
         {
-            _registers.Write32(GeneratorConfig, config & ~GeneratorSourceBits);
-            _registers.Write32(GeneratorCommand, _registers.Read32(GeneratorCommand) | GeneratorUpdate);
-            if (!Settles(GeneratorCommand, GeneratorUpdate))
+            _registers.Write32(_engine + GeneratorConfig, config & ~GeneratorSourceBits);
+            _registers.Write32(_engine + GeneratorCommand, _registers.Read32(_engine + GeneratorCommand) | GeneratorUpdate);
+            if (!Settles(_engine + GeneratorCommand, GeneratorUpdate))
             {
-                return $"clock generator stuck ({_registers.Read32(GeneratorCommand):X})";
+                return $"clock generator stuck ({_registers.Read32(_engine + GeneratorCommand):X})";
             }
         }
 
-        if (!Runs(EngineStatus))
+        if (!Runs(_engine + EngineStatus))
         {
-            return $"engine clock off ({_registers.Read32(EngineStatus):X})";
+            return $"engine clock off ({_registers.Read32(_engine + EngineStatus):X})";
         }
 
         return null;

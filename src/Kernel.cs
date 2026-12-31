@@ -106,6 +106,7 @@ public class Kernel : Sys.Kernel
                 }
 
                 Battery.Step();
+                Vibrator.Step();
                 Timekeeper.Update(SystemClock.Now);
                 bool changed = shell.Update();
                 if (changed)
@@ -117,6 +118,7 @@ public class Kernel : Sys.Kernel
                 if (changed && !announced)
                 {
                     announced = true;
+                    Vibrator.Knock();
                     Log.WriteString("[GlieseOS] ready\n");
                 }
 
