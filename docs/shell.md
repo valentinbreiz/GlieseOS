@@ -29,7 +29,7 @@ The machine's firmware does the rest, when it is asked (`src/Hardware/MachinePow
 
 > **On the watch, Restart does not come back to GlieseOS.** Its UEFI firmware is started from a computer for now (`fastboot boot`), and lasts until the watch restarts: the bootloader then starts the system it has, which is Google's.
 
-**Neither was tried on a watch yet.** In QEMU both instructions were seen to restart the machine and to turn it off, each on a machine that takes it.
+**On a watch**, the call that restarts was seen to work, through [Fastboot](#fastboot), which makes the same one. **Shut down was not tried there yet.** In QEMU both instructions were seen to restart the machine and to turn it off, each on a machine that takes it.
 
 ### Fastboot
 
@@ -39,7 +39,7 @@ The bootloader reads why the watch restarted in a memory of the [power chip](bat
 
 The place of the byte is in the device tree of the watch's factory image, and the reasons are in the kernel sources Google publishes for it (`android-msm-seluna-5.15-android14-qpr3`), under the GPL: the facts were read there, no code was copied. The bootloader's own log, on the watch, gives the reason 2 for a start that went to fastboot.
 
-**It was not tried on a watch yet.** `tests/TouchBench` checks what is written on a model of the chip, and the [bench in a virtual machine](touch.md#trying-them) presses the button, sees the byte written and the machine start again.
+It was tried once on a watch, of 41 mm: it was in fastboot 12 seconds at most after the button was pressed, and answered the computer. `tests/TouchBench` checks what is written on a model of the chip, and the [bench in a virtual machine](touch.md#trying-them) presses the button, sees the byte written and the machine start again.
 
 ## The skin
 

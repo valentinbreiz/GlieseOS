@@ -229,6 +229,8 @@ Anyone on the network can read it. It holds the names of the networks heard, the
 
 A watch that is on no network cannot say it there: Settings shows why it is not. If it stops while the drivers start, the last line on the panel is the stage it stopped at.
 
+The devices are drawn as a tree: each is under the one whose driver published it.
+
 ## Where the facts come from
 
 The registers and their bits were read in the kernel sources Google publishes for the watch (`android-msm-seluna-5.15`) and in the chip's driver there, which are under the GPL. They were read for the facts; no code of theirs is in this repository.

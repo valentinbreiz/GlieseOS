@@ -125,7 +125,7 @@ internal static class DiagnosticsReport
 
     private static void WriteDevices(StringBuilder report)
     {
-        List<string> lines = MachineDevices.Describe();
+        List<string> lines = MachineDevices.DescribeTree();
         for (int i = 0; i < lines.Count; i++)
         {
             Line(report, lines[i]);
