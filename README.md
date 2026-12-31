@@ -48,7 +48,7 @@ The drivers were tried on one watch, of 41 mm, but for the crown's. They are wri
 - [Crown](docs/crown.md): it scrolls, and picks a time.
 - [Vibrator](docs/vibrator.md): for what rings, what scrolls, and a crown that is held.
 - [WiFi](docs/wifi.md): the SD controller, the chip and its firmware. The watch joined a WPA2 network and got its address there. The network's name and passphrase are told to the build. The firmware is Broadcom's and is not in this repository.
-- [Bluetooth](docs/bluetooth.md): the serial line, and the chip with its firmware. The chip runs, and does nothing on the air yet.
+- [Bluetooth](docs/bluetooth.md): a phone finds the watch, is paired by a code, and writes to it with Gadgetbridge. What it writes is not shown yet.
 - [Battery](docs/battery.md): how full it is, on the face, and the details in About.
 
 The kernel has no driver for the watch's storage yet: what is installed or set there lasts until it restarts.

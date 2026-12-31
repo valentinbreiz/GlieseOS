@@ -86,7 +86,7 @@ dotnet run
 dotnet build -r linux-arm64 -p:TouchBench=true -p:CosmosEnableUART=true
 ```
 
-Started with `Bootloader/trees/touch-bench.dtb` as its device tree, it runs the drivers, the pointer and the shell as on the watch. A scripted finger taps the middle of the panel, which opens the list of the apps, drags across it, then turns the crown, holds it and has a timer ring. Last it restarts the machine with [Fastboot](shell.md#fastboot) of the power menu. The serial log says each step.
+Started with `Bootloader/trees/touch-bench.dtb` as its device tree, it runs the drivers, the pointer and the shell as on the watch. A scripted finger taps the middle of the panel, which opens the list of the apps, drags across it, then turns the crown, holds it and has a timer ring. Then a [phone](bluetooth.md) comes to be paired. Last it restarts the machine with [Fastboot](shell.md#fastboot) of the power menu. The serial log says each step.
 
 **On a watch.** A kernel built with `-p:NetworkDiagnostics=true` says what the drivers found on the watch's network, once it is on one: [the report](wifi.md#the-report) gives the devices and why one has no driver, the controller's firmware and range, where the finger is, how many reports were read and lost, and the stages the drivers went through as they started. If the watch stops while the drivers start, the last line on the panel is the stage it stopped at.
 

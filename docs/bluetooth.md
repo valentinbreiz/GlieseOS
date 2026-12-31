@@ -1,6 +1,16 @@
 # Bluetooth
 
-The Bluetooth half of the Pixel Watch 3's radio chip starts with the watch: the kernel turns it on, reads what it is and gives it its firmware. That is all for now. Nothing is sent on the air, and no phone can see the watch.
+A phone can find the Pixel Watch 3, be paired with it by a code, and write lines of text to it. The app that does it on Android is [Gadgetbridge](https://gadgetbridge.org), which takes the watch for a Bangle.js. The lines it writes, notifications among them, are counted and dropped for now: nothing shows them yet.
+
+## Pairing a phone
+
+1. In Gadgetbridge, add a device and choose "Espruino Gliese". Accept the pairing.
+2. The watch vibrates and shows six digits. Type them on the phone within 30 seconds. Cancel, on the watch, tells the phone no.
+
+- One phone at a time. A second one that is paired takes the place of the first.
+- The watch forgets the phone when it restarts, since it has nowhere to keep the key yet. Have Android forget the watch too, then pair them again.
+- It can be found whenever no phone is on it. There is no switch yet.
+- After three pairings that failed in a row, none is taken for a minute.
 
 ## The hardware
 
@@ -34,6 +44,12 @@ There are two such files in that partition. This one is the one the watch's own 
 | `src/Drivers/Serial/` | a serial line and the device at its end, as that device's driver sees them |
 | `src/Drivers/Bluetooth/HciPort.cs` | the commands of a Bluetooth controller and their answers |
 | `src/Drivers/Bluetooth/Bcm4381Bluetooth.cs` | the chip: how it is turned on, its firmware |
+| `src/Drivers/Bluetooth/Link/PhoneLink.cs` | the watch on the air: how it is found, the phone that is there, its key |
+| `src/Drivers/Bluetooth/Link/PhonePairing.cs` | the pairing |
+| `src/Drivers/Bluetooth/Link/AttributeServer.cs` | what a phone can read and write |
+| `src/Drivers/Bluetooth/Link/PhoneService.cs` | the watch's name, and a line of text each way, the "Nordic UART service" |
+| `src/Drivers/Crypto/` | AES-128, its CMAC, and the curve P-256 |
+| `src/Shell/PairingScreen.cs` | the code on the panel |
 
 **The engine talks to itself first**, its wires joined inside it, and the talk is timed. An engine looks at its line 16 or 32 times for a bit, by its version, and a clock can be another than its settings say. A speed that is wrong by more than a tenth stops the start there, before the chip is turned on.
 
@@ -42,6 +58,14 @@ There are two such files in that partition. This one is the one the watch's own 
 **The line is read when somebody asks.** Between two reads the engine itself tells the chip to stop, so nothing is lost and no interrupt is needed.
 
 The chip's start and its firmware take a little under two seconds, before the face is shown.
+
+**Only one pairing is taken**, the one Bluetooth calls LE Secure Connections, with a code. Who hears all of it does not find the key. The older pairing, whose key a listener finds in a moment, is refused, and so is a phone that cannot type a code, which would leave nobody to say which phone it is. A notification can hold a code of a bank: this is why.
+
+**A phone that is not paired reads and does not write.** It gets the watch's name and the list of what there is. It cannot write a line nor listen for one, and the watch ends the link after 30 seconds.
+
+**The random numbers come from two places**, the kernel and the chip, mixed. The kernel's rest on the processor's timing alone, where no instruction draws them.
+
+**The address is the chip's own with its two highest bits set**, the form of an address a device takes for itself. The chip's starts with its number, 43:81:A1, as one nobody set does. Whether another watch has the same is not known.
 
 ## Trying it
 
@@ -52,14 +76,24 @@ cd tests/BluetoothBench
 dotnet run -- <folder>/BCM4381A1_SIP.hcd
 ```
 
-**In a virtual machine.** The [touch bench](touch.md#trying-them) has the chip on its line. Built with `-p:BluetoothFirmware=<folder>` as well, it is given the real file.
+**With a phone that is not GlieseOS's.** `phone.py` has [Bumble](https://github.com/google/bumble), Google's Bluetooth stack in Python, be the chip and the phone over a virtual radio. It does what Gadgetbridge does, then what must be refused: the older pairing, a wrong code, a phone that was forgotten.
 
-**On a watch.** [The report](wifi.md#the-report) has `[bluetooth]`, what the chip said it is before and with its firmware, and `[start: bluetooth]`, how it started.
+```bash
+dotnet build -c Release
+pip install bumble
+python phone.py bin/Release/net10.0/BluetoothBench.dll
+```
 
-It was tried on one watch, on 31 December 2026, one start. The engine was a UART already, as the boot firmware leaves it. The chip answered its first question and took the 1706 commands of its firmware in 1144 ms, with nothing lost on the line. It then named the version the file holds. The WiFi stayed on beside it over the minute it was looked at.
+With the name of a file after it, it writes a whole link down. `session.txt` is one. The benches play it again, and the watch has to say each byte it said then: a change of what the watch sends needs a new one.
 
-The address the chip gives itself starts with its own number, 43:81:A1. That is the form of an address nobody set: it needs one of its own before it goes on the air.
+**In a virtual machine.** The [touch bench](touch.md#trying-them) has the chip on its line, and the phone of `session.txt` comes to be paired. It has to be built with `-p:BluetoothFirmware=<folder>` as well.
+
+**On a watch.** [The report](wifi.md#the-report) has `[bluetooth]`, what the chip said it is, whether a phone is there and how many lines it wrote, and `[start: bluetooth]`, how the chip started. It holds no code, nothing a phone wrote, and not which phone it is.
+
+It was tried on one watch and one phone, on 31 December 2026. The engine was a UART already, as the boot firmware leaves it. The chip took the 1706 commands of its firmware in 1144 ms, with nothing lost on the line, and named the version the file holds. Gadgetbridge found the watch, was paired with the code at the first try, and wrote the two lines it starts with, the time and a question about the GPS. No notification was seen to come yet, nor the phone to leave and come back.
+
+The WiFi, on the same chip, stayed on with no packet lost. Once the phone was connected, an answer to a ping took up to 0.8 s now and then, where it took 0.03 s at most before. Why was not looked for.
 
 ## Where the facts come from
 
-The device tree and the configuration files in the watch's factory image, and the kernel sources Google publishes for it (`android-msm-seluna-5.15-android14-qpr3`), under the GPL, for the pins, the engine, the clocks and the order the chip is started in. The commands every controller has are in the Bluetooth Core Specification, volume 4, part E. They were read for the facts; no code of theirs is in this repository.
+The device tree and the configuration files in the watch's factory image, and the kernel sources Google publishes for it (`android-msm-seluna-5.15-android14-qpr3`), under the GPL, for the pins, the engine, the clocks and the order the chip is started in. The commands every controller has are in the Bluetooth Core Specification, volume 4, part E, and the link, the attributes and the pairing in its volume 3. The lines and the names Gadgetbridge knows are in its sources, under the AGPL. They were read for the facts; no code of theirs is in this repository.
