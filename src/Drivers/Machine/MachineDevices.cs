@@ -59,19 +59,55 @@ internal static class MachineDevices
         return lines;
     }
 
-    private static void Describe(DeviceNode node, List<string> lines)
+    /// <summary>
+    /// The lines of <see cref="Describe()"/> as a tree: a device is drawn beneath the one whose
+    /// driver published it. In ASCII, for the benches' serial log to show it as a terminal does.
+    /// </summary>
+    public static List<string> DescribeTree()
     {
-        string line = $"{node.Path}: {node.State}";
-        if (node.State != NodeState.Bound && node.Offers.Count > 0)
+        List<string> lines = [];
+        DeviceNode? root = Root;
+        if (root is null)
         {
-            DeviceOffer last = node.Offers[node.Offers.Count - 1];
-            line = $"{node.Path}: {last.Outcome}, {last.Reason}";
+            lines.Add("no known machine");
+            return lines;
         }
 
-        lines.Add(line);
+        lines.Add(Fared(root));
+        DrawChildren(root, string.Empty, lines);
+        return lines;
+    }
+
+    private static void Describe(DeviceNode node, List<string> lines)
+    {
+        lines.Add(Fared(node));
         for (int i = 0; i < node.Children.Count; i++)
         {
             Describe(node.Children[i], lines);
         }
+    }
+
+    /// <summary>Draws what hangs off a node, each line after the strokes of the branches it is on.</summary>
+    private static void DrawChildren(DeviceNode node, string strokes, List<string> lines)
+    {
+        IReadOnlyList<DeviceNode> children = node.Children;
+        for (int i = 0; i < children.Count; i++)
+        {
+            bool isLast = i == children.Count - 1;
+            lines.Add($"{strokes}{(isLast ? "`-- " : "|-- ")}{Fared(children[i])}");
+            DrawChildren(children[i], $"{strokes}{(isLast ? "    " : "|   ")}", lines);
+        }
+    }
+
+    /// <summary>A node with its state, or with why the last driver it was offered to did not take it.</summary>
+    private static string Fared(DeviceNode node)
+    {
+        if (node.State != NodeState.Bound && node.Offers.Count > 0)
+        {
+            DeviceOffer last = node.Offers[node.Offers.Count - 1];
+            return $"{node.Path}: {last.Outcome}, {last.Reason}";
+        }
+
+        return $"{node.Path}: {node.State}";
     }
 }
