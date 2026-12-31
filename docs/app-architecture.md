@@ -37,7 +37,7 @@ flowchart TB
         screen["AppScreen<br/>the app on the screen"]
         layout["ScreenLayout<br/>the UI kit's touch components"]
         app["WasmApp<br/>the loaded app: events, timers, limits"]
-        interfaces["app, which every app has<br/>system, settings, alarms, memory, processes, storage, packages, wasm4,<br/>which the manifest names"]
+        interfaces["app, which every app has<br/>system, settings, bluetooth, alarms, memory, processes, storage, packages, wasm4,<br/>which the manifest names"]
         engine["IWasmEngine<br/>WACS"]
         module["the module<br/>its code, its runtime, its memory"]
         screen --> layout
@@ -123,13 +123,14 @@ An app that is loaded stays loaded when Home is pressed or another app is shown 
 
 ## The contract
 
-`apps/sdk/wit/pegasi.wit` is written in [WIT](https://github.com/WebAssembly/component-model/blob/main/design/mvp/WIT.md), the interface language of WebAssembly's component model. It declares nine interfaces (`app`, `system`, `settings`, `alarms`, `memory`, `processes`, `storage`, `packages`, `wasm4`) and one world, `program`, which imports the nine and exports two functions. This is the world, without its comments:
+`apps/sdk/wit/pegasi.wit` is written in [WIT](https://github.com/WebAssembly/component-model/blob/main/design/mvp/WIT.md), the interface language of WebAssembly's component model. It declares ten interfaces (`app`, `system`, `settings`, `bluetooth`, `alarms`, `memory`, `processes`, `storage`, `packages`, `wasm4`) and one world, `program`, which imports the ten and exports two functions. This is the world, without its comments:
 
 ```wit
 world program {
   import app;
   import system;
   import settings;
+  import bluetooth;
   import alarms;
   import memory;
   import processes;
@@ -202,6 +203,7 @@ NetWasm leaves out an import the code never reaches. So a module's imports are w
 | `app` | the elements of the app's own layout, its events, its timers, a line in the log, leaving its own screen | every app |
 | `system` | the phone's up time, the date and the time in its time zone, what the kernel found of the machine when it started (the panel's size and its display, the cores online, the memory, the first disk, the pointer, the kernel's version), whether it is a watch or a phone, the battery, how far the device is on its network, and how that network is set now: its device and its hardware address, and the address, the subnet mask, the gateway and the DNS server | an app whose manifest names it |
 | `settings` | the settings: the accents there are, the accent, the tiles, the wallpaper, the time zone, the clock, the time from the network or by hand, and an address from a DHCP server or one set by hand; changing each | an app whose manifest names it |
+| `bluetooth` | the phone paired with the device: how far the device is with it, turning Bluetooth off and on, forgetting the phone. The code of a pairing is the system's to show | an app whose manifest names it |
 | `alarms` | the alarms, 20 at most, and the timer, which ring with the app closed; adding, changing and removing them | an app whose manifest names it |
 | `memory` | the page allocator and the collector, in figures | an app whose manifest names it |
 | `processes` | what the phone runs, the CPU time and the memory of each; ending an app, showing one | an app whose manifest names it |

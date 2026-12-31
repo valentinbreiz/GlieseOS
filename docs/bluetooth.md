@@ -9,8 +9,19 @@ A phone can find the Pixel Watch 3, be paired with it by a code, and write lines
 
 - One phone at a time. A second one that is paired takes the place of the first.
 - The watch forgets the phone when it restarts, since it has nowhere to keep the key yet. Have Android forget the watch too, then pair them again.
-- It can be found whenever no phone is on it. There is no switch yet.
+- It can be found whenever no phone is on it.
+- Gadgetbridge sends no notification while the phone's screen is on, unless its own settings say so ("also when screen is on", off at first). It needs Android's access to notifications too.
 - After three pairings that failed in a row, none is taken for a minute.
+
+## In Settings
+
+Settings, then Network, then Bluetooth, on a device that has it:
+
+- the switch. Off, the phone is let go and no phone finds the watch. The chip runs on, silent, and the phone stays known: it comes back once the switch is on;
+- how the watch is with its phone, or how to pair one;
+- **Forget the phone**, which lets it go and drops its key. The phone has to forget the watch too: Android keeps a key of its own.
+
+Bluetooth is on when the watch starts, whatever the switch was: the watch keeps nothing across a restart. An app reaches the same through the `bluetooth` interface, which never gives the code of a pairing.
 
 ## The hardware
 
@@ -50,8 +61,10 @@ There are two such files in that partition. This one is the one the watch's own 
 | `src/Drivers/Bluetooth/Link/PhoneService.cs` | the watch's name, and a line of text each way, the "Nordic UART service" |
 | `src/Drivers/Crypto/` | AES-128, its CMAC, and the curve P-256 |
 | `src/Shell/PairingScreen.cs` | the code on the panel |
+| `src/Apps/Interfaces/BluetoothInterface.cs` | what an app can ask: how it goes, off or on, the phone forgotten |
+| `apps/Settings/BluetoothPage.cs` | the page of Settings |
 
-**The engine talks to itself first**, its wires joined inside it, and the talk is timed. An engine looks at its line 16 or 32 times for a bit, by its version, and a clock can be another than its settings say. A speed that is wrong by more than a tenth stops the start there, before the chip is turned on.
+**The engine talks to itself first**, its wires joined inside it, and the talk is timed. An engine looks at its line 16 or 32 times for a bit, by its version, and a clock can be another than its settings say. A speed that is wrong by more than a tenth stops the start there, before the chip is turned on. The processor can be held up while it times: it has up to three tries, and the fastest counts.
 
 **The clock stays at 75 MHz or less.** Past it the SoC needs a higher voltage, which nothing asks for. 3000000 bits a second takes 48 MHz.
 
@@ -86,13 +99,15 @@ python phone.py bin/Release/net10.0/BluetoothBench.dll
 
 With the name of a file after it, it writes a whole link down. `session.txt` is one. The benches play it again, and the watch has to say each byte it said then: a change of what the watch sends needs a new one.
 
-**In a virtual machine.** The [touch bench](touch.md#trying-them) has the chip on its line, and the phone of `session.txt` comes to be paired. It has to be built with `-p:BluetoothFirmware=<folder>` as well.
+**In a virtual machine.** The [touch bench](touch.md#trying-them) has the chip on its line, and the phone of `session.txt` comes to be paired. Then the finger turns Bluetooth off and on in Settings, and has the phone forgotten. It has to be built with `-p:BluetoothFirmware=<folder>` as well.
 
 **On a watch.** [The report](wifi.md#the-report) has `[bluetooth]`, what the chip said it is, whether a phone is there and how many lines it wrote, and `[start: bluetooth]`, how the chip started. It holds no code, nothing a phone wrote, and not which phone it is.
 
-It was tried on one watch and one phone, on 31 December 2026. The engine was a UART already, as the boot firmware leaves it. The chip took the 1706 commands of its firmware in 1144 ms, with nothing lost on the line, and named the version the file holds. Gadgetbridge found the watch, was paired with the code at the first try, and wrote the two lines it starts with, the time and a question about the GPS. No notification was seen to come yet, nor the phone to leave and come back.
+It was tried on one watch and one phone, on 31 December 2026. The engine was a UART already, as the boot firmware leaves it. The chip took the 1706 commands of its firmware in 1144 ms, with nothing lost on the line, and named the version the file holds. Gadgetbridge found the watch, was paired with the code at the first try, and wrote the two lines it starts with, the time and a question about the GPS. After a message was sent to the phone, a third line came, of 546 bytes in 28 pieces, with none lost. It is taken for the notification: the report counts the lines and does not say what is in them. **Forget the phone** let the phone go and dropped its key, and a new code paired it again.
 
-The WiFi, on the same chip, stayed on with no packet lost. Once the phone was connected, an answer to a ping took up to 0.8 s now and then, where it took 0.03 s at most before. Why was not looked for.
+Not tried on the watch yet: the switch of Settings, and a phone that comes back with no code.
+
+The WiFi, on the same chip, stayed on with no packet lost. Once the phone was connected, an answer to a ping took up to 0.8 s now and then, where it took 0.03 s at most before. Why was not looked for. On another start, with the phone there, 40 pings took 0.04 s at most.
 
 ## Where the facts come from
 

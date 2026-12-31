@@ -108,6 +108,8 @@ The page of the network shows how the watch is on it at that moment: the network
 
 Which WiFi network the watch joins is not a setting yet: [the build says it](wifi.md).
 
+On a device with Bluetooth that page leads to another, for [the phone](bluetooth.md#in-settings): a switch, how the watch is with the phone, and a button that forgets it.
+
 The time and the date are the network's while the switch of Date & time is on: the watch asks a time server (NTP) as soon as it has an address, and the page says which one answered. With the switch off it asks none, and the clock goes on from where it is. A tap on the row of the time or of the date sets it by hand and turns the switch off. Its numbers start on what the clock says, and the crown turns the one that is outlined: pressed, it goes to the next, and after the last sets the clock, as the button does. A finger turns any of them. The day follows its month and its year, so what is no date cannot be picked. A time that is set starts its minute. The time zone and the 24-hour clock change every clock of the watch: the face, the top of each screen, the list of the zones.
 
 `src/Timekeeping/SystemClock.cs` is that clock. The machine's own, which Cosmos reads once at the start, is no time at all on the watch: its firmware gives the 31st of December 2018 plus what the processor's counter counted, which goes on across a restart. So the kernel's clock is moved to the time a server of the network gives, in UTC, and the time zone is the one thing left to choose. When no server gave it, a time set by hand moves the kernel's clock too, since the Store checks a certificate's dates against it. All of it is kept in memory, and nothing is written to the machine.
