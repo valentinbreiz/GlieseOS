@@ -1,15 +1,16 @@
 # Vibrator
 
-The Pixel Watch 3 vibrates, and says four things that way:
+The Pixel Watch 3 vibrates, and says five things that way:
 
 | When | What is felt |
 |---|---|
 | An alarm or the timer rings | a beat each second, as the panel lights, until it is answered |
+| The phone paired over Bluetooth has [a notification](bluetooth.md#notifications) | half a beat, once, for all that came together |
 | A list or an app scrolls, by the finger or by [the crown](crown.md) | a light tick each 40 pixels, at most one each 40 ms |
 | A number is picked, of a time, a date or a length of time | the same tick for each number that goes by |
 | The crown was held and [the power menu](shell.md#restart-and-shut-down) is there, or the watch has just started | one knock |
 
-Nothing ticks over a ring. The strengths and the lengths are in `src/Hardware/Vibrator.cs`. They were set by feel, on one watch: the first ones were twice as strong, which was too much.
+Nothing ticks over a ring, and a notification that comes meanwhile is not felt. The strengths and the lengths are in `src/Hardware/Vibrator.cs`. They were set by feel, on one watch: the first ones were twice as strong, which was too much.
 
 A phone has no driver for its motor yet, and nothing happens there.
 

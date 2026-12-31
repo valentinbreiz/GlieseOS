@@ -1,6 +1,6 @@
 # Bluetooth
 
-A phone can find the Pixel Watch 3, be paired with it by a code, and write lines of text to it. The app that does it on Android is [Gadgetbridge](https://gadgetbridge.org), which takes the watch for a Bangle.js. The lines it writes, notifications among them, are counted and dropped for now: nothing shows them yet.
+A phone can find the Pixel Watch 3, be paired with it by a code, and send it its notifications. The app that does it on Android is [Gadgetbridge](https://gadgetbridge.org), which takes the watch for a Bangle.js.
 
 ## Pairing a phone
 
@@ -12,6 +12,18 @@ A phone can find the Pixel Watch 3, be paired with it by a code, and write lines
 - It can be found whenever no phone is on it.
 - Gadgetbridge sends no notification while the phone's screen is on, unless its own settings say so ("also when screen is on", off at first). It needs Android's access to notifications too.
 - After three pairings that failed in a row, none is taken for a minute.
+
+## Notifications
+
+A notification of the phone makes the watch vibrate once, whatever is shown, and comes over the face: the app it is from, who wrote, and the text. If an app or the list is open, it waits for the face. It goes after 8 seconds and 40 ms for each character of it, or with Back, and stays as long as a finger or the crown is at it. Several that came together show the last one, and how many more there are.
+
+**Dismiss** drops it on the phone too, and one that is dismissed on the phone goes from the watch. The app [Notifications](../apps/Notifications/README.md), from the Store, lists the last 20.
+
+- They are in memory: a restart drops them, and so does forgetting the phone or pairing another.
+- 600 characters of a text are kept. Gadgetbridge sends 400.
+- The font has no emoji. A sign stands for one, or for several in a row.
+- One that is dismissed while the phone is away stays on the phone.
+- An app that asks for the `notifications` interface reads what they say, codes and messages included. The Store says so before it installs one.
 
 ## In Settings
 
@@ -61,7 +73,12 @@ There are two such files in that partition. This one is the one the watch's own 
 | `src/Drivers/Bluetooth/Link/PhoneService.cs` | the watch's name, and a line of text each way, the "Nordic UART service" |
 | `src/Drivers/Crypto/` | AES-128, its CMAC, and the curve P-256 |
 | `src/Shell/PairingScreen.cs` | the code on the panel |
+| `src/Notifications/ScriptReader.cs` | reads the lines Gadgetbridge writes, which are JavaScript, and runs nothing |
+| `src/Notifications/PhoneFeed.cs` | makes a notification of a line, and tells the phone of one that is dismissed |
+| `src/Notifications/NotificationBook.cs` | the last 20 |
+| `src/Shell/NotificationScreen.cs` | one over the face |
 | `src/Apps/Interfaces/BluetoothInterface.cs` | what an app can ask: how it goes, off or on, the phone forgotten |
+| `src/Apps/Interfaces/NotificationsInterface.cs` | the notifications, for an app |
 | `apps/Settings/BluetoothPage.cs` | the page of Settings |
 
 **The engine talks to itself first**, its wires joined inside it, and the talk is timed. An engine looks at its line 16 or 32 times for a bit, by its version, and a clock can be another than its settings say. A speed that is wrong by more than a tenth stops the start there, before the chip is turned on. The processor can be held up while it times: it has up to three tries, and the fastest counts.
@@ -99,13 +116,13 @@ python phone.py bin/Release/net10.0/BluetoothBench.dll
 
 With the name of a file after it, it writes a whole link down. `session.txt` is one. The benches play it again, and the watch has to say each byte it said then: a change of what the watch sends needs a new one.
 
-**In a virtual machine.** The [touch bench](touch.md#trying-them) has the chip on its line, and the phone of `session.txt` comes to be paired. Then the finger turns Bluetooth off and on in Settings, and has the phone forgotten. It has to be built with `-p:BluetoothFirmware=<folder>` as well.
+**In a virtual machine.** The [touch bench](touch.md#trying-them) has the chip on its line, and the phone of `session.txt` comes to be paired and sends two notifications. One is dismissed over the face, the other is read in the app when the image has it. Then the finger turns Bluetooth off and on in Settings, and has the phone forgotten. It has to be built with `-p:BluetoothFirmware=<folder>` as well.
 
-**On a watch.** [The report](wifi.md#the-report) has `[bluetooth]`, what the chip said it is, whether a phone is there and how many lines it wrote, and `[start: bluetooth]`, how the chip started. It holds no code, nothing a phone wrote, and not which phone it is.
+**On a watch.** [The report](wifi.md#the-report) has `[bluetooth]`, what the chip said it is, whether a phone is there, how many lines it wrote and how many notifications came, and `[start: bluetooth]`, how the chip started. It holds no code, nothing a phone wrote, and not which phone it is.
 
-It was tried on one watch and one phone, on 31 December 2026. The engine was a UART already, as the boot firmware leaves it. The chip took the 1706 commands of its firmware in 1144 ms, with nothing lost on the line, and named the version the file holds. Gadgetbridge found the watch, was paired with the code at the first try, and wrote the two lines it starts with, the time and a question about the GPS. After a message was sent to the phone, a third line came, of 546 bytes in 28 pieces, with none lost. It is taken for the notification: the report counts the lines and does not say what is in them. **Forget the phone** let the phone go and dropped its key, and a new code paired it again.
+It was tried on one watch and one phone, on 31 December 2026. The engine was a UART already, as the boot firmware leaves it. The chip took the 1706 commands of its firmware in 1144 ms, with nothing lost on the line, and named the version the file holds. Gadgetbridge found the watch, was paired with the code at the first try, and wrote the two lines it starts with, the time and a question about the GPS. After a message was sent to the phone, a third line came, of 546 bytes in 28 pieces, with none lost. The report counted the lines alone then. A later image, which reads them, took a message of the same phone for one notification, with no line it could not read. **Forget the phone** let the phone go and dropped its key, and a new code paired it again.
 
-Not tried on the watch yet: the switch of Settings, and a phone that comes back with no code.
+Not seen on the watch yet: a notification that is dismissed on either side, the switch of Settings, and a phone that comes back with no code.
 
 The WiFi, on the same chip, stayed on with no packet lost. Once the phone was connected, an answer to a ping took up to 0.8 s now and then, where it took 0.03 s at most before. Why was not looked for. On another start, with the phone there, 40 pings took 0.04 s at most.
 

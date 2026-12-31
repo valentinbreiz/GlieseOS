@@ -55,6 +55,10 @@ A city's time comes from its difference with UTC and from the rule of its summer
 
 A length of time is typed from its end, as on a kitchen timer: `500` is 5:00 and `13000` is 1:30:00.
 
+## Notifications
+
+[Notifications](../apps/Notifications/README.md) comes from the Store. It lists the notifications of [the phone paired over Bluetooth](bluetooth.md#notifications), shows what each says, and dismisses one or all of them, on the phone too. The watch shows each as it comes whether the app is installed or not.
+
 ## How the watch draws a layout
 
 A layout has no coordinates. It names elements and the order they come in, and the system places them. The phone stacks them in a screen that is higher than wide, between a status bar and a navigation bar. The watch puts them in one column that scrolls as a whole, on a round panel, where a row is as wide as the circle leaves room for at its height.
