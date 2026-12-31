@@ -23,8 +23,8 @@ internal static class PixelWatch3Supplies
     public static RpmSupply WifiBus { get; } = new("the WiFi chip's bus", line: 17, millivolts: 1800);
 
     /// <summary>
-    /// All of them, in the order they are asked for. The WiFi's comes last: what the log says
-    /// of its line before it is asked for is what the RPM made of it by then.
+    /// All of them, in the order they are asked for. The WiFi's comes last: where its line can
+    /// be read, what the log says of it before it is asked for is what the RPM made of it by then.
     /// </summary>
     public static RpmSupply[] All => [CrownLaser, WifiBus];
 }

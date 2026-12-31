@@ -75,9 +75,11 @@ A lost command does not end the start. The card is asked for up to three times, 
 
 The watch's own system asks the RPM for line 17 before it uses the bus: 1800 mV, for a full load. The drivers did not at first, since the boot firmware leaves the line on. The kernel now speaks to the RPM for [the crown's laser](crown.md#the-lasers-voltage), and makes that request too, before the bus starts.
 
-**Why it does is not proven.** The first two kernels that spoke to the RPM started once each on the watch, and had no network card. The two flashed before them did not speak to it, and were on the network. An RPM that lets go of what the boot firmware had asked for, once the kernel opens the link, fits that: a bench whose model does so loses its card the same way, and finds it again when the line is asked for. Nothing read on the watch says that its RPM does.
+**Why it has to is not proven.** The first two kernels that spoke to the RPM started once each on the watch, and had no network card. The two flashed before them did not speak to it, and were on the network. The first one that asks for line 17 too started once, on 31 December 2026, and is on the network. An RPM that lets go of what the boot firmware had asked for, once the kernel opens the link, fits that: a bench whose model does so loses its card the same way, and finds it again when the line is asked for. Nothing read on the watch says that its RPM does.
 
-[The report](#the-report) tells: under `[start: supplies]`, what the power chip says of line 17 before it is asked for, and after. `off` before is an RPM that let go of it. When the card is not found there is no report, and Settings > Network says why, with the line as the power chip then has it.
+Chance fits it too: kernels that did not speak to the RPM have also started [without a network](#what-is-not-settled).
+
+[The report](#the-report) has the request and the RPM's answer under `[start: supplies]`: on the watch, `line 17 on at 1800 mV`, then `the RPM did it`. It does not say whether the line was off before. The power chip was to say so, but its lines are [not read on the watch](crown.md#what-the-watch-does-not-say). When the card is not found there is no report, and Settings > Network says which step did not pass.
 
 ## What the watch read
 
@@ -171,6 +173,7 @@ The join was first flashed without the two fixes that followed, and what those s
 
 ## What is not settled
 
+- **A start with no network.** Of thirteen starts of kernels that ask for an address and did not speak to the RPM, three did not answer on the network: two on 26 December 2026, and one on the 31st that was followed for 66 seconds only. Two of the three were of an image that answered on another start. Why is not known: what Settings > Network said on those starts was not read, and for a card that was not found it gave no reason. It now gives the step that did not pass, so that page is what to read before the watch is restarted.
 - **A first question that is sometimes lost.** On six of eleven starts in two days, the controller said nothing of the first question to the card, not even that the card did not answer, with code that found the card on the five others. The cause is not known. Asked again alone, the question was answered on the two starts that have run that retry, and why is not known either: the second asking has no command 0 right before it, and comes 100 ms later. The delay line is not the cause: its settings read `6000642C` before anything was written, held in reset and powered down, and the question was lost with it so. The asking after a pause, the delay line put at rest and the controller's reset have never run on the watch.
 - **Groups.** One start has read them, and it joined at once on the channel where three tries of four had got no link. One join does not prove the cause. It does show that the firmware sends groups and that nothing was dropped. How the reading takes a group laid out another way is run on the bench only.
 - **Packets before the keys.** On each try a few packets come before the keys that are no message of the exchange, and the first reads as no packet of a network where one is looked for. What they are is not known.

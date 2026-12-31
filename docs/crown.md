@@ -2,7 +2,7 @@
 
 The Pixel Watch 3's crown turns and is pressed. Turned, it scrolls the screen that is shown. In a dialog that has a time, a date or a length of time picked, it turns the number that is outlined instead, and pressed it goes to the next number, then on with what the dialog asks, as its button does.
 
-**Both work on a watch.** The drivers were written from the watch's own kernel sources and run against models of the hardware, on Linux and in a virtual machine. Two things only a watch could say were put right from it: the sensor counted nothing until its laser was given [its voltage](#the-lasers-voltage), and it counts down when the crown turns towards the end of a list. What was not read there is [below](#not-read-on-a-watch-yet).
+**Both work on a watch.** The drivers were written from the watch's own kernel sources and run against models of the hardware, on Linux and in a virtual machine. Two things only a watch could say were put right from it: the sensor counted nothing until its laser was given [its voltage](#the-lasers-voltage), and it counts down when the crown turns towards the end of a list. What it does not say is [below](#what-the-watch-does-not-say).
 
 <p align="center">
   <img src="images/watch-crown.png" width="860" alt="In a virtual machine, whose mouse wheel stands in for the crown: a page of Settings, the same page scrolled, then a time picked, its hours first and its minutes once the crown was pressed">
@@ -51,12 +51,12 @@ In a virtual machine the mouse's wheel stands in for the crown, and its middle b
 
 `tests/TouchBench` has the sensor on the touch controller's bus, and the RPM with the laser's voltage, without which the sensor counts nothing. `tests/WifiBench` has the key. The [bench in a virtual machine](touch.md#trying-them) turns the crown once it is done with the finger.
 
-## Not read on a watch yet
+## What the watch does not say
 
-[The report](wifi.md#the-report) of a build made with `-p:NetworkDiagnostics=true` says each, under `[start: supplies]` for the first and `[crown]` for the second:
+[The report](wifi.md#the-report) of a build made with `-p:NetworkDiagnostics=true` has `[start: supplies]` for the first and `[crown]` for the second:
 
-- **What the power chip says of the laser's line, before and after.** Line 21, which is always on at 1800 mV, is read as well: if it does not say so, the place of the lines on the chip is wrong, and what is said of line 28 with it. `light` was 3 to 7 with the laser off.
-- **How many steps a turn is.** The watch's sources name 350 as the sensor's usual count and do not say of what.
+- **What the power chip says of the laser's line.** Line 28 is `not read (NoPeripheral)`, and so is line 21, which is always on: the map of the watch's bus has nothing where the lines were looked for. Either they are elsewhere on the chip, or the processor is not given them. That the laser is lit is read from the sensor instead: `light` was 3 to 7 without its voltage, and is 96 to 144 with it.
+- **How many steps a turn is.** The watch's sources name 350 as the sensor's usual count and do not say of what. It was not counted yet.
 
 ## Where the facts come from
 

@@ -10,7 +10,8 @@ namespace GlieseOS.Drivers.Power;
 /// <para>
 /// Where a line's registers are is that of the maker's chips of the same age; the watch's own
 /// sources do not say it. Hence a line whose voltage is known is read as well
-/// (<see cref="KnownLine"/>).
+/// (<see cref="KnownLine"/>). On the watch none is read, that one included: the
+/// bus's map has nothing there.
 /// </para>
 /// </summary>
 internal sealed class Pm5100Lines
