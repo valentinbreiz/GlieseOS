@@ -137,7 +137,8 @@ internal sealed partial class WatchShell : IShell
         };
         _view = new WatchView(_left, _top, panel, outside)
         {
-            Visible = false
+            Visible = false,
+            Stepped = Vibrator.Tick
         };
         _system = new AppSystem(canvas, storage, settings, ShowFrame);
         TakeSettings();
