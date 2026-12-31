@@ -1,6 +1,6 @@
 # Crown
 
-The Pixel Watch 3's crown turns and is pressed. Turned, it scrolls the screen that is shown. In a dialog that has a time, a date or a length of time picked, it turns the number that is outlined instead, and pressed it goes to the next number, then on with what the dialog asks, as its button does.
+The Pixel Watch 3's crown turns and is pressed. Turned, it scrolls the screen that is shown. In a dialog that has a time, a date or a length of time picked, it turns the number that is outlined instead, and pressed it goes to the next number, then on with what the dialog asks, as its button does. Held, it asks [whether to restart or to shut down](shell.md#restart-and-shut-down).
 
 **Both work on a watch.** The drivers were written from the watch's own kernel sources and run against models of the hardware, on Linux and in a virtual machine. Two things only a watch could say were put right from it: the sensor counted nothing until its laser was given [its voltage](#the-lasers-voltage), and it counts down when the crown turns towards the end of a list. What was not read there is [below](#not-read-on-a-watch-yet).
 
@@ -32,6 +32,8 @@ The sensor is restarted and set as the watch's own system sets it, but for its s
 The crown is not published to Cosmos as a pointer. Cosmos takes the buttons of whichever pointer reported last, so a crown that turned would lift the finger off the panel. The shell gives it to the UI kit as the pointer's wheel (`TouchPointer`).
 
 A notch is a number of a picker, or 40 pixels of a list, and takes 18 of the sensor's steps (`StepsPerNotch` in `Crown.cs`). That was set by feel: 15 was a little fast.
+
+A press counts once the crown is let go, and only when it was not held (`src/Shell/MainButton.cs`): the crown held in a dialog does not also answer it.
 
 ## The laser's voltage
 

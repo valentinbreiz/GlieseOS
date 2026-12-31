@@ -7,6 +7,7 @@ using Cosmos.Kernel.System.Graphics;
 using Cosmos.Kernel.System.Input;
 using GlieseOS.Drivers.Touch;
 using GlieseOS.Hardware;
+using GlieseOS.Timekeeping;
 
 namespace GlieseOS.Shell.Watch;
 
@@ -15,7 +16,8 @@ namespace GlieseOS.Shell.Watch;
 /// mouse that stands in for it on a machine with no touchscreen, the virtual machine for one.
 /// A ring marks where it is, thicker while it presses. A ring and not a disc, so what is
 /// under the finger stays visible. The watch's crown is the pointer's wheel, and the mouse's
-/// own stands in for it.
+/// own stands in for it. Clicked, it presses the wheel, and held (<see cref="IsButtonHeld"/>) it
+/// is the shell's.
 /// <para>
 /// A mouse's mark shows from the first time it moves or presses, and stays. A finger's shows
 /// while it touches, and nothing is drawn over the face once it has lifted.
@@ -35,9 +37,13 @@ internal sealed class TouchPointer
     private const int MinThickness = 2;
 
     private readonly PointerMark _mark;
+    private readonly MainButton _button = new();
 
     /// <summary>Whether the pointer moved or pressed since the kernel started.</summary>
     private bool _seen;
+
+    /// <summary>True for the one pass in which the crown was pressed for long enough to be held.</summary>
+    public bool IsButtonHeld => _button.IsHeld;
 
     public TouchPointer(int width, int height)
     {
@@ -72,11 +78,12 @@ internal sealed class TouchPointer
         int wheel = Crown.Read() - (MouseManager.ScrollDelta * PointerManager.WheelNotch);
         MouseManager.ResetScrollDelta();
 
+        _button.Update(Crown.IsPressed || MouseManager.MiddleButton, Timekeeper.Milliseconds);
         PointerManager pointer = Gui.Pointer;
-        pointer.Update(MouseManager.X, MouseManager.Y, MouseManager.LeftButton, MouseManager.RightButton, wheel, Crown.IsPressed || MouseManager.MiddleButton);
-        if (pointer.IsWheelPressed)
+        pointer.Update(MouseManager.X, MouseManager.Y, MouseManager.LeftButton, MouseManager.RightButton, wheel, _button.IsClicked);
+        if (_button.IsClicked || _button.IsHeld)
         {
-            Log.WriteString("[GlieseOS] crown pressed\n");
+            Log.WriteString(_button.IsHeld ? "[GlieseOS] crown held\n" : "[GlieseOS] crown pressed\n");
         }
 
         bool pressed = _mark.IsPressed;

@@ -10,6 +10,27 @@ They are made for a finger: a list follows it and goes on a little after it lift
 
 Their text is in [Open Sans](https://github.com/googlefonts/opensans), drawn with soft edges by Cosmos's TrueType rasterizer, at the size and in the lines of the bitmap font the screens were laid out with.
 
+## Restart and shut down
+
+The device's main button held for 0.8 s opens a menu over whatever is shown, on the watch and on the phone: **Restart**, **Shut down**, or **Cancel**. Back leaves it too, and Home on the phone, and the screen under it comes back as it was. While an alarm rings the button opens nothing, and an alarm that rings takes the menu's place: it is to be answered first.
+
+<p align="center">
+  <img src="images/power-menu.png" width="560" alt="The menu on the watch, which has the whole panel, and on the phone, a card over the home screen">
+</p>
+
+| | The main button | In a virtual machine |
+|---|---|---|
+| Watch | [the crown](crown.md) | the mouse's middle button |
+| Phone | the power key, which [has no driver yet](pinephone.md#what-the-real-phone-needs) | the mouse's middle button |
+
+The menu is one class and one layout for both (`src/Shell/PowerMenu.cs`, `Resources/Power.xml`). Nothing has to be saved first: a file is on the disk by the time what wrote it goes on.
+
+The machine's firmware does the rest, when it is asked (`src/Hardware/MachinePower.cs`). Cosmos 3.0.109 asks with the instruction QEMU's machine takes, `HVC`. The watch's firmware takes the other one, `SMC`, which its device tree, its ACPI table and its UEFI firmware's own restart all say, so the kernel has that call itself. A firmware that refuses leaves the menu there, with its answer.
+
+> **On the watch, Restart does not come back to GlieseOS.** Its UEFI firmware is started from a computer for now (`fastboot boot`), and lasts until the watch restarts: the bootloader then starts the system it has, which is Google's.
+
+**Neither was tried on a watch yet.** In QEMU both instructions were seen to restart the machine and to turn it off, each on a machine that takes it.
+
 ## The skin
 
 The phone's components (the buttons, the switches, the tiles, the cards and their rows, the lists, the bars of commands, the dialogs, the keyboard, the two bars) are not drawn in code. Each one asks the shell's skin for its frames by name (`button.normal`) and the UI kit draws them, stretching what has to stretch. The shell reads the skin when it starts and gives it to the kit's touch components (`ShellSkin.Load`). The skin is two files in the kit's format, and a mask, under `Resources/Themes/`:

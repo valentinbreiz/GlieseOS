@@ -97,7 +97,7 @@ exec "$QEMU" \
     -device virtio-keyboard-device \
     -device virtio-mouse-device \
     "${NETWORK_ARGS[@]}" \
-    -boot d -no-reboot \
+    -boot d \
     -serial "$SERIAL" \
     "${DISPLAY_ARGS[@]}" \
     "${EXTRA[@]}"

@@ -10,6 +10,7 @@ Each STEP runs in order once the serial log shows the boot marker:
     move=DX,DY       move the pointer by that many pixels (relative, like a finger drag)
     tap              press and release the left button (a tap)
     press / release  hold or lift the finger
+    hold=SECONDS     hold the phone's main button (the mouse's middle one)
     key=NAME         press a key (QEMU qcode: ret, esc, a, ...)
 
 The serial output goes to DIR/uart.log. Exit code 0 when every step ran and
@@ -125,8 +126,8 @@ def ppm_to_png(ppm_path, png_path):
     return width, height
 
 
-def button(down):
-    return {"type": "btn", "data": {"down": down, "button": "left"}}
+def button(down, which="left"):
+    return {"type": "btn", "data": {"down": down, "button": which}}
 
 
 def run_step(qmp, step, out):
@@ -161,6 +162,10 @@ def run_step(qmp, step, out):
         send(qmp, [button(True)])
     elif name == "release":
         send(qmp, [button(False)])
+    elif name == "hold":
+        send(qmp, [button(True, "middle")])
+        time.sleep(float(value))
+        send(qmp, [button(False, "middle")])
     elif name == "key":
         qmp.command("send-key", keys=[{"type": "qcode", "data": value}])
     else:
