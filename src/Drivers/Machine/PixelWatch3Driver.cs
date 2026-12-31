@@ -172,7 +172,10 @@ internal sealed class PixelWatch3Driver : Driver
             DeviceResource.MemoryWindow(ClockControllerBase, ClockControllerLength),
             DeviceResource.MemoryWindow(PinControllerBase, WifiPinControllerLength),
         ];
-        SdhciMsmBoard wifi = new(WifiBusClockPin, WifiBusCommandPin, WifiBusDataPins, WifiBusPinFunction, WifiPowerPin, WifiWakePin, WifiHostWakePin, bench: null);
+        SdhciMsmBoard wifi = new(WifiBusClockPin, WifiBusCommandPin, WifiBusDataPins, WifiBusPinFunction, WifiPowerPin, WifiWakePin, WifiHostWakePin, bench: null)
+        {
+            SupplyLine = PixelWatch3Supplies.WifiBus.Line,
+        };
         SimpleBus buses = new(
             new SimpleBus.Device(new PlatformIdentity($"i2c@{TouchBusBase:x}", [GeniI2cDriver.Compatible]), resources, board),
             new SimpleBus.Device(new PlatformIdentity($"sdhci@{WifiBusBase:x}", [SdhciMsmDriver.Compatible]), wifiResources, wifi));

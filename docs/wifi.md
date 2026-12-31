@@ -77,7 +77,7 @@ The watch's own system asks the RPM for line 17 before it uses the bus: 1800 mV,
 
 **Why it does is not proven.** The first two kernels that spoke to the RPM started once each on the watch, and had no network card. The two flashed before them did not speak to it, and were on the network. An RPM that lets go of what the boot firmware had asked for, once the kernel opens the link, fits that: a bench whose model does so loses its card the same way, and finds it again when the line is asked for. Nothing read on the watch says that its RPM does.
 
-[The report](#the-report) tells: under `[start: supplies]`, what the power chip says of line 17 before it is asked for, and after. `off` before is an RPM that let go of it.
+[The report](#the-report) tells: under `[start: supplies]`, what the power chip says of line 17 before it is asked for, and after. `off` before is an RPM that let go of it. When the card is not found there is no report, and Settings > Network says why, with the line as the power chip then has it.
 
 ## What the watch read
 

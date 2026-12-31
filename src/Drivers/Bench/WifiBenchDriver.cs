@@ -190,7 +190,10 @@ internal sealed class WifiBenchDriver : Driver
             PixelWatch3Driver.WifiPowerPin,
             PixelWatch3Driver.WifiWakePin,
             PixelWatch3Driver.WifiHostWakePin,
-            new BenchRegisters(controller, clocks, pins));
+            new BenchRegisters(controller, clocks, pins))
+        {
+            SupplyLine = PixelWatch3Supplies.WifiBus.Line,
+        };
 
         // The bus of the power chip, over its models. The arbiter's is a bench of its own: its
         // three blocks of registers are in the order of its node's windows.
