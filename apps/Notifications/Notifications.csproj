@@ -1,0 +1,11 @@
+<Project Sdk="NetWasm.Sdk">
+
+  <Import Project="../sdk/App.props" />
+
+  <!-- The SDK's class for the "notifications" interface is named Notifications, as the app is: the
+       app's code is in NotificationsApp, so that Notifications means the class. -->
+  <PropertyGroup>
+    <RootNamespace>NotificationsApp</RootNamespace>
+  </PropertyGroup>
+
+</Project>

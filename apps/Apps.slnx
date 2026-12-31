@@ -4,6 +4,7 @@
     <Project Path="Clock/Clock.csproj" />
     <Project Path="CosmicInw4ders/CosmicInw4ders.csproj" />
     <Project Path="Files/Files.csproj" />
+    <Project Path="Notifications/Notifications.csproj" />
     <Project Path="PanelPon4/PanelPon4.csproj" />
     <Project Path="Settings/Settings.csproj" />
     <Project Path="Store/Store.csproj" />

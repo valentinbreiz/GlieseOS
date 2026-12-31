@@ -505,6 +505,36 @@ interface bluetooth {
   forget: func();
 }
 
+/// The notifications of the phone paired with the device, which its app Gadgetbridge sends. The
+/// system shows each one as it comes, on a watch, whatever apps there are. It keeps the last 20,
+/// until it restarts or the phone is forgotten. An app that asks for the interface reads what
+/// they say.
+interface notifications {
+  record notification-info {
+    id: s32,
+    /// The app of the phone it is from.
+    app: string,
+    /// Who wrote, or what it is about.
+    title: string,
+    /// The rest, a line feed between two lines. Empty for none.
+    text: string,
+    /// How long ago it came, in seconds.
+    age: u32,
+  }
+
+  /// A number that is another each time the notifications change: cheaper to ask for than all.
+  revision: func() -> u32;
+
+  /// The notifications, the last that came first.
+  all: func() -> list<notification-info>;
+
+  /// Drops one, on the phone too when it is there. It answers false when no notification has
+  /// that id any more.
+  dismiss: func(id: s32) -> bool;
+
+  dismiss-all: func();
+}
+
 /// What rings when its time comes, whatever the device shows and with the app closed: the
 /// alarms and the timer. The system shows what rings over everything else, until it is
 /// stopped or put off. They are the device's and not one app's: every app that asks for the
@@ -886,6 +916,7 @@ world program {
   import system;
   import settings;
   import bluetooth;
+  import notifications;
   import alarms;
   import memory;
   import processes;

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notifications' screen, in two pages: the list, and what a row of it opens. A long text is in a
+     Label on a phone, which would bring its keyboard up for a TextArea, and in a TextArea on a
+     watch, which has all of its lines. Program.cs fills all of it. -->
+<Screen title="Notifications" onBack="back" onShow="show">
+  <Page id="list-page">
+    <ListBox id="list" fill="true" onTap="open" />
+    <CommandBar id="bar" hidden="true">
+      <Command icon="delete" text="Clear all" onClick="ask-clear" />
+    </CommandBar>
+  </Page>
+  <Page id="page">
+    <Label id="title" wrap="true" />
+    <Label id="text" wrap="true" hidden="true" />
+    <TextArea id="long-text" hidden="true" />
+    <Label id="age" color="dim" />
+    <Button text="Dismiss" onClick="dismiss" />
+  </Page>
+  <Dialog id="clear-dialog" title="Clear all" text="They go from the phone too." accept="Clear" onAccept="clear" />
+</Screen>
