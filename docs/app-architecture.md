@@ -288,7 +288,7 @@ Every app whose module is loaded is a process, and so is the shell. `ProcessTabl
 
 They all run on the one loop, which tells the table where its time went. What a pass spends in the screen shown (its components, its app's code, the drawing of its screen) is that app's. The rest of the pass is the shell's. The time the loop waits is nobody's.
 
-Memory is told apart the same way. Only the app shown runs, so what the heap grows by while it is shown is its own: its module, what the engine makes of it, the memory of the module, what its screen is drawn with. The kernel reads the heap right after each collection, when no garbage is left in it, and collects at once when an app is opened, left or ended (`ProcessTable.CountMemory`). The shell has the rest of the memory in use, with the room the collector keeps free. So the processes together make the `Memory` the Task Manager shows. In the PinePhone virtual machine most apps hold 8 to 12 MB, of which the picture of the screen is 3.6 MB and the module's own memory 0.3 MB once started.
+Memory is told apart the same way. Only the app shown runs, so what the heap grows by while it is shown is its own: its module, what the engine makes of it, the memory of the module, what its screen is drawn with. The kernel reads the heap right after each collection, when no garbage is left in it, and collects at once when an app is opened, left or ended (`ProcessTable.CountMemory`). The shell has the rest of the memory in use, with the room the collector keeps free. So the processes together make the `Memory` the Task Manager shows. In the phone's virtual machine most apps hold 8 to 12 MB, of which the picture of the screen is 3.6 MB and the module's own memory 0.3 MB once started.
 
 The `processes` interface reads that table (`processes.all`, and `processes.memory` for one process) and does two things to a process: end it and show it. The shell cannot be ended. An app that asks for its own end is running at that moment, and a module cannot be dropped under its own code: it goes once the call returns.
 
@@ -548,7 +548,7 @@ Medians of three boots of each, taken in turn, with WACS 0.18.1; the frames a se
 
 ## What it costs
 
-Measured on the Task Manager in the PinePhone virtual machine, which emulates the phone's CPU. Nothing here was measured on a real PinePhone.
+Measured on the Task Manager in the phone's virtual machine, which emulates a Cortex-A53. Nothing here was measured on a real phone.
 
 | | |
 |---|---|
@@ -620,7 +620,7 @@ And on Cosmic Inw4ders, the console and its cartridge. These come from a kernel 
 
 A kernel built against a release older than 3.0.101 has the defect again. A halt can then come from any app, not from the game alone, and which sequence meets it changes from one build of the kernel to the next.
 
-On 3.0.109, in the PinePhone virtual machine, no boot halted:
+On 3.0.109, in the phone's virtual machine, no boot halted:
 
 - With every app in its image, About, the game and the Task Manager ran in one boot: the game was played, the Task Manager listed the two others, switched to the game and ended both, and both were opened again, through 29 collections.
 - Files ran its scenario once, seven boots, through 5 to 33 collections each.

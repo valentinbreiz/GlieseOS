@@ -4,7 +4,7 @@ Files is the phone's file manager: it shows the folders and the files of the pho
 
 <p align="center">
   <img src="../../docs/images/files-app.png" alt="Files running in GlieseOS" width="320"><br>
-  <sub>Files, on a folder of the phone's storage, in the PinePhone virtual machine.</sub>
+  <sub>Files, on a folder of the phone's storage, in the phone's virtual machine.</sub>
 </p>
 
 It lists a folder with its folders first, by name or by size, each entry with a picture of its kind, and a finger scrolls the list. A tap on a row opens a folder, or a file in the app that opens its kind: a text in the [Text Editor](../TextEditor/README.md). A file no app opens has its details told in a dialog. Back goes to the folder above. New folder asks for a name, which the keyboard on the screen types. A finger that stays on a row, or Select, starts a selection: a tap then marks a row, and the bar under the list renames what is marked or deletes it, a folder with all it holds. Nothing is deleted before a dialog has said what will be and was answered.

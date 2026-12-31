@@ -6,7 +6,7 @@ The sources of an app for GlieseOS are four files in a folder: a project, a mani
 
 <p align="center">
   <img src="images/laps-app.png" alt="The Laps app running in GlieseOS" width="320"><br>
-  <sub>Laps, the app this page writes, in the PinePhone virtual machine.</sub>
+  <sub>Laps, the app this page writes, in the phone's virtual machine.</sub>
 </p>
 
 ## What you need

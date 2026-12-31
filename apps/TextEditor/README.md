@@ -4,7 +4,7 @@ The Text Editor writes and changes the texts of the phone's storage. Its tile st
 
 <p align="center">
   <img src="../../docs/images/text-editor-app.png" alt="The Text Editor running in GlieseOS" width="640"><br>
-  <sub>The Text Editor, in the PinePhone virtual machine: a text tapped in Files, then the same text with the keyboard out and a change to save.</sub>
+  <sub>The Text Editor, in the phone's virtual machine: a text tapped in Files, then the same text with the keyboard out and a change to save.</sub>
 </p>
 
 The text fills the screen, under the name of its file. A finger scrolls it and throws it. A tap puts the caret where the finger lands and brings up the keyboard at the bottom of the screen, under Save and New, and Back hides the keyboard. A keyboard plugged into the phone types too, and its arrows, Home, End, Page Up and Page Down move the caret.

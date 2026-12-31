@@ -4,7 +4,7 @@ Clock has alarms, a timer, a stopwatch and the time in other cities. The Store i
 
 <p align="center">
   <img src="../../docs/images/clock-app.png" alt="Clock running in GlieseOS" width="640"><br>
-  <sub>Clock, in the PinePhone virtual machine: its first page, and its timer ringing over About with Clock closed.</sub>
+  <sub>Clock, in the phone's virtual machine: its first page, and its timer ringing over About with Clock closed.</sub>
 </p>
 
 Its first page says what each part is doing, and a tap opens one. [Clock](../../docs/apps.md#clock) has what each does, how it rings and what it looks like on the watch.

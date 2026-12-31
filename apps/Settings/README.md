@@ -4,7 +4,7 @@ Settings changes how the system looks, how it tells the time, which WiFi network
 
 <p align="center">
   <img src="../../docs/images/settings-app.png" alt="Settings running in GlieseOS" width="640"><br>
-  <sub>Settings, in the PinePhone virtual machine: the page of the accent and the wallpaper, and the one of the date and the time.</sub>
+  <sub>Settings, in the phone's virtual machine: the page of the accent and the wallpaper, and the one of the date and the time.</sub>
 </p>
 
 Its first page lists the parts of the phone that have settings, each with what it is set to, and a tap opens one:

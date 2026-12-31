@@ -1,6 +1,6 @@
 # GlieseOS
 
-A watch and phone operating system written in C#, made with [Cosmos](https://github.com/CosmosOS/Cosmos) and [Aura.UI](https://github.com/aura-systems/Aura.UI). It runs on the Pixel Watch 3, and its first phone is the PinePhone, which it runs on in a virtual machine so far.
+A watch and phone operating system written in C#, made with [Cosmos](https://github.com/CosmosOS/Cosmos) and [Aura.UI](https://github.com/aura-systems/Aura.UI). It runs on the Pixel Watch 3, and its first phone is to be the Fairphone (Gen. 6+): the phone's side runs in a virtual machine so far.
 
 https://github.com/user-attachments/assets/8584ebbb-62d6-49ec-b24a-c1fa0925c170
 
@@ -84,9 +84,9 @@ fastboot flashing unlock
 
 Build the kernel with `dotnet build -r linux-arm64`, which leaves the serial log and PCI off, as a real watch needs it. The kernel is `bin/Debug/net10.0/linux-arm64/GlieseOS.elf`. Flash `bootpkg.bin` to the inactive modem slot, boot the UEFI image, then copy to the EFI partition Limine, the kernel, and [the watch's device tree with the `limine.conf` that names it](docs/touch.md).
 
-## The PinePhone
+## The Fairphone
 
-GlieseOS runs in a virtual machine with the PinePhone's CPU model, memory, panel and storage size. It does not run on a real one yet: [The PinePhone](docs/pinephone.md) has what is missing.
+The phone GlieseOS targets is the Fairphone (Gen. 6+). It does not run on a real one yet, only in a virtual machine, whose panel and memory are smaller than the phone's: [The Fairphone](docs/fairphone.md) has the hardware, how a kernel can be started on it and what is missing.
 
 ## License
 

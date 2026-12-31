@@ -4,7 +4,7 @@ The Task Manager shows what the phone runs, ends an app and shows one. The Store
 
 <p align="center">
   <img src="../../docs/images/task-manager.png" alt="The Task Manager running in GlieseOS" width="320"><br>
-  <sub>The Task Manager, an app in WebAssembly, in the PinePhone virtual machine. The game waits while another app is shown.</sub>
+  <sub>The Task Manager, an app in WebAssembly, in the phone's virtual machine. The game waits while another app is shown.</sub>
 </p>
 
 It shows the CPU's load, the memory, the up time, the threads and the collections, then the processes with their share of the CPU and the memory each holds, once a second. Tap a process to select it: End task ends an app, which starts afresh the next time its tile is opened, and Switch to shows it. The shell is a process too, and runs as long as the phone: it cannot be ended.

@@ -12,7 +12,7 @@ namespace GlieseOS.Hardware;
 
 /// <summary>
 /// Reads what the running kernel sees of the machine (<see cref="MachineFacts"/>). Every value
-/// is read from the kernel at boot, none is copied from the PinePhone's data sheet: an app
+/// is read from the kernel at boot, none is copied from a phone's data sheet: an app
 /// that shows them shows what was found, so it tells a wrong VM setup from a right one.
 /// </summary>
 internal static class MachineFactsReader

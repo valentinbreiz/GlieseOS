@@ -4,7 +4,7 @@
 
 <p align="center">
   <img src="../../docs/images/cosmic-inw4ders.png" alt="Cosmic Inw4ders running in GlieseOS" width="320"><br>
-  <sub>Cosmic Inw4ders, a WASM-4 game by Pierro, in the PinePhone virtual machine.</sub>
+  <sub>Cosmic Inw4ders, a WASM-4 game by Pierro, in the phone's virtual machine.</sub>
 </p>
 
 Apps on GlieseOS are WebAssembly modules: code the kernel can run without trusting it, because a module reaches nothing but the functions its host hands it. So a game written for another machine runs as its author built it.

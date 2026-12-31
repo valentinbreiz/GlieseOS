@@ -62,7 +62,7 @@ internal sealed class PhoneShell : IShell
     private RingingScreen? _ring;
 
     /// <summary>
-    /// The phone's main button. The kernel has no driver for the PinePhone's, which is behind its
+    /// The phone's main button. The kernel has no driver for the Fairphone's, which is behind its
     /// power chip: the middle button of a virtual machine's mouse stands in for it.
     /// </summary>
     private readonly MainButton _button = new();

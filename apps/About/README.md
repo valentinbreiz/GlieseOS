@@ -4,7 +4,7 @@ About shows what the kernel found of the machine it runs on, its battery, how it
 
 <p align="center">
   <img src="../../docs/images/about-app.png" alt="About running in GlieseOS" width="320"><br>
-  <sub>About, in the PinePhone virtual machine: what the kernel found of the machine, and how its network is set.</sub>
+  <sub>About, in the phone's virtual machine: what the kernel found of the machine, and how its network is set.</sub>
 </p>
 
 Its screen is four cards:
@@ -16,7 +16,7 @@ Its screen is four cards:
 | The network | Network, MAC address, IP address, Subnet mask, Gateway, DNS server |
 | The wallpaper | who it is credited to |
 
-Every value of the first three cards comes from the system. The battery and the network are read again every two seconds. None is copied from a data sheet, so the screen tells a wrong virtual machine from a right one. A disk, a pointer or a network device the kernel did not find reads `none`, and so does an address the device does not have. [The virtual machine](../../docs/pinephone.md#the-virtual-machine) has what each row reads there.
+Every value of the first three cards comes from the system. The battery and the network are read again every two seconds. None is copied from a data sheet, so the screen tells a wrong virtual machine from a right one. A disk, a pointer or a network device the kernel did not find reads `none`, and so does an address the device does not have. [The virtual machine](../../docs/fairphone.md#the-virtual-machine) has what each row reads there.
 
 ## What it reaches
 

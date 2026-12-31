@@ -4,14 +4,14 @@
 
 <p align="center">
   <img src="../../docs/images/panelpon4.png" alt="panelpon4 running in GlieseOS" width="320"><br>
-  <sub>panelpon4, a WASM-4 game by CanyonTurtle, in the PinePhone virtual machine.</sub>
+  <sub>panelpon4, a WASM-4 game by CanyonTurtle, in the phone's virtual machine.</sub>
 </p>
 
 The game is not ported: its cartridge is the file wasm4.org plays. It comes in an app like [Cosmic Inw4ders](../CosmicInw4ders/README.md), whose own code, in C#, is the console around it: the gamepad, and what has the cartridge run.
 
 Match three blocks or more of a color in a row or a column, before the blocks that rise from the bottom reach the top. The arrows move a cursor two blocks wide, X swaps the two blocks under it, and Z raises the floor by a row. Play with a finger on the gamepad, or swipe a block across the game's screen, or use a keyboard: the arrows, X or the space bar, Z or C. The title screen offers a tutorial, a marathon and a story against the phone; its versus mode needs a second gamepad, which the phone does not have. Home leaves the game, which waits where it was, and Back ends it.
 
-The line under the console's screen says how fast the game runs. A frame of this game costs about ten times one of Cosmic Inw4ders. Its cartridge runs in the engine's fastest interpreter, and in the PinePhone's virtual machine its menus and a game run 51 to 59 frames a second, where it is written for 60. How fast the phone itself runs it is not known yet. When the phone falls behind, the app drops the frames it cannot run instead of running further and further behind, and the line says how many ran.
+The line under the console's screen says how fast the game runs. A frame of this game costs about ten times one of Cosmic Inw4ders. Its cartridge runs in the engine's fastest interpreter, and in the phone's virtual machine its menus and a game run 51 to 59 frames a second, where it is written for 60. How fast the phone itself runs it is not known yet. When the phone falls behind, the app drops the frames it cannot run instead of running further and further behind, and the line says how many ran.
 
 The app's code is about 180 lines of C#, which make a module of 37 KB beside a cartridge of 63 KB. The console has no sound yet, and what the cartridge saves, the characters it unlocked and the marathon's best chain, is lost when its app ends.
 
