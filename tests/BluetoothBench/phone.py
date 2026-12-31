@@ -72,6 +72,8 @@ class Watch:
         self.order('end')
         await self.wait('counts')
         await asyncio.wait_for(self.process.wait(), 5)
+        # A virtual controller calls on after it was taken off the link.
+        self.controller.le_legacy_advertiser.stop()
         self.link.remove_controller(self.controller)
         await self.transport.close()
         return next((value for word, value in self.said if word == 'counts'), 'nothing')
@@ -347,6 +349,52 @@ async def restarted(link, bench, port):
     print('  ', await watch.stop())
 
 
+async def switched(link, bench, port):
+    print('\nBluetooth turned off on the watch, with the phone there')
+    watch, phone = Watch(link, bench), await make_phone(link, 'Phone 5', 'C9:F4:F3:F2:F1:F0')
+    await watch.start(port)
+    pairs_with(phone, Typist(watch))
+    connection = await phone.connect((await find(phone)).address)
+    await connection.pair()
+    await watch.wait('state', 'trusted')
+    address, at = connection.peer_address, watch.now()
+    gone = asyncio.get_running_loop().create_future()
+    connection.on('disconnection', lambda reason: gone.done() or gone.set_result(reason))
+    watch.order('off')
+    check('the phone is let go, by who wears the watch', await asyncio.wait_for(gone, 5) == hci.HCI_REMOTE_USER_TERMINATED_CONNECTION_ERROR)
+    await watch.wait('state', 'alone', at)
+    seen = await refused(find(phone))
+    check(f'and does not find the watch any more ({seen})', seen == 'TimeoutError')
+    watch.order('on')
+    check('on again, it does', (await find(phone)).address == address)
+    connection = await phone.connect(address)
+    at = watch.now()
+    await connection.encrypt()
+    check('and comes back with no code', await watch.wait('state', 'trusted', at) is not None and not any(word == 'code' for word, value in watch.said[at:]))
+
+    print('\nThe phone is forgotten on the watch')
+    at = watch.now()
+    gone = asyncio.get_running_loop().create_future()
+    connection.on('disconnection', lambda reason: gone.done() or gone.set_result(reason))
+    watch.order('forget')
+    check('it is let go', await asyncio.wait_for(gone, 5) == hci.HCI_REMOTE_USER_TERMINATED_CONNECTION_ERROR)
+    await watch.wait('state', 'alone', at)
+    connection = await phone.connect((await find(phone)).address)
+    error = await refused(connection.encrypt())
+    check(f'its key is not known ({error})', error == hci.HCI_PIN_OR_KEY_MISSING_ERROR)
+    if phone.connections:
+        at = watch.now()
+        await connection.disconnect()
+        await watch.wait('state', 'alone', at)
+    phone.keystore = MemoryKeyStore()
+    pairs_with(phone, Typist(watch))
+    connection = await phone.connect((await find(phone)).address)
+    at = watch.now()
+    await connection.pair()
+    check('a new code pairs it again', await watch.wait('state', 'trusted', at) is not None and await watch.wait('code', after=at) is not None)
+    print('  ', await watch.stop())
+
+
 async def session(link, bench, port):
     """A link for the benches that have no phone: it is written down, and played again there (LinkSession.cs)."""
     print('\nA link that is written down')
@@ -382,7 +430,7 @@ async def main(bench):
     return 1 if failed else 0
 
 
-SCENARIOS = [session] if len(sys.argv) > 2 else [usual, refusals, restarted]
+SCENARIOS = [session] if len(sys.argv) > 2 else [usual, refusals, restarted, switched]
 
 if __name__ == '__main__':
     sys.exit(asyncio.run(main(sys.argv[1])))

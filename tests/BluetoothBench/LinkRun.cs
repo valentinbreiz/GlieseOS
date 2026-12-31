@@ -84,6 +84,14 @@ internal static class LinkRun
             {
                 link.Decline();
             }
+            else if (asked is "on" or "off")
+            {
+                link.Turn(asked == "on");
+            }
+            else if (asked == "forget")
+            {
+                link.Forget();
+            }
             else if (asked is not null && asked.StartsWith("tell ", StringComparison.Ordinal))
             {
                 Say("told", link.Tell(Encoding.Latin1.GetBytes(asked[5..] + "\r\n")) ? "yes" : "no");

@@ -28,6 +28,7 @@ internal static class Program
         SessionChecks.Run();
         AttributeChecks.Run();
         LinkChecks.Run();
+        SwitchChecks.Run();
         TrustChecks.Run();
         Speeds();
         LineAlone();

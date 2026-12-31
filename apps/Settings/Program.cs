@@ -6,9 +6,10 @@ using GlieseOS.Sdk;
 namespace SettingsApp;
 
 /// <summary>
-/// Settings: the device's accent color and its wallpaper, its time zone and clock, and how it
-/// takes its network address. The screen is Settings.xml, in pages: the list of the parts of
-/// the device that have settings, a page for each, and the time zones under Date &amp; time.
+/// Settings: the device's accent color and its wallpaper, its time zone and clock, the phone
+/// paired with it, and how it takes its network address. The screen is Settings.xml, in pages:
+/// the list of the parts of the device that have settings, a page for each, the time zones under
+/// Date &amp; time, and the phone under Network (BluetoothPage.cs).
 /// Every value comes from the system and goes back to it: a change is in force at once, and
 /// the system keeps it on the device's storage.
 /// </summary>
@@ -81,6 +82,8 @@ internal static class Program
     private static Element s_zonesList;
 
     private static Element s_networkPage;
+    private static Element s_bluetoothCard;
+    private static Element s_bluetooth;
     private static Element s_automatic;
     private static Element s_address;
     private static Element s_subnetMask;
@@ -127,6 +130,8 @@ internal static class Program
         s_zonesPage = App.Find("zones");
         s_zonesList = App.Find("zones-list");
         s_networkPage = App.Find("network");
+        s_bluetoothCard = App.Find("bluetooth-card");
+        s_bluetooth = App.Find("bluetooth");
         s_automatic = App.Find("automatic");
         s_address = App.Find("address");
         s_subnetMask = App.Find("subnet-mask");
@@ -175,6 +180,8 @@ internal static class Program
             App.Find($"{part}-field").SetKeys(FieldKeys.Address);
         }
 
+        App.On("bluetooth", ShowBluetooth);
+        BluetoothPage.Start();
         App.Every(LookPeriod, OnLook);
 
         ShowSections();
@@ -211,6 +218,11 @@ internal static class Program
         else if (s_shown == "wallpapers")
         {
             ShowPersonalization();
+        }
+        else if (s_shown == "bluetooth-page")
+        {
+            BluetoothPage.Leave();
+            ShowNetwork();
         }
         else
         {
@@ -435,7 +447,7 @@ internal static class Program
     {
         LinkInfo link = Phone.Link;
         TimeSettings clock = Settings.Clock;
-        string seen = $"{Phone.Time.Minute} {(int)link.State} {link.Name} {link.Problem} {Phone.Network.Address} {clock.Server} {clock.Automatic}";
+        string seen = $"{Phone.Time.Minute} {(int)link.State} {link.Name} {link.Problem} {Phone.Network.Address} {clock.Server} {clock.Automatic} {(int)Bluetooth.Status.State}";
         if (seen == s_seen)
         {
             return;
@@ -510,6 +522,13 @@ internal static class Program
         Show(s_networkPage, "network");
     }
 
+    /// <summary>The Bluetooth's row was tapped: the phone paired with the device.</summary>
+    private static void ShowBluetooth()
+    {
+        BluetoothPage.Open();
+        Show(App.Find("bluetooth-page"), "bluetooth-page");
+    }
+
     private static void ShowAccentName(int index)
     {
         s_accentName.SetText(index >= 0 && index < s_palette.Length ? s_palette[index].Name : string.Empty);
@@ -572,6 +591,17 @@ internal static class Program
             : [settings.Address, settings.SubnetMask, settings.Gateway, settings.DnsServer];
         s_automatic.Checked = settings.Automatic;
 
+        BluetoothStatus bluetooth = Bluetooth.Status;
+        if (bluetooth.State == BluetoothState.Absent)
+        {
+            s_bluetoothCard.Hide();
+        }
+        else
+        {
+            s_bluetoothCard.Show();
+        }
+
+        s_bluetooth.SetText(BluetoothPage.InShort(bluetooth));
         s_address.SetText(s_addresses[0].Length > 0 ? s_addresses[0] : IsConnected(link) ? "none yet" : "not connected");
         s_subnetMask.SetText(OrNone(s_addresses[1]));
         s_gateway.SetText(OrNone(s_addresses[2]));

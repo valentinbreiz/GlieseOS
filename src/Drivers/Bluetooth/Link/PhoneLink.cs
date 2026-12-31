@@ -10,11 +10,12 @@ namespace GlieseOS.Drivers.Bluetooth.Link;
 /// paired reads the watch's name and nothing else, and does not stay.
 /// <para>
 /// The key of the last phone that was paired is kept in memory: that phone comes back without a
-/// code until the watch restarts.
+/// code until the watch restarts, or until <see cref="Forget"/>.
 /// </para>
 /// <para>
-/// One thread calls <see cref="Start"/> then <see cref="Step"/>. The shell reads
-/// <see cref="Code"/> and calls <see cref="Decline"/> from another.
+/// One thread calls <see cref="Start"/> then <see cref="Step"/>. The shell and the apps are on
+/// another: they read <see cref="State"/> and <see cref="Code"/>, and what they ask with
+/// <see cref="Decline"/>, <see cref="Turn"/> and <see cref="Forget"/> is done at the next step.
 /// </para>
 /// </summary>
 internal sealed class PhoneLink
@@ -89,8 +90,11 @@ internal sealed class PhoneLink
     private byte[]? _newKey;
     private ulong _strangerSince;
     private bool _isEnding;
+    private bool _isVisible;
     private volatile string? _code;
     private volatile bool _declined;
+    private volatile bool _isOn = true;
+    private volatile bool _forgets;
 
     /// <param name="port">The chip, its firmware running.</param>
     /// <param name="chipAddress">The address the chip gives itself, its lowest byte first.</param>
@@ -136,8 +140,19 @@ internal sealed class PhoneLink
 
     public bool IsTrusted { get; private set; }
 
-    /// <summary>Whether the watch has the key of a phone that was paired since it started.</summary>
-    public bool HasPhone => _key is not null;
+    /// <summary>Whether the watch is to be on the air. No phone sees it otherwise, the one it knows included. Any thread.</summary>
+    public bool IsOn => _isOn;
+
+    /// <summary>Whether the watch has the key of a phone that was paired since it started. Any thread.</summary>
+    public bool HasPhone => _key is not null && !_forgets;
+
+    /// <summary>How far the watch is with its phone. Any thread.</summary>
+    public PhoneLinkState State =>
+        Failure is not null ? PhoneLinkState.Failed
+        : !_isOn ? PhoneLinkState.Off
+        : !IsConnected || _forgets ? PhoneLinkState.Waiting
+        : IsTrusted ? PhoneLinkState.Connected
+        : PhoneLinkState.Joining;
 
     /// <summary>The code to type on the phone, six digits; null while there is none. Any thread.</summary>
     public string? Code => _code;
@@ -170,6 +185,18 @@ internal sealed class PhoneLink
     public void Decline()
     {
         _declined = true;
+    }
+
+    /// <summary>Has the watch leave the air, with the phone that is on it, or come back. The chip runs on, silent. Any thread.</summary>
+    public void Turn(bool on)
+    {
+        _isOn = on;
+    }
+
+    /// <summary>Has the watch forget the phone it knows, which it lets go: a code is needed again. Any thread.</summary>
+    public void Forget()
+    {
+        _forgets = true;
     }
 
     /// <summary>Has the phone told a line's bytes.</summary>
@@ -259,9 +286,10 @@ internal sealed class PhoneLink
 
         _log.Stage($"bt: room for {count} pieces of {length}");
         _packets = new LinkPackets(_port, length, count);
-        failure = Command(SetAddress, Address.Bytes) ?? SayWhoItIs() ?? BeVisible();
+        failure = Command(SetAddress, Address.Bytes) ?? SayWhoItIs() ?? Command(SetVisible, [1]);
         if (failure is null)
         {
+            _isVisible = true;
             _log.Stage($"bt: visible, \"{Name}\"");
         }
 
@@ -315,11 +343,6 @@ internal sealed class PhoneLink
             ?? Command(SetMoreWords, Words([(byte)(1 + name.Length), AboutName, .. name]));
     }
 
-    private string? BeVisible()
-    {
-        return Command(SetVisible, [1]);
-    }
-
     /// <summary>Words of the watch as the chip takes them: their length, then room for the longest.</summary>
     private static byte[] Words(byte[] words)
     {
@@ -363,6 +386,7 @@ internal sealed class PhoneLink
             }
         }
 
+        failure ??= Obey(packets);
         if (failure is not null || packets.Link < 0)
         {
             _declined = false;
@@ -382,13 +406,52 @@ internal sealed class PhoneLink
             _strangerSince = now;
         }
 
-        if ((expired || now - _strangerSince >= StrangerMicroseconds) && !_isEnding)
+        if (expired || now - _strangerSince >= StrangerMicroseconds)
         {
-            _isEnding = true;
-            failure = Try(Disconnect, [(byte)packets.Link, (byte)(packets.Link >> 8), EndedByUser]);
+            failure = End(packets);
         }
 
         return failure ?? (packets.Pump() ? null : "data not sent");
+    }
+
+    /// <summary>Does what was asked from another thread, and has the watch found whenever it is on with no phone.</summary>
+    private string? Obey(LinkPackets packets)
+    {
+        bool forgets = _forgets;
+        if (forgets)
+        {
+            Erase(ref _key);
+            Erase(ref _newKey);
+            _forgets = false;
+        }
+
+        if (packets.Link >= 0)
+        {
+            return forgets || !_isOn ? End(packets) : null;
+        }
+
+        bool isOn = _isOn;
+        if (_isVisible == isOn)
+        {
+            return null;
+        }
+
+        _isVisible = isOn;
+        return Try(SetVisible, [isOn ? (byte)1 : (byte)0]);
+    }
+
+    /// <summary>Has the chip let the phone go. What that phone still says is not heard, until the chip tells it is gone.</summary>
+    private string? End(LinkPackets packets)
+    {
+        if (_isEnding)
+        {
+            return null;
+        }
+
+        _isEnding = true;
+        IsTrusted = false;
+        Pairing.Begin(null);
+        return Try(Disconnect, [(byte)packets.Link, (byte)(packets.Link >> 8), EndedByUser]);
     }
 
     private string? OnEvent(LinkPackets packets, byte number, ReadOnlySpan<byte> said, ulong now)
@@ -398,7 +461,7 @@ internal sealed class PhoneLink
             case LinkOver when said.Length >= 4 && said[0] == 0 && LinkOf(said, 1) == packets.Link:
                 LastEnd = said[3];
                 CloseLink(packets);
-                return Try(SetVisible, [1]);
+                return null;
             case EncryptionChanged when said.Length >= 4 && LinkOf(said, 1) == packets.Link:
                 OnEncryption(said[0] == 0 && said[3] != 0);
                 return null;
@@ -428,10 +491,11 @@ internal sealed class PhoneLink
 
     private string? OnLink(LinkPackets packets, ReadOnlySpan<byte> said, ulong now)
     {
+        // The chip stops calling once somebody comes, or did not come after all.
+        _isVisible = false;
         if (said[1] != 0)
         {
-            // Nobody came after all, and the watch stopped calling.
-            return Try(SetVisible, [1]);
+            return null;
         }
 
         CloseLink(packets);
@@ -464,7 +528,7 @@ internal sealed class PhoneLink
     private void OnEncryption(bool isOn)
     {
         // Only keys made with the code are ever given to the chip.
-        IsTrusted = isOn;
+        IsTrusted = isOn && !_isEnding;
         if (isOn && _newKey is not null)
         {
             // The phone that was paired before is not known any more.
@@ -476,7 +540,7 @@ internal sealed class PhoneLink
 
     private string? OnData(LinkPackets packets, byte[] packet, ulong now)
     {
-        if (!packets.TryAdd(packet, out ushort channel, out ReadOnlySpan<byte> payload))
+        if (!packets.TryAdd(packet, out ushort channel, out ReadOnlySpan<byte> payload) || _isEnding)
         {
             return null;
         }

@@ -20,6 +20,9 @@ internal sealed class BluetoothChipModel : ISerialPeer
 
     /// <summary>The first command of a host that goes on the air: the events it asks for.</summary>
     private const int FirstOfLink = 0x0C01;
+
+    /// <summary>The command that ends a link.</summary>
+    private const int EndLink = 0x0406;
     private const double Heard = 0.03;
 
     /// <summary>What the chip takes, in microseconds: to start, to forget what it was told, to prepare, to start with a firmware.</summary>
@@ -95,6 +98,12 @@ internal sealed class BluetoothChipModel : ISerialPeer
     /// <summary>A link with a phone to play once the firmware runs and the host has it on the air; null for none.</summary>
     public LinkSession? Session { get; set; }
 
+    /// <summary>
+    /// The commands heard once that link was played to its end, a number and its parameters
+    /// each. They are all taken, and the phone of the link leaves when it is told to.
+    /// </summary>
+    public List<string> AfterSession { get; } = [];
+
     /// <summary>What the host did: the times it turned the chip on, the pieces of firmware, their bytes, and those heard at a wrong speed.</summary>
     public int TurnedOn { get; private set; }
 
@@ -136,9 +145,9 @@ internal sealed class BluetoothChipModel : ISerialPeer
             return;
         }
 
-        if (_plays)
+        if (_plays && Session is { IsOver: false })
         {
-            Session?.Hear(value);
+            Session.Hear(value);
             return;
         }
 
@@ -162,6 +171,12 @@ internal sealed class BluetoothChipModel : ISerialPeer
             byte[] parameters = _command.GetRange(4, _command[3]).ToArray();
             int number = _command[1] | (_command[2] << 8);
             _command.Clear();
+            if (_plays)
+            {
+                RunAfterSession(number, parameters);
+                return;
+            }
+
             Run(number, parameters);
         }
     }
@@ -169,7 +184,7 @@ internal sealed class BluetoothChipModel : ISerialPeer
     /// <inheritdoc/>
     public bool TrySay(double at, out byte value)
     {
-        if (_on && _plays && Session is not null)
+        if (_on && _plays && Session is { IsOver: false })
         {
             return Session.TrySay(at, out value);
         }
@@ -318,6 +333,22 @@ internal sealed class BluetoothChipModel : ISerialPeer
             default:
                 Answer(number, 1);
                 break;
+        }
+    }
+
+    private void RunAfterSession(int number, byte[] parameters)
+    {
+        AfterSession.Add($"{number:X4} {Convert.ToHexString(parameters)}");
+        if (number != EndLink)
+        {
+            Answer(number, 0);
+            return;
+        }
+
+        // It is told that the command is under way, then that the link is over, as its host asked.
+        foreach (byte value in new byte[] { 4, 0x0F, 4, 0, 1, (byte)number, (byte)(number >> 8), 4, 0x05, 4, 0, parameters[0], parameters[1], 0x16 })
+        {
+            _toSay.Enqueue(value);
         }
     }
 

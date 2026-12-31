@@ -36,6 +36,8 @@ internal static class InterfaceFactory
                 return SystemInterface.Create(services.Facts, services.Network, Uptime, () => SystemClock.Now, services.Settings, writer);
             case SettingsInterface.Name:
                 return SettingsInterface.Create(services.Settings, services.Network, writer);
+            case BluetoothInterface.Name:
+                return BluetoothInterface.Create(writer);
             case AlarmsInterface.Name:
                 return AlarmsInterface.Create(writer);
             case MemoryInterface.Name:

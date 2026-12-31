@@ -575,6 +575,8 @@ internal static class Program
                 return "what the phone is";
             case "settings":
                 return "the phone's settings and its network address";
+            case "bluetooth":
+                return "the phone paired with the device";
             case "alarms":
                 return "the alarms and the timer";
             case "memory":

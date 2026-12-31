@@ -25,6 +25,9 @@ internal sealed class FakeController : ISerialLine
 
     public HashSet<ushort> Unanswered { get; } = [];
 
+    /// <summary>The command a phone comes during, just before its answer; 0 for none.</summary>
+    public ushort ComesBeforeAnswer { get; set; }
+
     /// <summary>The room it has: pieces of a length, and how many.</summary>
     public ushort PieceLength { get; set; } = 27;
 
@@ -179,6 +182,11 @@ internal sealed class FakeController : ISerialLine
         if (Unanswered.Contains(number))
         {
             return;
+        }
+
+        if (number == ComesBeforeAnswer)
+        {
+            Connect();
         }
 
         byte status = Statuses.GetValueOrDefault(number);

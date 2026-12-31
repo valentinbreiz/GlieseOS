@@ -113,6 +113,7 @@ internal sealed class TouchBenchDriver : Driver
         LinkSession session = new(EmbeddedFiles.ReadText("Bench/session.txt")) { PhoneMayCome = () => finger.PhoneIsNear };
         bluetooth.Session = session;
         finger.Session = session;
+        finger.Bluetooth = bluetooth;
         UartWires wires = new(
             PixelWatch3Driver.BluetoothClearToSendPin,
             PixelWatch3Driver.BluetoothReadyPin,

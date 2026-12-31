@@ -89,20 +89,14 @@ internal sealed class Bcm4381BluetoothDriver : Driver
         RandomFiller random = RandomNumberGenerator.Fill;
 #endif
         PhoneLink link = new(chip.Port, chip.Address, WatchName, random, host, now);
-        string? failure = link.Start();
-        if (failure is not null)
+        if (link.Start() is null && !binding.TrySchedulePeriodic(PeriodMilliseconds, binding.CreateWorkItem(() => Serve(link, host))))
         {
-            return failure;
+            link.Stop("this kernel has no worker to serve the link");
         }
 
-        WorkItem work = binding.CreateWorkItem(() => Serve(link, host));
-        if (!binding.TrySchedulePeriodic(PeriodMilliseconds, work))
-        {
-            return "this kernel has no worker to serve the link";
-        }
-
+        // One that failed is the kernel's too: it says why.
         PhoneLink.Use(link);
-        return null;
+        return link.Failure;
     }
 
     /// <summary>One look at the chip. The worker's.</summary>

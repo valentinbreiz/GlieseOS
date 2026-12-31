@@ -449,7 +449,7 @@ internal static class DiagnosticsReport
             return;
         }
 
-        string state = link.Failure is string failure ? $"off, {failure}" : link.IsTrusted ? "a paired phone is there" : link.IsConnected ? "a phone is there, not paired" : "waiting for a phone";
+        string state = link.Failure is string failure ? $"off, {failure}" : !link.IsOn ? "turned off" : link.IsTrusted ? "a paired phone is there" : link.IsConnected ? "a phone is there, not paired" : "waiting for a phone";
         Line(report, $"air: {state}, \"{link.Name}\" {link.Address}");
         Line(report, $"links: {link.Links}, last ended by {link.LastEnd:X2}, {link.KeysMissing} keys missing, {(link.HasPhone ? "one phone known" : "no phone known")}");
         Line(report, $"pairings: {link.Pairing.Successes} done, {link.Pairing.Failures} failed (last {link.Pairing.LastFailure:X2}), random {link.Random.Draws} drawn {link.Random.Failures} not");

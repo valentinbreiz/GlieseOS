@@ -14,7 +14,7 @@ namespace GlieseOS.Drivers.Bench;
 /// The bench's finger: the model of the touch controller with a script that touches it. Once
 /// the kernel's screen is up it taps the middle of the panel, then drags across it, then turns
 /// the crown, holds it until the power menu is there, has a timer ring, and says each step in the kernel's log, where the bench's runner reads it to take its screen dumps.
-/// Then it says what it saw, has a phone come to be paired, and restarts the machine into fastboot from the menu, which a virtual machine starts again from.
+/// Then it says what it saw, has a phone come to be paired, turns Bluetooth off and on in Settings and has the phone forgotten, and restarts the machine into fastboot from the menu, which a virtual machine starts again from.
 /// The script moves on when a report is read, so it runs on whichever thread reads them.
 /// </summary>
 internal sealed class ScriptedTouch : II2cSlave
@@ -31,9 +31,10 @@ internal sealed class ScriptedTouch : II2cSlave
     private const long EndAt = 28000;
     private const long StopAt = 30000;
     private const long PhoneAt = 32000;
-    private const long HoldAgainAt = 40000;
-    private const long LetGoAgainAt = 41500;
-    private const long FastbootAt = 43000;
+    private const long PhoneDoneAt = 40000;
+    private const long HoldAgainAt = 60000;
+    private const long LetGoAgainAt = 61500;
+    private const long FastbootAt = 63000;
 
     /// <summary>How long a tap lasts.</summary>
     private const long TapMilliseconds = 300;
@@ -58,6 +59,21 @@ internal sealed class ScriptedTouch : II2cSlave
     private const int FastbootX = 204;
     private const int FastbootY = 284;
 
+    /// <summary>
+    /// What is tapped of Settings with the phone there, whose first page the drag opened: its
+    /// page of the network, the one of Bluetooth, its switch, off then on, then the button that
+    /// forgets the phone and the one that says so.
+    /// </summary>
+    private static readonly (long At, int X, int Y, string Name)[] s_taps =
+    [
+        (41000, 204, 172, "network"),
+        (44000, 204, 130, "bluetooth"),
+        (47000, 320, 130, "off"),
+        (50000, 320, 130, "on"),
+        (53000, 204, 300, "forget"),
+        (56000, 204, 300, "forgotten"),
+    ];
+
     private readonly TouchControllerModel _chip;
     private readonly CrownSensorModel _crown;
     private readonly PowerChipModel _power;
@@ -68,6 +84,8 @@ internal sealed class ScriptedTouch : II2cSlave
     private int _step;
     private bool _moved;
     private int _turned;
+    private int _taps;
+    private bool _isTapping;
 
     public ScriptedTouch(TouchControllerModel chip, CrownSensorModel crown, PowerChipModel power, VibratorChipModel vibrator, BenchLedger ledger)
     {
@@ -82,6 +100,9 @@ internal sealed class ScriptedTouch : II2cSlave
     public bool PhoneIsNear { get; private set; }
 
     public LinkSession? Session { get; set; }
+
+    /// <summary>The Bluetooth chip, for what it heard once the phone was there.</summary>
+    public BluetoothChipModel? Bluetooth { get; set; }
 
     /// <inheritdoc/>
     public bool Answers(byte address)
@@ -200,29 +221,54 @@ internal sealed class ScriptedTouch : II2cSlave
                 _step = 13;
                 Say("phone");
                 break;
-            case 13 when now >= HoldAgainAt:
+            case 13 when now >= PhoneDoneAt:
                 if (Session is not null)
                 {
                     Say($"phone done: {Session.Same} bytes as they were, {(Session.DiffersAt < 0 ? "none" : $"byte {Session.DiffersAt}")} differs, {(Session.IsOver ? "to the end" : "not to the end")}");
                 }
 
-                _power.PressCrown(true);
                 _step = 14;
+                break;
+            case 14 when _taps < s_taps.Length:
+                TapSettings(now);
+                break;
+            case 14 when now >= HoldAgainAt:
+                Say($"asked of the chip: {string.Join(", ", Bluetooth?.AfterSession ?? [])}");
+                _power.PressCrown(true);
+                _step = 15;
                 Say("hold again");
                 break;
-            case 14 when now >= LetGoAgainAt:
+            case 15 when now >= LetGoAgainAt:
                 _power.PressCrown(false);
-                _step = 15;
-                break;
-            case 15 when now >= FastbootAt:
-                _chip.Touch(1, FastbootX, FastbootY, moving: false);
                 _step = 16;
+                break;
+            case 16 when now >= FastbootAt:
+                _chip.Touch(1, FastbootX, FastbootY, moving: false);
+                _step = 17;
                 Say("fastboot");
                 break;
-            case 16 when now >= FastbootAt + TapMilliseconds:
+            case 17 when now >= FastbootAt + TapMilliseconds:
                 _chip.Lift(1);
-                _step = 17;
+                _step = 18;
                 break;
+        }
+    }
+
+    /// <summary>The finger down on the next place of <see cref="s_taps"/>, then up.</summary>
+    private void TapSettings(long now)
+    {
+        (long at, int x, int y, string name) = s_taps[_taps];
+        if (!_isTapping && now >= at)
+        {
+            _chip.Touch(1, x, y, moving: false);
+            _isTapping = true;
+        }
+        else if (_isTapping && now >= at + TapMilliseconds)
+        {
+            _chip.Lift(1);
+            _isTapping = false;
+            _taps++;
+            Say($"page {name}");
         }
     }
 
