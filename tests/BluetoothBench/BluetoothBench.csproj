@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The drivers of the watch's Bluetooth chip run on Linux against a model of its hardware:
+       "dotnet run" from this folder; the exit code is 0 when every check passes. The path of
+       a real firmware's file after it has the model take that one as well.
+       It compiles the files of the kernel that talk to hardware through IRegisters, and the
+       models of src/Drivers/Bench/Models they need. What needs Cosmos's driver kit (the
+       Driver classes) is not here. The checks, the time and the log are the touch bench's. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <RootNamespace>GlieseOS.Tests</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="..\TouchBench\Check.cs" Link="Shared\%(Filename)%(Extension)" />
+    <Compile Include="..\TouchBench\FakeDelay.cs" Link="Shared\%(Filename)%(Extension)" />
+    <Compile Include="..\TouchBench\ListLog.cs" Link="Shared\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\IRegisters.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\IDelay.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\IDriverLog.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\IRegisterProvider.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\DriverTrace.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Serial\*.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Qualcomm\PinPull.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Qualcomm\Sw5100Pins.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Qualcomm\Sw5100QupClocks.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Qualcomm\Sw5100UartClock.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Qualcomm\UartRate.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Qualcomm\GeniUart.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Qualcomm\GeniUartBoard.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Qualcomm\Sw5100Uart.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Qualcomm\Sw5100DevicePower.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Bluetooth\HciPort.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Bluetooth\BluetoothVersion.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Bluetooth\Bcm4381Bluetooth.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Bench\Models\BenchLedger.cs" Link="Models\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Bench\Models\ClockControllerModel.cs" Link="Models\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Bench\Models\PinControllerModel.cs" Link="Models\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Bench\Models\ISerialPeer.cs" Link="Models\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Bench\Models\UartWires.cs" Link="Models\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Bench\Models\UartEngineModel.cs" Link="Models\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Bench\Models\BluetoothChipModel.cs" Link="Models\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

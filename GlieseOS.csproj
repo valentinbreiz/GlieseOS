@@ -141,6 +141,19 @@
     <Error Text="No WiFi firmware at $(WifiFirmware): fw_bcmdhd.bin, bcmdhd.cal and bcmdhd_clm.blob are expected there." />
   </Target>
 
+  <!-- The same for the chip's Bluetooth half (src/Drivers/Bluetooth), whose firmware is
+       Broadcom's too: -p:BluetoothFirmware=<folder with BCM4381A1_SIP.hcd> embeds it as
+       "GlieseOS/Bluetooth/BCM4381A1_SIP.hcd". A build that is not told finds the chip and
+       leaves it as it is. -->
+  <ItemGroup Condition="'$(BluetoothFirmware)' != ''">
+    <EmbeddedResource Include="$(BluetoothFirmware)/BCM4381A1_SIP.hcd">
+      <LogicalName>GlieseOS/Bluetooth/%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+  <Target Name="CheckBluetoothFirmware" BeforeTargets="BeforeBuild" Condition="'$(BluetoothFirmware)' != '' and !Exists('$(BluetoothFirmware)/BCM4381A1_SIP.hcd')">
+    <Error Text="No Bluetooth firmware at $(BluetoothFirmware): BCM4381A1_SIP.hcd is expected there." />
+  </Target>
+
   <!-- The network a build joins. The watch has nowhere to keep a passphrase and no keyboard
        to type one, so a build for one watch is told a text file that is not in this
        repository, -p:WifiNetwork=<file with a line "ssid=" and a line "passphrase=">, and

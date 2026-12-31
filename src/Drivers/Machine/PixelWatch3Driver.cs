@@ -3,12 +3,14 @@ using Cosmos.Kernel.HAL.DriverKit;
 using Cosmos.Kernel.HAL.DriverKit.Buses.Platform;
 using Cosmos.Kernel.HAL.DriverKit.Buses.Synthetic;
 using Cosmos.Kernel.HAL.DriverKit.Resources;
+using GlieseOS.Drivers.Bluetooth;
 using GlieseOS.Drivers.Haptics;
 using GlieseOS.Drivers.I2c;
 using GlieseOS.Drivers.Power;
 using GlieseOS.Drivers.Qualcomm;
 using GlieseOS.Drivers.Rotary;
 using GlieseOS.Drivers.Rpm;
+using GlieseOS.Drivers.Serial;
 using GlieseOS.Drivers.Spmi;
 using GlieseOS.Drivers.Touch;
 #if INTERRUPT_PROBE
@@ -82,6 +84,26 @@ internal sealed class PixelWatch3Driver : Driver
     public const uint WifiWakePin = 42;
     public const uint WifiHostWakePin = 8;
 
+    /// <summary>Serial engine 5 of the first QUP wrapper, the serial line of the radio chip's Bluetooth half.</summary>
+    public const ulong BluetoothLineBase = 0x04A94000;
+    private const ulong BluetoothLineLength = 0x4000;
+    public const uint BluetoothLineEngine = 5;
+
+    /// <summary>The whole pin controller: the chip is kept awake with one of the SoC's last pins.</summary>
+    private const ulong BluetoothPinControllerLength = 0x70000;
+
+    /// <summary>The pins of that line, and the engine's place among their functions.</summary>
+    public const uint BluetoothClearToSendPin = 26;
+    public const uint BluetoothReadyPin = 27;
+    public const uint BluetoothSendPin = 28;
+    public const uint BluetoothReceivePin = 29;
+    public const uint BluetoothPinFunction = 1;
+
+    /// <summary>The pin that turns that half of the chip on, the one that keeps it awake, and the one it wakes the processor with.</summary>
+    public const uint BluetoothPowerPin = 94;
+    public const uint BluetoothWakePin = 108;
+    public const uint BluetoothHostWakePin = 25;
+
     /// <summary>
     /// The arbiter of the SoC's SPMI bus, the bus of the power chip: its core, the channels
     /// that observe as far as those of the processor go, its configuration as far as the table
@@ -128,6 +150,24 @@ internal sealed class PixelWatch3Driver : Driver
 
     /// <summary>The pins of the four data lines of the WiFi chip's bus, line 0 first.</summary>
     public static uint[] WifiBusDataPins => [74, 75, 76, 77];
+
+    /// <summary>The radio chip's Bluetooth half, at the end of its serial line.</summary>
+    public static SerialDevice BluetoothChip => new("bluetooth", [Bcm4381BluetoothDriver.Compatible], BluetoothPowerPin, BluetoothWakePin, BluetoothHostWakePin);
+
+    /// <summary>The serial line of that chip.</summary>
+    /// <param name="bench">The registers of a bench, null on the watch.</param>
+    public static GeniUartBoard BluetoothLine(IRegisterProvider? bench)
+    {
+        return new GeniUartBoard(BluetoothLineEngine, BluetoothChip, bench)
+        {
+            ClearToSendPin = BluetoothClearToSendPin,
+            ReadyPin = BluetoothReadyPin,
+            SendPin = BluetoothSendPin,
+            ReceivePin = BluetoothReceivePin,
+            PinFunction = BluetoothPinFunction,
+            Topic = DriverTrace.Bluetooth,
+        };
+    }
 
     /// <inheritdoc/>
     public override string Name => nameof(PixelWatch3Driver);
@@ -206,10 +246,19 @@ internal sealed class PixelWatch3Driver : Driver
         {
             SupplyLine = PixelWatch3Supplies.WifiBus.Line,
         };
+
+        // The same three again, for the Bluetooth chip's line. It comes after the other buses, and the chip after what is on them.
+        DeviceResource[] bluetoothResources =
+        [
+            DeviceResource.MemoryWindow(BluetoothLineBase, BluetoothLineLength),
+            DeviceResource.MemoryWindow(ClockControllerBase, ClockControllerLength),
+            DeviceResource.MemoryWindow(PinControllerBase, BluetoothPinControllerLength),
+        ];
         SimpleBus buses = new(
             new SimpleBus.Device(new PlatformIdentity($"i2c@{TouchBusBase:x}", [GeniI2cDriver.Compatible]), resources, board),
             new SimpleBus.Device(new PlatformIdentity($"sdhci@{WifiBusBase:x}", [SdhciMsmDriver.Compatible]), wifiResources, wifi),
-            new SimpleBus.Device(new PlatformIdentity($"i2c@{VibratorBusBase:x}", [GeniI2cDriver.Compatible]), vibratorResources, vibrator));
+            new SimpleBus.Device(new PlatformIdentity($"i2c@{VibratorBusBase:x}", [GeniI2cDriver.Compatible]), vibratorResources, vibrator),
+            new SimpleBus.Device(new PlatformIdentity($"serial@{BluetoothLineBase:x}", [GeniUartDriver.Compatible]), bluetoothResources, BluetoothLine(bench: null)));
         binding.PublishChild(new PlatformIdentity(BusesAddress, [SimpleBusDriver.Compatible]), [], [], buses);
 
 #if INTERRUPT_PROBE

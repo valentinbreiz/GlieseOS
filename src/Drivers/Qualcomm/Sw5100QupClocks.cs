@@ -54,8 +54,8 @@ internal sealed class Sw5100QupClocks
     /// <summary>The source (bits 10:8), the divider (4:0) and the mode (13:12): all 0 is the 19.2 MHz crystal, undivided.</summary>
     private const uint GeneratorSourceBits = 0x371F;
 
-    /// <summary>The engines whose registers were read in the clock controller's description: the first two.</summary>
-    private const uint KnownEngines = 2;
+    /// <summary>The engines whose registers were read in the clock controller's description: the first six.</summary>
+    public const uint KnownEngines = 6;
 
     /// <summary>How long a clock is given to start or a generator to switch, and how often it is asked.</summary>
     private const uint WaitMicroseconds = 5000;
@@ -82,8 +82,8 @@ internal sealed class Sw5100QupClocks
     }
 
     /// <summary>
-    /// Votes the clocks on and waits for them to run, the engine's on the 19.2 MHz its I2C
-    /// timing is computed from.
+    /// Votes the clocks on and waits for them to run, the engine's on the 19.2 MHz the timing
+    /// of an I2C bus is computed from. A UART changes it after (<see cref="Sw5100UartClock"/>).
     /// </summary>
     /// <returns>Null once the engine's registers can be read and its clock runs, else what did not start.</returns>
     public string? Enable()

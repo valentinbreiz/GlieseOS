@@ -7,6 +7,7 @@ using Cosmos.Kernel.System.Diagnostics;
 using Cosmos.Kernel.System.Timers;
 using GlieseOS.Apps;
 using GlieseOS.Drivers;
+using GlieseOS.Drivers.Bluetooth;
 using GlieseOS.Drivers.Haptics;
 using GlieseOS.Drivers.Machine;
 using GlieseOS.Drivers.Power;
@@ -34,7 +35,7 @@ namespace GlieseOS.Diagnostics;
 /// the timer, the stopwatch), what the face costs, the network, the memory and what the apps
 /// and the store said last, the battery as its power chip says it, the touchscreen, the crown, the WiFi
 /// chip and its firmware, its radio with the networks the scan found, the join, the frames,
-/// the card's bus, in a build that reads the interrupt controller
+/// the card's bus, the Bluetooth chip and its line, in a build that reads the interrupt controller
 /// (<c>-p:InterruptProbe=true</c>) what it held, then the stages the drivers named as they
 /// started. The last line is <see cref="End"/>: a report without it was cut on the way.
 /// <para>
@@ -90,6 +91,7 @@ internal static class DiagnosticsReport
         Part(report, "join", WriteJoin);
         Part(report, "frames", WriteFrames);
         Part(report, "sd bus", WriteBus);
+        Part(report, "bluetooth", WriteBluetooth);
 #if INTERRUPT_PROBE
         Part(report, "interrupt controller", WriteController);
         Part(report, "start: interrupt controller", static text => WriteStages(text, DriverTrace.Interrupts));
@@ -100,6 +102,7 @@ internal static class DiagnosticsReport
         Part(report, "start: crown", static text => WriteStages(text, DriverTrace.Crown));
         Part(report, "start: vibrator", static text => WriteStages(text, DriverTrace.Vibrator));
         Part(report, "start: wifi", static text => WriteStages(text, DriverTrace.Wifi));
+        Part(report, "start: bluetooth", static text => WriteStages(text, DriverTrace.Bluetooth));
         Line(report, string.Empty);
         Line(report, End);
         return report.ToString();
@@ -431,6 +434,36 @@ internal static class DiagnosticsReport
         Line(report, $"first question: answered {bus.FoundBy}, try {bus.TriesMade}, asked alone {bus.Alone}, after a pause {bus.Paused}");
         Line(report, $"at start: delay line {host.DelayLineAtStart:X} {host.DelayLineStatusAtStart:X}, vendor {host.VendorSettings2AtStart:X}, control 2 {host.SecondControlAtStart:X}");
         Line(report, $"wake line: {(bus.HostWakeIsHigh ? "high" : "low")}");
+    }
+
+    /// <summary>The Bluetooth chip and its serial line. Nothing is asked of the chip here: only its line's wires and its pins are read.</summary>
+    private static void WriteBluetooth(StringBuilder report)
+    {
+        if (StateOf<Sw5100Uart>() is not Sw5100Uart line)
+        {
+            Line(report, "no line");
+            return;
+        }
+
+        Line(report, $"line: {line.BitsPerSecond} bits a second, {line.Condition}, last fault {line.Engine.LastFault:X}");
+        Line(report, $"alone: {line.MeasuredSpeed} bits a second for {Sw5100Uart.FirstSpeed}, {line.HeardRight} bytes heard, {line.Samples} looks a bit");
+        if (StateOf<Bcm4381Bluetooth>() is not Bcm4381Bluetooth chip)
+        {
+            Line(report, "chip: no answer");
+            return;
+        }
+
+        Line(report, $"chip: {(chip.VersionAtStart is BluetoothVersion first ? $"version {first}, \"{chip.NameAtStart}\"" : "not read")}, answered on try {chip.AnsweredTry}");
+        if (chip.FirmwareFailure is string failure)
+        {
+            Line(report, $"firmware failed: {failure}");
+        }
+
+        Line(report, chip.FirmwareRuns && chip.Version is BluetoothVersion version ? $"firmware: version {version}, \"{chip.Name}\"" : "firmware: not running");
+        Line(report, $"loaded: {chip.FirmwareCommands} commands in {chip.FirmwareMilliseconds} ms");
+        Line(report, $"address: {OrNone(chip.Address)}");
+        Line(report, $"commands: {chip.Port.Commands}, {chip.Port.OtherEvents} other events (last {chip.Port.LastOtherEvent:X2}), {chip.Port.Noise} bytes of noise");
+        Line(report, $"pins: {chip.Power.Condition}");
     }
 
 #if INTERRUPT_PROBE
