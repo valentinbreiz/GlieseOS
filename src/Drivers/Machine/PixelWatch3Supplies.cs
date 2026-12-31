@@ -3,9 +3,10 @@ using GlieseOS.Drivers.Rpm;
 namespace GlieseOS.Drivers.Machine;
 
 /// <summary>
-/// The voltages of the Pixel Watch 3 the kernel has turned on. There is one: every other part
-/// the kernel uses has its voltage from the watch's boot firmware. It is here alone, for the
-/// benches to try the very request the watch gets.
+/// The voltages of the Pixel Watch 3 the kernel asks the RPM for: those its drivers need and
+/// the watch's own system asks for too. What the boot firmware had asked for is not leaned on
+/// once the kernel speaks to the RPM. They are here alone, for the benches to try the very
+/// requests the watch gets.
 /// </summary>
 internal static class PixelWatch3Supplies
 {
@@ -14,4 +15,16 @@ internal static class PixelWatch3Supplies
     /// watch's own system gives it 3000 mV, within the 2904 to 3304 mV it holds the line to.
     /// </summary>
     public static RpmSupply CrownLaser { get; } = new("the crown's laser", line: 28, millivolts: 3000);
+
+    /// <summary>
+    /// The bus of the WiFi chip, on line 17, which the watch's UWB chip is on as well. The
+    /// watch's own system holds it to 1800 mV, and asks for a full load while the bus is used.
+    /// </summary>
+    public static RpmSupply WifiBus { get; } = new("the WiFi chip's bus", line: 17, millivolts: 1800);
+
+    /// <summary>
+    /// All of them, in the order they are asked for. The WiFi's comes last: what the log says
+    /// of its line before it is asked for is what the RPM made of it by then.
+    /// </summary>
+    public static RpmSupply[] All => [CrownLaser, WifiBus];
 }

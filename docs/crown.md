@@ -39,9 +39,9 @@ The sensor has two voltages. The watch's boot firmware leaves one on, and the se
 
 The processor does not set it. A small processor of the SoC, the RPM, shares the voltages out, and is asked for one through two queues in a memory of its own, at `0x045F0000`, and a doorbell at `0x0F111008`. `RpmLink` agrees with it on the version of that link, opens its channel `rpm_requests`, and makes the one request the watch's own system makes for that line: on, at 3000 mV, for a full load.
 
-- **One line, at one voltage.** `PixelWatch3Supplies` names it, and the drivers ask for nothing else. Nothing else in the watch is on that line.
+- **What is asked for.** `PixelWatch3Supplies` names it, and the drivers ask for nothing else: this line, which nothing else in the watch is on, and the one of the [WiFi chip's bus](wifi.md#the-buss-voltage).
 - **Nothing is said on queues in use.** The boot firmware talks to the RPM too, and has it put the queues back to their start as it leaves. If they are not there, the driver writes nothing and says so.
-- **The order.** The power chip is read, then the voltage is turned on, then the sensor starts. A watch whose RPM does not answer starts all the same, a second later at most, with a crown that is only pressed.
+- **The order.** The power chip is read, then the voltages are turned on, then the buses of the sensor and of the WiFi chip start, behind a node of their own (`SimpleBus`). A watch whose RPM does not answer starts all the same, a second later at most, with a crown that is only pressed.
 
 It stays on as long as GlieseOS runs.
 

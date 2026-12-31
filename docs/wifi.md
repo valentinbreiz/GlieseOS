@@ -17,7 +17,7 @@ On a Pixel Watch 3 of 41 mm, the one watch they were tried on, they started the 
 | Bus pins | GPIO 79 (clock), GPIO 78 (command), GPIO 74 to 77 (data) |
 | Chip pins | GPIO 33 turns the chip on, GPIO 42 wakes it, GPIO 8 is the line it wakes the processor with |
 | Clocks | two of the SoC's clock controller (GCC, at `0x01400000`): the controller's bus clock, and its core clock, which is also the card's. Both are off when the kernel starts |
-| Power | the chip's 1.8 V comes from a regulator only the SoC's power processor can switch. It is on when the kernel starts |
+| Power | the bus's 1.8 V is line 17 of the power chip, which only the RPM, the SoC's power processor, can switch. It is on when the kernel starts, and the kernel [asks for it](#the-buss-voltage) |
 
 The chip is a card with two functions. Function 1 is a window on the chip's own bus: three registers say where the window is, and the chip's first register, at `0x18000000`, holds its number. The chip's registers and its memory are both reached through that window. Function 2 carries frames to the firmware and back, once it runs.
 
@@ -29,8 +29,9 @@ They are under `src/Drivers`, beside the touch ones, and bind the same way, each
 
 ```
 synthetic:pixel-watch-3        PixelWatch3Driver   the machine: publishes its devices
-  platform:sdhci@4784000       SdhciMsmDriver      the SD controller: clocks, pins, power, the card
-    sdio:4784000-02d0:4381     Bcm4381Driver       the chip behind the card: its firmware, the network, the kernel's card
+  platform:soc@0               SimpleBusDriver     the buses that start once the voltages are on
+    platform:sdhci@4784000     SdhciMsmDriver      the SD controller: clocks, pins, power, the card
+      sdio:4784000-02d0:4381   Bcm4381Driver       the chip behind the card: its firmware, the network, the kernel's card
 ```
 
 | Folder | What is in it |
@@ -45,7 +46,7 @@ What they do, in the order they do it, which is the point: a register of a contr
 
 1. **Clocks.** The controller's bus clock is turned on and waited for, the core clock's generator is set to 400 kHz from the crystal, then the core clock is turned on. The block's reset is never pulsed.
 2. **Pins.** The chip is held off, and the six pins of the bus are given to the controller, as the watch's own system sets them.
-3. **Controller.** Reset, power on the bus, clock to the card. Powering the bus makes the controller ask for the regulators to be switched and wait for an answer. They are not the kernel's to switch, so the answer is always that it is done.
+3. **Controller.** Reset, power on the bus, clock to the card. Powering the bus makes the controller ask for the regulators to be switched and wait for an answer. The one there is was asked for before the bus started, so the answer is always that it is done.
 4. **Chip.** GPIO 33 goes high, and the chip is given 200 ms to start.
 5. **Card.** The questions the SDIO specification has for a card, then its revision and who made it. A first question the controller says nothing of is asked again, alone.
 6. **Chip, behind the card.** Function 1 is turned on, the chip's clock is asked for and waited for, and the first register is read through the window.
@@ -69,6 +70,14 @@ Data goes through the controller's buffer one block at a time: the controller sa
 When several frames wait at once the firmware sends them as a group: a frame that lists their lengths, then one that holds them all. The group is read with the list's total, in whole blocks, every frame in it is checked before any is taken, and a group that does not check is asked for again, three times at most.
 
 A lost command does not end the start. The card is asked for up to three times, the chip turned off and on between two. A first question the controller says nothing of, its line free, is asked again alone, then after the command that comes before it and a millisecond. If the card is still not found, the second try puts the delay line on the card's clock at rest first, and the third resets the whole controller. When a command is lost on the firmware's way in, the log says what the controller read of it and the whole is done again with one block a command, then at 400 kHz.
+
+### The bus's voltage
+
+The watch's own system asks the RPM for line 17 before it uses the bus: 1800 mV, for a full load. The drivers did not at first, since the boot firmware leaves the line on. The kernel now speaks to the RPM for [the crown's laser](crown.md#the-lasers-voltage), and makes that request too, before the bus starts.
+
+**Why it does is not proven.** The first two kernels that spoke to the RPM started once each on the watch, and had no network card. The two flashed before them did not speak to it, and were on the network. An RPM that lets go of what the boot firmware had asked for, once the kernel opens the link, fits that: a bench whose model does so loses its card the same way, and finds it again when the line is asked for. Nothing read on the watch says that its RPM does.
+
+[The report](#the-report) tells: under `[start: supplies]`, what the power chip says of line 17 before it is asked for, and after. `off` before is an RPM that let go of it.
 
 ## What the watch read
 

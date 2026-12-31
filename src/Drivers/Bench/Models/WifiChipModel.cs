@@ -187,6 +187,9 @@ internal sealed class WifiChipModel
     /// <summary>How many times function 1 reads not ready before it is.</summary>
     public int ReadyReadsBeforeReady { get; set; } = 2;
 
+    /// <summary>Whether the chip's bus has its voltage, on a bench that has the power chip's lines; always when it is null.</summary>
+    public Func<bool>? BusHasVoltage { get; set; }
+
     /// <summary>A chip that is not there, one whose function 1 never comes up, one whose clock never starts, and a clock register that keeps another value than the one written.</summary>
     public bool Absent { get; set; }
 
@@ -254,7 +257,7 @@ internal sealed class WifiChipModel
     /// <returns>Null when the chip does not answer.</returns>
     public SdioModelAnswer? Command(byte command, uint argument, uint hertz)
     {
-        if (Absent || !_on || _dead)
+        if (Absent || !_on || _dead || BusHasVoltage?.Invoke() == false)
         {
             return null;
         }

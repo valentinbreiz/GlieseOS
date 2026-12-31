@@ -9,6 +9,7 @@ using GlieseOS.Drivers.Bench.Models;
 using GlieseOS.Drivers.Machine;
 using GlieseOS.Drivers.Power;
 using GlieseOS.Drivers.Qualcomm;
+using GlieseOS.Drivers.Rpm;
 using GlieseOS.Drivers.Spmi;
 #if NETWORK_DIAGNOSTICS
 using System.Text;
@@ -154,6 +155,8 @@ internal sealed class WifiBenchDriver : Driver
         SdccClockModel clocks = new(ledger);
         PinControllerModel pins = new(ledger, PinControllerModel.SocPinCount);
         WifiChipModel chip = new(ledger, pins, PixelWatch3Driver.WifiPowerPin);
+        PowerLinesModel lines = new(ledger);
+        chip.BusHasVoltage = () => lines.WifiIsOn;
         chip.Firmware.Router.AddressByHand = s_addressByHand;
 #if NETWORK_DIAGNOSTICS
         s_reader = new ModelReader(ledger, DiagnosticsServer.Port);
@@ -189,16 +192,22 @@ internal sealed class WifiBenchDriver : Driver
             PixelWatch3Driver.WifiHostWakePin,
             new BenchRegisters(controller, clocks, pins));
 
-        // No memory window: the bus's driver takes its registers from the board's bench.
-        binding.PublishChild(new PlatformIdentity($"sdhci@{PixelWatch3Driver.WifiBusBase:x}", [SdhciMsmDriver.Compatible]), [], [], board);
-
         // The bus of the power chip, over its models. The arbiter's is a bench of its own: its
         // three blocks of registers are in the order of its node's windows.
         SpmiArbiterBoard power = new(
             PixelWatch3Driver.PowerBusEnvironment,
-            [new SpmiDevice(PixelWatch3Driver.PowerChip, [Pm5100Driver.Compatible])],
-            new SpmiArbiterModel(ledger, new PowerChipModel(ledger), PixelWatch3Driver.PowerBusEnvironment));
+            [new SpmiDevice(PixelWatch3Driver.PowerChip, [Pm5100Driver.Compatible]), new SpmiDevice(PixelWatch3Driver.PowerChipLines, [Pm5100LinesDriver.Compatible])],
+            new SpmiArbiterModel(ledger, new PowerChipModel(ledger), PixelWatch3Driver.PowerBusEnvironment, lines));
         binding.PublishChild(new PlatformIdentity($"spmi@{PixelWatch3Driver.PowerBusBase:x}", [SpmiArbiterDriver.Compatible]), [], [], power);
+
+        // An RPM that lets go of what is not asked for: the chip is there only if its bus's
+        // voltage is asked for, and before the bus starts.
+        RpmBoard rpm = new(PixelWatch3Supplies.All, new RpmModel(ledger, lines, PixelWatch3Supplies.All) { LetsGoOfLines = true });
+        binding.PublishChild(new PlatformIdentity($"rpm@{PixelWatch3Driver.RpmMemoryBase:x}", [RpmDriver.Compatible]), [], [], rpm);
+
+        // No memory window: the bus's driver takes its registers from the board's bench.
+        SimpleBus buses = new(new SimpleBus.Device(new PlatformIdentity($"sdhci@{PixelWatch3Driver.WifiBusBase:x}", [SdhciMsmDriver.Compatible]), [], board));
+        binding.PublishChild(new PlatformIdentity(PixelWatch3Driver.BusesAddress, [SimpleBusDriver.Compatible]), [], [], buses);
 
 #if INTERRUPT_PROBE
         // The virt machine has frames at that address only with a GICv3: with a GICv2 there

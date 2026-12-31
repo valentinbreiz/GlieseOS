@@ -92,6 +92,9 @@ internal sealed class PixelWatch3Driver : Driver
     private const ulong RpmDoorbellBase = 0x0F111000;
     private const ulong RpmDoorbellLength = 0x1000;
 
+    /// <summary>The address of the node the buses start behind.</summary>
+    public const string BusesAddress = "soc@0";
+
 #if INTERRUPT_PROBE
     /// <summary>
     /// The SoC's interrupt controller, a GICv3: its distributor, then the frames of its four
@@ -118,7 +121,9 @@ internal sealed class PixelWatch3Driver : Driver
     /// <summary>
     /// Publishes the watch's devices. Cosmos offers nodes to drivers in the order they are
     /// published, those of a bus after every node that was there before it. So the power chip
-    /// is read, then the voltages are turned on, then what is on the I2C bus starts. Thread context.
+    /// is read, then the voltages are turned on, then the buses behind them start: those are
+    /// published by a node of their own (<see cref="SimpleBus"/>), which is what puts them
+    /// after the voltages. Thread context.
     /// </summary>
     public override ProbeResult Probe(DeviceBinding binding)
     {
@@ -143,7 +148,7 @@ internal sealed class PixelWatch3Driver : Driver
             DeviceResource.MemoryWindow(RpmMemoryBase, RpmLink.MemoryBytes),
             DeviceResource.MemoryWindow(RpmDoorbellBase, RpmDoorbellLength),
         ];
-        RpmBoard rpm = new([PixelWatch3Supplies.CrownLaser], bench: null);
+        RpmBoard rpm = new(PixelWatch3Supplies.All, bench: null);
         binding.PublishChild(new PlatformIdentity($"rpm@{RpmMemoryBase:x}", [RpmDriver.Compatible]), rpmResources, [], rpm);
 
         // The resources in the order GeniI2cDriver reads them: the engine, the clocks, the pins.
@@ -160,8 +165,6 @@ internal sealed class PixelWatch3Driver : Driver
         ];
         GeniI2cBoard board = new(TouchBusDataPin, TouchBusClockPin, TouchBusPinFunction, devices, bench: null);
 
-        binding.PublishChild(new PlatformIdentity($"i2c@{TouchBusBase:x}", [GeniI2cDriver.Compatible]), resources, [], board);
-
         // The resources in the order SdhciMsmDriver reads them: the controller, the clocks, the pins.
         DeviceResource[] wifiResources =
         [
@@ -170,7 +173,10 @@ internal sealed class PixelWatch3Driver : Driver
             DeviceResource.MemoryWindow(PinControllerBase, WifiPinControllerLength),
         ];
         SdhciMsmBoard wifi = new(WifiBusClockPin, WifiBusCommandPin, WifiBusDataPins, WifiBusPinFunction, WifiPowerPin, WifiWakePin, WifiHostWakePin, bench: null);
-        binding.PublishChild(new PlatformIdentity($"sdhci@{WifiBusBase:x}", [SdhciMsmDriver.Compatible]), wifiResources, [], wifi);
+        SimpleBus buses = new(
+            new SimpleBus.Device(new PlatformIdentity($"i2c@{TouchBusBase:x}", [GeniI2cDriver.Compatible]), resources, board),
+            new SimpleBus.Device(new PlatformIdentity($"sdhci@{WifiBusBase:x}", [SdhciMsmDriver.Compatible]), wifiResources, wifi));
+        binding.PublishChild(new PlatformIdentity(BusesAddress, [SimpleBusDriver.Compatible]), [], [], buses);
 
 #if INTERRUPT_PROBE
         // Last: every driver that is known to start has started by the time the controller,

@@ -9,7 +9,7 @@ namespace GlieseOS.Drivers.Bench.Models;
 /// A model of the SW5100's RPM behind the memory it shares with the processor and its doorbell.
 /// It holds a driver to what the RPM would not forgive: the memory takes whole words, in the
 /// free part of the queue to the RPM and in the two places that are the processor's; the
-/// messages come in order, a version, then a channel, then requests; and a request names one
+/// messages come in order, a version, then a channel, then requests; and a request names a
 /// line it was told of, at the voltage it was told. Rung at, it answers after some looks.
 /// </summary>
 internal sealed class RpmModel : IRegisterProvider
@@ -27,8 +27,8 @@ internal sealed class RpmModel : IRegisterProvider
     private readonly BenchLedger _ledger;
     private readonly PowerLinesModel? _lines;
     private readonly uint[] _memory = new uint[MemoryBytes / 4];
-    private readonly uint _line;
-    private readonly uint _microvolts;
+    private readonly RpmSupply[] _supplies;
+    private readonly HashSet<uint> _asked = [];
 
     private uint _written;
     private bool _rung;
@@ -39,15 +39,13 @@ internal sealed class RpmModel : IRegisterProvider
     private uint _channel;
     private bool _channelTaken;
 
-    /// <param name="line">The only line a request may name.</param>
-    /// <param name="microvolts">The only voltage it may ask.</param>
+    /// <param name="supplies">The only lines a request may name, each at the only voltage it may ask.</param>
     /// <param name="queueBytes">The length of both queues.</param>
-    public RpmModel(BenchLedger ledger, PowerLinesModel? lines, uint line, uint microvolts, uint queueBytes = 0x400)
+    public RpmModel(BenchLedger ledger, PowerLinesModel? lines, RpmSupply[] supplies, uint queueBytes = 0x400)
     {
         _ledger = ledger;
         _lines = lines;
-        _line = line;
-        _microvolts = microvolts;
+        _supplies = supplies;
         QueueBytes = queueBytes;
         uint[] table = [0x67727430, 3, 0x12345678, 0x0100, 0x40, 0x61703272, OutPlace, queueBytes, 0x72326170, InPlace, queueBytes];
         table.CopyTo(_memory, (int)(Table / 4));
@@ -78,6 +76,14 @@ internal sealed class RpmModel : IRegisterProvider
     public bool CutsAnswers { get; set; }
     public bool AnswersOthersFirst { get; set; }
     public bool WantsRing { get; set; }
+
+    /// <summary>
+    /// One that lets go of every line the processor did not ask for, from the moment the link
+    /// to it is opened: what the boot firmware had asked for is then nobody's. Whether the
+    /// watch's does so is not known. It is what fits a WiFi chip that was gone on the first two
+    /// starts that opened the link.
+    /// </summary>
+    public bool LetsGoOfLines { get; set; }
 
     /// <summary>What it did, and how many times it was rung at.</summary>
     public List<string> Requests { get; } = [];
@@ -257,6 +263,7 @@ internal sealed class RpmModel : IRegisterProvider
 
         Say(1 | (VersionAsked << 16), TimesWithOptions-- > 0 ? 6u : 0u);
         _versionAgreed = true;
+        LetGo();
         if (!_spoke)
         {
             _spoke = true;
@@ -326,8 +333,10 @@ internal sealed class RpmModel : IRegisterProvider
         }
 
         LastRequest = request;
-        uint[] expected = [0x00716572, 56, request.Length > 2 ? request[2] : 0, 0, 0x616F646C, _line, 36, 0x6E657773, 4, 1, 0x7675, 4, _microvolts, 0x646D736C, 4, 7];
-        bool right = channel == _channel && _channelTaken && _opened && Queued(place + 4) == 0 && Queued(place + 12) == 0 && request.AsSpan().SequenceEqual(expected);
+        uint line = request.Length > 5 ? request[5] : 0;
+        uint microvolts = (Array.Find(_supplies, supply => supply.Line == line)?.Millivolts ?? 0) * 1000;
+        uint[] expected = [0x00716572, 56, request.Length > 2 ? request[2] : 0, 0, 0x616F646C, line, 36, 0x6E657773, 4, 1, 0x7675, 4, microvolts, 0x646D736C, 4, 7];
+        bool right = microvolts != 0 && channel == _channel && _channelTaken && _opened && Queued(place + 4) == 0 && Queued(place + 12) == 0 && request.AsSpan().SequenceEqual(expected);
         if (!right)
         {
             _ledger.Violation($"rpm: a request on channel {channel} the watch's own system does not make");
@@ -352,11 +361,23 @@ internal sealed class RpmModel : IRegisterProvider
 
         if (Fault is null)
         {
-            _lines?.Turn(_line, _microvolts, on: true);
-            Requests.Add($"line {_line} at {_microvolts}");
+            _asked.Add(line);
+            _lines?.Turn(line, microvolts, on: true);
+            Requests.Add($"line {line} at {microvolts}");
         }
 
         Answer(number, Fault);
+    }
+
+    private void LetGo()
+    {
+        for (int i = 0; LetsGoOfLines && i < _supplies.Length; i++)
+        {
+            if (!_asked.Contains(_supplies[i].Line))
+            {
+                _lines?.Turn(_supplies[i].Line, 0, on: false);
+            }
+        }
     }
 
     private void Answer(uint number, string? fault)

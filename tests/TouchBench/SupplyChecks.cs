@@ -9,7 +9,7 @@ using GlieseOS.Drivers.Spmi;
 
 namespace GlieseOS.Tests;
 
-/// <summary>The voltage of the crown's laser: the line to the RPM, the request, and what the power chip says of its lines.</summary>
+/// <summary>The voltages the kernel asks for, the crown's laser and the WiFi chip's bus: the line to the RPM, the requests, and what the power chip says of its lines.</summary>
 internal static class SupplyChecks
 {
     private const uint Out = 0x1200;
@@ -18,6 +18,7 @@ internal static class SupplyChecks
     public static void Run()
     {
         Asked();
+        LetGoOf();
         Otherwise();
         QueuesInUse();
         OddTables();
@@ -32,7 +33,7 @@ internal static class SupplyChecks
     {
         Check.Case("The RPM turns the laser's line on");
         Rig rig = new();
-        Check.Equal("28 3000", $"{rig.Supply.Line} {rig.Supply.Millivolts}", "the watch's one voltage: line 28 at 3000 mV");
+        Check.Equal("28 3000", $"{rig.Supply.Line} {rig.Supply.Millivolts}", "the laser's voltage: line 28 at 3000 mV");
         Check.That(!rig.Lines.LaserIsOn, "the line is off");
         Check.Null(rig.Link.Start(), "the channel opens");
         Check.That(rig.Link.IsOpen && !rig.Lines.LaserIsOn, "and nothing is on yet");
@@ -42,6 +43,25 @@ internal static class SupplyChecks
         Check.That(rig.Lines.LaserIsOn, "the line is on");
         Check.Equal("rpm: reading the shared memory|rpm: queues of 400 and 400, at 0 0, 0 0|rpm: saying which version|rpm: opening rpm_requests, version said, open there|rpm: channel open, number 7 there", string.Join('|', rig.Log.Lines), "what it says on the way");
         Check.That(rig.Delay.Total < 5000, $"after {rig.Delay.Total} us");
+        rig.CheckClean();
+    }
+
+    private static void LetGoOf()
+    {
+        Check.Case("An RPM that lets go of the lines nobody asks for");
+        Check.Equal("28 3000|17 1800", string.Join('|', Array.ConvertAll(PixelWatch3Supplies.All, static supply => $"{supply.Line} {supply.Millivolts}")), "the watch's two voltages, the WiFi's last");
+        Rig rig = new();
+        Pm5100Lines lines = new(new SpmiAccess(rig.Arbiter, 1));
+        rig.Rpm.LetsGoOfLines = true;
+        Check.Equal("line 17 on, 1800 mV (21 71, 80, 80)", lines.Describe(17), "the WiFi's bus has its voltage, as the boot firmware left it");
+        Check.Null(rig.Link.Start(), "the channel opens");
+        Check.Equal("line 17 off, 0 mV (21 71, 00, 00)", lines.Describe(17), "and it is gone");
+        Check.Equal("line 21 on, 1800 mV (21 71, 80, 80)", lines.Describe(Pm5100Lines.KnownLine), "the one that is always on is not");
+        Check.Null(rig.Link.TurnOn(rig.Supply), "the laser is asked for");
+        Check.That(rig.Lines.LaserIsOn && !rig.Lines.WifiIsOn, "which does not bring it back");
+        Check.Null(rig.Link.TurnOn(PixelWatch3Supplies.WifiBus), "it is asked for");
+        Check.Equal("716572 38 3 0 616F646C 11 24 6E657773 4 1 7675 4 1B7740 646D736C 4 7", string.Join(' ', Array.ConvertAll(rig.Rpm.LastRequest, static word => $"{word:X}")), "the request, word for word");
+        Check.That(rig.Lines.LaserIsOn && rig.Lines.WifiIsOn, "and both are on");
         rig.CheckClean();
     }
 
@@ -222,7 +242,7 @@ internal static class SupplyChecks
         public Rig(uint queueBytes = 0x400)
         {
             Lines = new PowerLinesModel(_ledger);
-            Rpm = new RpmModel(_ledger, Lines, line: 28, microvolts: 3000000, queueBytes);
+            Rpm = new RpmModel(_ledger, Lines, PixelWatch3Supplies.All, queueBytes);
             Link = new RpmLink(Rpm.Open(RpmLink.MemoryResource), Rpm.Open(RpmLink.DoorbellResource), Delay, Log);
             SpmiArbiterModel model = new(_ledger, new PowerChipModel(_ledger), environment: 0, Lines);
             Arbiter = new SpmiArbiter(model.Open(SpmiArbiter.CoreResource), model.Open(SpmiArbiter.ChannelsResource), model.Open(SpmiArbiter.ConfigurationResource), 0, Delay, new ListLog());
