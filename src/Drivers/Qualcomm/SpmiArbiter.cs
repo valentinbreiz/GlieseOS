@@ -184,6 +184,13 @@ internal sealed class SpmiArbiter : ISpmiBus
     }
 
     /// <inheritdoc/>
+    public bool Owns(byte slave, ushort address)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(slave, MostSlaves);
+        return _isOwn[PeripheralAt(slave, address)];
+    }
+
+    /// <inheritdoc/>
     public SpmiStatus Write(byte slave, ushort address, byte value)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(slave, MostSlaves);

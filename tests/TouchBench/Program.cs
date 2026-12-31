@@ -35,6 +35,7 @@ internal static class Program
         SupplyChecks.Run();
         VibratorChecks.Run();
         RestartChecks.Run();
+        MemoryChecks.Run();
 
         Console.WriteLine();
         Console.WriteLine($"{Check.Passed} passed, {Check.Failed} failed");
