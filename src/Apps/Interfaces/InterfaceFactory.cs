@@ -6,6 +6,7 @@ using System.IO;
 using Aura.UI.Screens;
 using Cosmos.Kernel.System.Diagnostics;
 using GlieseOS.Apps.Abi;
+using GlieseOS.Notifications;
 using GlieseOS.Timekeeping;
 using GlieseOS.Wasm;
 
@@ -36,6 +37,10 @@ internal static class InterfaceFactory
                 return SystemInterface.Create(services.Facts, services.Network, Uptime, () => SystemClock.Now, services.Settings, writer);
             case SettingsInterface.Name:
                 return SettingsInterface.Create(services.Settings, services.Network, writer);
+            case BluetoothInterface.Name:
+                return BluetoothInterface.Create(writer);
+            case NotificationsInterface.Name:
+                return NotificationsInterface.Create(PhoneNotifications.Book, writer);
             case AlarmsInterface.Name:
                 return AlarmsInterface.Create(writer);
             case WifiInterface.Name:

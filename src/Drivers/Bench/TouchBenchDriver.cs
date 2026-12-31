@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using Cosmos.Kernel.HAL.DriverKit;
 using Cosmos.Kernel.HAL.DriverKit.Buses.Platform;
 using Cosmos.Kernel.HAL.DriverKit.Buses.Synthetic;
@@ -20,7 +21,9 @@ namespace GlieseOS.Drivers.Bench;
 /// The description of a machine that is not one: the watch's touch bus with models in the
 /// place of its registers, a scripted finger on its controller and a crown that turns before a
 /// sensor whose laser is off until the RPM, a model too, is asked for its voltage, and the chip of
-/// the vibrator on its own bus, stopped until the power chip's pin lets it go. It publishes
+/// the vibrator on its own bus, stopped until the power chip's pin lets it go, and the
+/// Bluetooth chip at the end of its serial line, which speaks in the machine's own time and has a
+/// phone come that was written down (<see cref="LinkSession"/>). It publishes
 /// the nodes the watch's own description publishes, in the same order, so the drivers of the
 /// buses and of what is on them, the pointer and the shell all run as on the watch, in a virtual machine. Only a kernel built
 /// with <c>-p:TouchBench=true</c> has it, and only a device tree that names the bench starts it.
@@ -101,6 +104,26 @@ internal sealed class TouchBenchDriver : Driver
             Topic = DriverTrace.Vibrator,
         };
 
+        // The line has clocks and pins of its own: its engine's, and the SoC's last pins.
+        long start = Stopwatch.GetTimestamp();
+        Func<double> now = () => Stopwatch.GetElapsedTime(start).TotalMicroseconds;
+        ClockControllerModel lineClocks = new(ledger, FirmwareVote, generatorConfig: 0, PixelWatch3Driver.BluetoothLineEngine) { SlaveBusGated = true };
+        PinControllerModel linePins = new(ledger, PinControllerModel.SocPinCount);
+        BluetoothChipModel bluetooth = new(ledger, linePins, PixelWatch3Driver.BluetoothPowerPin, PixelWatch3Driver.BluetoothWakePin, now);
+        LinkSession session = new(EmbeddedFiles.ReadText("Bench/session.txt")) { PhoneMayCome = () => finger.PhoneIsNear };
+        bluetooth.Session = session;
+        finger.Session = session;
+        finger.Bluetooth = bluetooth;
+        UartWires wires = new(
+            PixelWatch3Driver.BluetoothClearToSendPin,
+            PixelWatch3Driver.BluetoothReadyPin,
+            PixelWatch3Driver.BluetoothSendPin,
+            PixelWatch3Driver.BluetoothReceivePin,
+            PixelWatch3Driver.BluetoothPinFunction);
+        UartEngineModel lineEngine = new(ledger, lineClocks, linePins, wires, bluetooth, now);
+        bluetooth.HostIsReady = () => lineEngine.SaysReady;
+        GeniUartBoard line = PixelWatch3Driver.BluetoothLine(new BenchRegisters(lineEngine, lineClocks, linePins));
+
         SpmiArbiterBoard power = new(
             PixelWatch3Driver.PowerBusEnvironment,
             [new SpmiDevice(PixelWatch3Driver.PowerChip, [Pm5100Driver.Compatible]), new SpmiDevice(PixelWatch3Driver.PowerChipLines, [Pm5100LinesDriver.Compatible])],
@@ -116,7 +139,8 @@ internal sealed class TouchBenchDriver : Driver
         // No memory window: the bus's driver takes its registers from the board's bench.
         SimpleBus buses = new(
             new SimpleBus.Device(new PlatformIdentity($"i2c@{PixelWatch3Driver.TouchBusBase:x}", [GeniI2cDriver.Compatible]), [], board),
-            new SimpleBus.Device(new PlatformIdentity($"i2c@{PixelWatch3Driver.VibratorBusBase:x}", [GeniI2cDriver.Compatible]), [], vibratorBoard));
+            new SimpleBus.Device(new PlatformIdentity($"i2c@{PixelWatch3Driver.VibratorBusBase:x}", [GeniI2cDriver.Compatible]), [], vibratorBoard),
+            new SimpleBus.Device(new PlatformIdentity($"serial@{PixelWatch3Driver.BluetoothLineBase:x}", [GeniUartDriver.Compatible]), [], line));
         binding.PublishChild(new PlatformIdentity(PixelWatch3Driver.BusesAddress, [SimpleBusDriver.Compatible]), [], [], buses);
         return ProbeResult.Bound;
     }

@@ -55,6 +55,10 @@ A city's time comes from its difference with UTC and from the rule of its summer
 
 A length of time is typed from its end, as on a kitchen timer: `500` is 5:00 and `13000` is 1:30:00.
 
+## Notifications
+
+[Notifications](../apps/Notifications/README.md) comes from the Store. It lists the notifications of [the phone paired over Bluetooth](bluetooth.md#notifications), shows what each says, and dismisses one or all of them, on the phone too. The watch shows each as it comes whether the app is installed or not.
+
 ## How the watch draws a layout
 
 A layout has no coordinates. It names elements and the order they come in, and the system places them. The phone stacks them in a screen that is higher than wide, between a status bar and a navigation bar. The watch puts them in one column that scrolls as a whole, on a round panel, where a row is as wide as the circle leaves room for at its height.
@@ -107,6 +111,8 @@ The page of the network shows how the watch is on it at that moment: the network
 </p>
 
 Its WiFi row opens the networks around: a tap on one joins it, once its password is typed on a small keyboard the first time. [WiFi](wifi.md#choosing-a-network) has the rest. A watch forgets them when it restarts, since it has no disk the kernel can write.
+
+On a device with Bluetooth that page leads to another, for [the phone](bluetooth.md#in-settings): a switch, how the watch is with the phone, and a button that forgets it.
 
 The time and the date are the network's while the switch of Date & time is on: the watch asks a time server (NTP) as soon as it has an address, and the page says which one answered. With the switch off it asks none, and the clock goes on from where it is. A tap on the row of the time or of the date sets it by hand and turns the switch off. Its numbers start on what the clock says, and the crown turns the one that is outlined: pressed, it goes to the next, and after the last sets the clock, as the button does. A finger turns any of them. The day follows its month and its year, so what is no date cannot be picked. A time that is set starts its minute. The time zone and the 24-hour clock change every clock of the watch: the face, the top of each screen, the list of the zones.
 

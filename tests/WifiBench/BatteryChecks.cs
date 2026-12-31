@@ -45,10 +45,10 @@ internal static class BatteryChecks
             Rig rig = new(environment);
             Check.Null(rig.Arbiter.Start(), "it is read");
             Check.Equal(0x50010000u, rig.Arbiter.VersionNumber, "its version");
-            Check.Equal(38u, rig.Arbiter.Channels, "its channels, the other bits of the register left out");
-            Check.Equal(11, rig.Arbiter.Peripherals, "its peripherals, each counted once");
+            Check.Equal(41u, rig.Arbiter.Channels, "its channels, the other bits of the register left out");
+            Check.Equal(12, rig.Arbiter.Peripherals, "its peripherals, each counted once");
             Check.Equal(0, rig.Model.Commands.Count, "nothing is asked of the bus yet");
-            Check.Equal("spmi: reading the arbiter|spmi: version 50010000, 38 channels|spmi: 11 peripherals", string.Join('|', rig.Log.Lines), "what it says on the way");
+            Check.Equal("spmi: reading the arbiter|spmi: version 50010000, 41 channels|spmi: 12 peripherals", string.Join('|', rig.Log.Lines), "what it says on the way");
             byte[] kind = new byte[1];
             Check.Equal(SpmiStatus.Done, rig.Arbiter.Read(Chip, 0x0104, kind), "a register is read");
             Check.Equal((byte)0x51, kind[0], "as the chip holds it");
@@ -84,7 +84,7 @@ internal static class BatteryChecks
         full.CheckClean();
 
         Rig empty = new(Environment);
-        for (int i = 0; i < 38; i++)
+        for (int i = 0; i < 41; i++)
         {
             empty.Model.SetPeripheral(i, 0);
         }

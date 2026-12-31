@@ -1,12 +1,12 @@
 using System;
 
-namespace GlieseOS.Drivers.Wifi.Wpa;
+namespace GlieseOS.Drivers.Crypto;
 
 /// <summary>
 /// AES with a key of 16 bytes, one block of 16 bytes at a time (FIPS 197). An access point
-/// sends the key of what it broadcasts wrapped with it, and nothing else here uses it: what
-/// goes on the air is encrypted by the chip. The kernel has no library for it. It is
-/// written for a few blocks a join, plainly, not for speed.
+/// sends the key of what it broadcasts wrapped with it, and the pairing of a phone is made of
+/// it (<see cref="AesCmac"/>). What goes on the air is encrypted by the chip. The kernel has
+/// no library for it. It is written for a few hundred blocks, plainly, not for speed.
 /// </summary>
 internal sealed class Aes128
 {

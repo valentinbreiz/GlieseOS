@@ -32,12 +32,14 @@ synthetic:pixel-watch-3     PixelWatch3Driver   the machine: publishes its devic
     i2c:4a84000-75          Pat9126Driver       the sensor of the crown (crown.md)
   platform:i2c@4a80000      GeniI2cDriver       the second I2C bus, on an engine of its own
     i2c:4a80000-43          Cs40l26Driver       the chip of the vibrator (vibrator.md)
+  platform:serial@4a94000   GeniUartDriver      a serial line, on an engine of its own
+    platform:bluetooth@4a94000  Bcm4381BluetoothDriver  the Bluetooth chip (bluetooth.md)
 ```
 
 | Folder | What is in it |
 |---|---|
 | `Machine/` | Which machine this is, read from the device tree, and the description of the watch: the addresses above, as nodes |
-| `Qualcomm/` | The SW5100's side: its clock votes, its pins, and an I2C master on a serial engine in FIFO mode |
+| `Qualcomm/` | The SW5100's side: its clock votes, its pins, and an I2C master and a UART on a serial engine in FIFO mode |
 | `I2c/` | What Cosmos's kit has no word for yet: an I2C device's identity, a match on it, and the bus as its driver sees it |
 | `Touch/` | The NT38350's protocol, the touchscreen as a pointer, and where the pointer goes on the screen |
 | `Bench/` | Models of the hardware and a scripted finger, only in a bench build |
@@ -84,7 +86,7 @@ dotnet run
 dotnet build -r linux-arm64 -p:TouchBench=true -p:CosmosEnableUART=true
 ```
 
-Started with `Bootloader/trees/touch-bench.dtb` as its device tree, it runs the drivers, the pointer and the shell as on the watch. A scripted finger taps the middle of the panel, which opens the list of the apps, drags across it, then turns the crown, holds it and has a timer ring. Last it restarts the machine with [Fastboot](shell.md#fastboot) of the power menu. The serial log says each step.
+Started with `Bootloader/trees/touch-bench.dtb` as its device tree, it runs the drivers, the pointer and the shell as on the watch. A scripted finger taps the middle of the panel, which opens the list of the apps, drags across it, then turns the crown, holds it and has a timer ring. Then a [phone](bluetooth.md) comes to be paired and sends notifications, which the finger dismisses and reads, then it turns Bluetooth off and on in Settings and has the phone forgotten. Last it restarts the machine with [Fastboot](shell.md#fastboot) of the power menu. The serial log says each step.
 
 **On a watch.** A kernel built with `-p:NetworkDiagnostics=true` says what the drivers found on the watch's network, once it is on one: [the report](wifi.md#the-report) gives the devices and why one has no driver, the controller's firmware and range, where the finger is, how many reports were read and lost, and the stages the drivers went through as they started. If the watch stops while the drivers start, the last line on the panel is the stage it stopped at.
 

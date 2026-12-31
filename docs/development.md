@@ -70,7 +70,7 @@ python3 -I scripts/vm-drive.py --out out sleep=1 move=0,-272 sleep=0.4 tap sleep
 
 The shell and the apps write what they do on the serial line (`[GlieseOS] screen About`, `[TaskManager] end About`), which lands in `out/uart.log`.
 
-Two benches run on Linux with `dotnet run`: `tests/TouchBench` has the touch drivers, and `tests/WifiBench` the WiFi and battery drivers, the main button, the alarms, what Clock counts, the memory of the processes, the texts of the time and the fractals.
+Three benches run on Linux with `dotnet run`: `tests/TouchBench` has the touch drivers, `tests/BluetoothBench` the [Bluetooth](bluetooth.md) ones, and `tests/WifiBench` the WiFi and battery drivers, the main button, the alarms, what Clock counts, the memory of the processes, the texts of the time and the fractals.
 
 ## Where things are
 

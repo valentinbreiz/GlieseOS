@@ -50,6 +50,7 @@ internal sealed class Pm5100Driver : Driver
         Pm5100Pin.UseForVibrator(new Pm5100Pin(access, VibratorPin));
         Pm5100RestartReason reason = new(access, host);
         Pm5100RestartReason.Use(reason.Start() ? reason : null);
+        Pm5100Memory.Look(access, host);
         return ProbeResult.Bound;
     }
 

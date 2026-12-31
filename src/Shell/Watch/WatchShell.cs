@@ -9,7 +9,9 @@ using Aura.UI.Touch;
 using Cosmos.Kernel.System.Diagnostics;
 using Cosmos.Kernel.System.Graphics;
 using GlieseOS.Apps;
+using GlieseOS.Drivers.Bluetooth.Link;
 using GlieseOS.Hardware;
+using GlieseOS.Notifications;
 using GlieseOS.Packages;
 using GlieseOS.Processes;
 using GlieseOS.Settings;
@@ -33,6 +35,10 @@ namespace GlieseOS.Shell.Watch;
 /// the ring was answered (<see cref="RingScreen"/>).</item>
 /// <item>The crown held asks over whatever is shown whether to restart or to shut down
 /// (<see cref="PowerMenu"/>), but over what rings, which is to be answered.</item>
+/// <item>A phone that asks to be paired has its code shown over whatever is shown but what rings
+/// (<see cref="PairingScreen"/>).</item>
+/// <item>A notification of the phone makes the watch vibrate, whatever is shown, and shows over the
+/// face: at once, or once the face is back (<see cref="NotificationScreen"/>).</item>
 /// </list>
 /// The watch's panel is square. On a screen that is not, a virtual machine's, the shell shows
 /// the panel in its middle, at the size the kernel gives it.
@@ -57,7 +63,7 @@ internal sealed partial class WatchShell : IShell
     private readonly WatchFace _face;
     private readonly WatchView _view;
 
-    /// <summary>What the panel shows while the face is not: the list, an app, what rings, or the power menu.</summary>
+    /// <summary>What the panel shows while the face is not: the list, an app, what rings, the power menu, a phone's code or its notification.</summary>
     private AppHost? _shown;
 
     /// <summary>The panel's width and height, and where its top left corner is on the screen.</summary>
@@ -78,7 +84,16 @@ internal sealed partial class WatchShell : IShell
     /// <summary>The power menu over the rest, null while it is not asked for. What rings takes its place.</summary>
     private PowerMenu? _menu;
 
-    /// <summary>Whether it is the face that comes back after either.</summary>
+    /// <summary>The code of a phone that is being paired, null while there is none. What rings takes its place too.</summary>
+    private PairingScreen? _pairing;
+
+    /// <summary>The notification over the face, null while there is none. Anything else that comes over takes its place.</summary>
+    private NotificationScreen? _notification;
+
+    /// <summary>The last code the wearer of the watch told no to: it is not shown again while the phone hears of it.</summary>
+    private string? _declined;
+
+    /// <summary>Whether it is the face that comes back after any of them.</summary>
     private bool _overFace;
 
     /// <summary>The row of the app a tap asked for, opened once the list's own code has returned. -1 for none.</summary>
@@ -158,20 +173,45 @@ internal sealed partial class WatchShell : IShell
             _launcher?.Screen.Time = Time;
             _app?.Screen.Time = Time;
             _ring?.Host.Screen.Time = Time;
+            _notification?.Host.Screen.Time = Time;
+        }
+
+        if (PhoneNotifications.Book.TakeArrival() && _ring is null)
+        {
+            Vibrator.Notice();
         }
 
         if (_ring is null && Timekeeper.Ringer.Current is Ring ring)
         {
             CoverShown();
             _menu = null;
+            _pairing = null;
+            _notification = null;
             ShowRing(ring);
         }
-        else if (_ring is null && _menu is null && _pointer is { IsButtonHeld: true })
+        else if (_ring is null && PhoneLink.Current?.Code is string code && code != _pairing?.Code && code != _declined)
         {
             CoverShown();
+            _menu = null;
+            _notification = null;
+            _pairing = new PairingScreen(code, _panel);
+            Show(_pairing.Host);
+            WriteScreen(_pairing.Host.Name);
+        }
+        else if (_ring is null && _pairing is null && _menu is null && _pointer is { IsButtonHeld: true })
+        {
+            CoverShown();
+            _notification = null;
             _menu = new PowerMenu(_panel);
             Show(_menu.Host);
             WriteScreen(_menu.Host.Name);
+        }
+        else if ((_notification is null ? _face.Visible : !_notification.IsRead) && PhoneNotifications.Book.TakeUnseen(out int others) is PhoneNotification last)
+        {
+            CoverShown();
+            _notification = new NotificationScreen(PhoneNotifications.Book, last, others, _panel);
+            Show(_notification.Host);
+            WriteScreen(_notification.Host.Name);
         }
 
         PointerManager pointer = Gui.Pointer;
@@ -183,6 +223,14 @@ internal sealed partial class WatchShell : IShell
         else if (_menu is not null)
         {
             StepMenu(_menu, now);
+        }
+        else if (_pairing is not null)
+        {
+            StepPairing(_pairing, now);
+        }
+        else if (_notification is not null)
+        {
+            StepNotification(_notification, now);
         }
         else if (_face.Visible)
         {
@@ -251,7 +299,7 @@ internal sealed partial class WatchShell : IShell
     /// <summary>Something comes over the face, the list or the app: none of them sees the finger meanwhile.</summary>
     private void CoverShown()
     {
-        if (_menu is null)
+        if (_menu is null && _pairing is null && _notification is null)
         {
             _overFace = _face.Visible;
         }
@@ -297,6 +345,34 @@ internal sealed partial class WatchShell : IShell
         if (menu.IsOver)
         {
             _menu = null;
+            Uncover(now);
+        }
+    }
+
+    /// <summary>A pass while a phone's code is shown. It goes once the phone has it, or was told no.</summary>
+    private void StepPairing(PairingScreen pairing, DateTime now)
+    {
+        _view.Update();
+        if (pairing.IsOver)
+        {
+            _declined = pairing.Code;
+        }
+
+        if (pairing.IsOver || PhoneLink.Current?.Code != pairing.Code)
+        {
+            _pairing = null;
+            Uncover(now);
+        }
+    }
+
+    /// <summary>A pass while a notification is over the face.</summary>
+    private void StepNotification(NotificationScreen notification, DateTime now)
+    {
+        _view.Update();
+        notification.Pass(Gui.Pointer.IsLeftButtonDown || Gui.Pointer.Wheel != 0);
+        if (notification.IsOver)
+        {
+            _notification = null;
             Uncover(now);
         }
     }

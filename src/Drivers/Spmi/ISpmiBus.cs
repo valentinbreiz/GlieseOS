@@ -24,6 +24,11 @@ internal interface ISpmiBus
     /// <exception cref="ArgumentOutOfRangeException">No device has that number, or the bytes are too many or not all in one peripheral.</exception>
     SpmiStatus Read(byte slave, ushort address, Span<byte> read);
 
+    /// <summary>Whether the arbiter says that an address is this processor's to write to. Nothing is asked of the bus.</summary>
+    /// <param name="slave">The device's number on the bus, 0 to 15.</param>
+    /// <exception cref="ArgumentOutOfRangeException">No device has that number.</exception>
+    bool Owns(byte slave, ushort address);
+
     /// <summary>Writes one register of a peripheral the machine's description lets be written.</summary>
     /// <param name="slave">The device's number on the bus, 0 to 15.</param>
     /// <param name="address">The register's address in the device.</param>

@@ -4,7 +4,7 @@ using GlieseOS.Timekeeping;
 namespace GlieseOS.Hardware;
 
 /// <summary>
-/// What the device says to the skin: its three vibrations, by what they are for. The kernel's loop
+/// What the device says to the skin: its four vibrations, by what they are for. The kernel's loop
 /// calls it, and nothing else does. On a device whose vibrator has no driver nothing happens.
 /// </summary>
 internal static class Vibrator
@@ -14,6 +14,7 @@ internal static class Vibrator
     private static readonly Vibration s_tick = new(Level: 0x28, Milliseconds: 12);
     private static readonly Vibration s_knock = new(Level: 0x50, Milliseconds: 28);
     private static readonly Vibration s_ring = new(Level: 0x20, Milliseconds: 400);
+    private static readonly Vibration s_notice = new(Level: 0x20, Milliseconds: 200);
 
     /// <summary>A step of something that scrolls, or of a number that is picked: barely felt.</summary>
     public static void Tick()
@@ -31,6 +32,12 @@ internal static class Vibrator
     public static void Ring()
     {
         VibratorMotor.Current?.Play(s_ring, Timekeeper.Milliseconds);
+    }
+
+    /// <summary>The phone has a notification: half a beat of what rings, once.</summary>
+    public static void Notice()
+    {
+        VibratorMotor.Current?.Play(s_notice, Timekeeper.Milliseconds);
     }
 
     /// <summary>Ends what vibrates.</summary>

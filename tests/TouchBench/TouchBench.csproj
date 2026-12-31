@@ -40,6 +40,7 @@
     <Compile Include="..\..\src\Drivers\Haptics\VibratorMotor.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Power\Pm5100Pin.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Power\Pm5100RestartReason.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Power\Pm5100Memory.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Rpm\RpmSupply.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Rpm\RpmQueue.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Rpm\RpmLink.cs" Link="Drivers\%(Filename)%(Extension)" />
@@ -51,6 +52,7 @@
     <Compile Include="..\..\src\Drivers\Power\Pm5100Lines.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\*.cs" Link="Models\%(Filename)%(Extension)" />
     <!-- The WiFi models are compiled here too: the one of an access point needs the arithmetic of a WPA2 join. -->
+    <Compile Include="..\..\src\Drivers\Crypto\Aes128.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Wifi\Wpa\*.cs" Link="Drivers\Wpa\%(Filename)%(Extension)" />
   </ItemGroup>
 

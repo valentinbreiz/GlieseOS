@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the watch shows over everything else while a phone is being paired: the code to type on it. -->
+<Screen title="Bluetooth" onBack="cancel">
+  <Label id="code" size="large" />
+  <Label text="Type it on the phone" color="dim" />
+  <Button text="Cancel" quiet="true" onClick="cancel" />
+</Screen>

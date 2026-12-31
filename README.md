@@ -18,6 +18,7 @@ It is one kernel, and one image starts on both. It looks at the machine it is on
 | [Settings](apps/Settings/README.md) | the accent color, the wallpaper, the time, the WiFi network, the network's address | yes | yes |
 | [Store](apps/Store/README.md) | installs the apps below from an online repository | yes | yes |
 | [Clock](apps/Clock/README.md) | alarms, a timer, a stopwatch and a world clock | yes | yes |
+| [Notifications](apps/Notifications/README.md) | the notifications of the phone paired over Bluetooth | yes | no Bluetooth there yet |
 | [Files](apps/Files/README.md) | the folders and the files of the storage | yes | yes |
 | [Task Manager](apps/TaskManager/README.md) | the processes, the CPU and the memory | yes | yes |
 | [Text Editor](apps/TextEditor/README.md) | texts | reads them | yes |
@@ -48,6 +49,7 @@ The drivers were tried on one watch, of 41 mm, but for the crown's. They are wri
 - [Crown](docs/crown.md): it scrolls, and picks a time.
 - [Vibrator](docs/vibrator.md): for what rings, what scrolls, and a crown that is held.
 - [WiFi](docs/wifi.md): the SD controller, the chip and its firmware. The watch joined a WPA2 network and got its address there. The network is chosen in Settings, or told to the build. The firmware is Broadcom's and is not in this repository.
+- [Bluetooth](docs/bluetooth.md): a phone finds the watch, is paired by a code, and sends its notifications with Gadgetbridge. The watch shows them over its face.
 - [Battery](docs/battery.md): how full it is, on the face, and the details in About.
 
 The kernel has no driver for the watch's storage yet: what is installed or set there lasts until it restarts.

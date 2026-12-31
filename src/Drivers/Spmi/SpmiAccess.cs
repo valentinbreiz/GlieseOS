@@ -22,6 +22,12 @@ internal sealed class SpmiAccess
         return _bus.Read(_slave, address, read);
     }
 
+    /// <summary>Whether an address is this processor's to write to, as <see cref="ISpmiBus.Owns"/> says.</summary>
+    public bool Owns(ushort address)
+    {
+        return _bus.Owns(_slave, address);
+    }
+
     /// <summary>Writes a register, where <see cref="ISpmiBus.Write"/> lets it be written.</summary>
     public SpmiStatus Write(ushort address, byte value)
     {

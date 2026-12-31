@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package name="Notifications" displayName="Notifications" version="1.0.0" author="GlieseOS"
+         description="The notifications of the phone paired over Bluetooth: reads them, and dismisses them on the phone too."
+         main="main.wasm" layout="Notifications.xml">
+  <Uses interface="system" />
+  <Uses interface="notifications" />
+</Package>

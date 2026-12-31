@@ -12,8 +12,8 @@ namespace GlieseOS.Drivers.Bench.Models;
 /// </summary>
 internal sealed class PowerChipModel
 {
-    /// <summary>The peripherals the model has: the chip's name, the keys, the charger's four, the gauge, the memory that has the reason of a restart, the one that has the battery's resistor, pin 13.</summary>
-    public static readonly byte[] Peripherals = [0x01, 0x13, 0x26, 0x27, 0x28, 0x29, 0x4F, 0x71, 0x77, Pin];
+    /// <summary>The peripherals the model has: the chip's name, the keys, the charger's four, the gauge, the memory that has the reason of a restart, the one that has the battery's resistor, the one nothing uses, pin 13.</summary>
+    public static readonly byte[] Peripherals = [0x01, 0x13, 0x26, 0x27, 0x28, 0x29, 0x4F, 0x71, 0x77, 0x86, Pin];
 
     /// <summary>Pin 13, and the registers of it that take a write.</summary>
     public const byte Pin = 0x94;
@@ -22,6 +22,10 @@ internal sealed class PowerChipModel
 
     /// <summary>The byte that has the reason of a restart, whose lowest bit is something else's.</summary>
     public const ushort RestartReason = 0x7148;
+
+    /// <summary>The bytes of the memory nothing uses.</summary>
+    public const ushort SpareMemory = 0x8640;
+    public const int SpareMemoryBytes = 128;
 
     private readonly BenchLedger _ledger;
 
@@ -72,6 +76,15 @@ internal sealed class PowerChipModel
     public PowerChipModel(BenchLedger ledger)
     {
         _ledger = ledger;
+        for (ushort address = SpareMemory; address < SpareMemory + SpareMemoryBytes; address++)
+        {
+            _registers[address] = 0;
+        }
+
+        // What it is, its version, and how long it is, in parts of 32 bytes.
+        _registers[SpareMemory] = 0x01;
+        _registers[SpareMemory + 1] = 0x01;
+        _registers[SpareMemory + 4] = SpareMemoryBytes / 32;
 
         // 4319 mV and 60 mA into the battery; when it was turned on, 4301 mV and 12 mA out of it.
         SetMeasure(0x4FA0, 0x56AF, 0xFC29);

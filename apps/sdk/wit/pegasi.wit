@@ -471,6 +471,76 @@ interface settings {
   set-manual-address: func(address: string, subnet-mask: string, gateway: string, dns-server: string) -> setting-result;
 }
 
+/// The phone paired with the device over Bluetooth. The device takes one at a time. A pairing
+/// starts on the phone, and the system shows the code to type there over everything else: no
+/// app sees it. The device goes about what is asked here on its own time: a function answers
+/// at once, and status says what came of it.
+interface bluetooth {
+  enum bluetooth-state {
+    /// The device has no Bluetooth.
+    absent,
+    /// It has, and it does not work, or stopped until the device restarts.
+    failed,
+    /// It is turned off: no phone sees the device.
+    off,
+    /// The device can be found, and no phone is on it.
+    waiting,
+    /// A phone is on it, and has not shown yet that it is the one that was paired.
+    joining,
+    /// The phone that was paired is on it.
+    connected,
+  }
+
+  record bluetooth-status {
+    state: bluetooth-state,
+    /// The name phones see. Empty while absent.
+    name: string,
+    /// Why it does not work, when it failed.
+    problem: string,
+    /// The device knows a phone, the last one that was paired: it comes back with no code.
+    known: bool,
+  }
+
+  status: func() -> bluetooth-status;
+
+  /// Turns it on or off, until the device restarts: it is on then. Off, the phone that is on
+  /// the device is let go, and stays known.
+  turn: func(on: bool);
+
+  /// Forgets the phone, which is let go: it needs a new code to come back.
+  forget: func();
+}
+
+/// The notifications of the phone paired with the device, which its app Gadgetbridge sends. The
+/// system shows each one as it comes, on a watch, whatever apps there are. It keeps the last 20,
+/// until it restarts or the phone is forgotten. An app that asks for the interface reads what
+/// they say.
+interface notifications {
+  record notification-info {
+    id: s32,
+    /// The app of the phone it is from.
+    app: string,
+    /// Who wrote, or what it is about.
+    title: string,
+    /// The rest, a line feed between two lines. Empty for none.
+    text: string,
+    /// How long ago it came, in seconds.
+    age: u32,
+  }
+
+  /// A number that is another each time the notifications change: cheaper to ask for than all.
+  revision: func() -> u32;
+
+  /// The notifications, the last that came first.
+  all: func() -> list<notification-info>;
+
+  /// Drops one, on the phone too when it is there. It answers false when no notification has
+  /// that id any more.
+  dismiss: func(id: s32) -> bool;
+
+  dismiss-all: func();
+}
+
 /// What rings when its time comes, whatever the device shows and with the app closed: the
 /// alarms and the timer. The system shows what rings over everything else, until it is
 /// stopped or put off. They are the device's and not one app's: every app that asks for the
@@ -938,6 +1008,8 @@ world program {
   import app;
   import system;
   import settings;
+  import bluetooth;
+  import notifications;
   import alarms;
   import wifi;
   import memory;
