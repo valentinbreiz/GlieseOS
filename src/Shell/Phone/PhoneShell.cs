@@ -97,6 +97,8 @@ internal sealed class PhoneShell : IShell
     /// <summary>At once when another app is shown: the memory of the one that was, or of the one that was loaded, is counted then.</summary>
     public long CollectPeriod => Processes.IsCountDue ? 0 : 2000;
 
+    public bool CanCollect => true;
+
     public int Width { get; }
 
     public int Height { get; }

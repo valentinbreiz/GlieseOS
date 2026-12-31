@@ -42,8 +42,11 @@ internal sealed partial class WatchShell
     /// </summary>
     public uint IdleWait => 0;
 
-    /// <summary>Never under a finger, which would feel it, and at once when an app was opened or left: its memory is counted then.</summary>
-    public long CollectPeriod => Gui.Pointer.IsLeftButtonDown ? long.MaxValue : Processes.IsCountDue ? 0 : RunsModule ? ModuleCollectPeriod : RestCollectPeriod;
+    /// <summary>At once when an app was opened or left: its memory is counted then.</summary>
+    public long CollectPeriod => Processes.IsCountDue ? 0 : RunsModule ? ModuleCollectPeriod : RestCollectPeriod;
+
+    /// <summary>Not under a finger, which would feel it.</summary>
+    public bool CanCollect => !Gui.Pointer.IsLeftButtonDown;
 
     public ProcessTable Processes => _system.Processes;
 
