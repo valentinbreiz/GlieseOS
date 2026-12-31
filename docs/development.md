@@ -48,7 +48,7 @@ A device with no disk keeps its files in memory, up to 32 MB: that is the watch,
 
 [The PinePhone](pinephone.md) has what the virtual machine reproduces of the phone. QEMU opens two windows: the tall one is the phone's panel, the other is the firmware's framebuffer, where the boot log is drawn. Click the panel to give it the mouse, and press Ctrl+Alt+G to take it back. The kernel log is on the terminal.
 
-The mouse stands in for the finger: the pointer is where the finger is, a click is a tap. Escape is Back.
+The mouse stands in for the finger: the pointer is where the finger is, a click is a tap. Its middle button is the phone's power key, which [opens a menu](shell.md#restart-and-shut-down) once it is held. Escape is Back.
 
 The phone's disk is `emmc.img`, a sparse file of 32 GB at the root of the repository. `make run` and `vm-drive.py` create it blank when it is not there, and it keeps what the phone writes: delete it to start from a blank disk again. `--emmc PATH` gives either of them another image, which is how a check starts from a disk it knows.
 
@@ -56,13 +56,13 @@ The virtual machine has a network, behind QEMU's own NAT: the Store reaches the 
 
 ### The watch
 
-`make run-watch` opens one window of 800x600 with the watch's round panel in its middle. A click takes the mouse and Ctrl+Alt+G gives it back. Its wheel is the watch's crown, and its middle button the crown pressed. A white ring marks where the pointer is. The kernel log is on the terminal, and `--offline` boots without a network. [Apps on the watch](apps.md#getting-around) has the gestures.
+`make run-watch` opens one window of 800x600 with the watch's round panel in its middle. A click takes the mouse and Ctrl+Alt+G gives it back. Its wheel is the watch's crown, and its middle button the crown pressed, or held. A white ring marks where the pointer is. The kernel log is on the terminal, and `--offline` boots without a network. [Apps on the watch](apps.md#getting-around) has the gestures.
 
 The script starts QEMU with `highmem=off`, as the phone's does. Without it QEMU puts its PCI window where Cosmos 3.0.109 cannot map it, and the kernel then finds no device at all, the mouse included.
 
 ## Checking a change
 
-`scripts/vm-drive.py` boots the kernel as a phone without a window and plays steps on it (move the finger, tap, type a key, take a screenshot). It is how a change to the shell is checked. The finger starts at the center of the panel and `move` is relative, so this opens the About tile and saves what it shows:
+`scripts/vm-drive.py` boots the kernel as a phone without a window and plays steps on it (move the finger, tap, hold the main button, type a key, take a screenshot). It is how a change to the shell is checked. The finger starts at the center of the panel and `move` is relative, so this opens the About tile and saves what it shows:
 
 ```bash
 python3 -I scripts/vm-drive.py --out out sleep=1 move=0,-272 sleep=0.4 tap sleep=0.8 shot=about
@@ -70,7 +70,7 @@ python3 -I scripts/vm-drive.py --out out sleep=1 move=0,-272 sleep=0.4 tap sleep
 
 The shell and the apps write what they do on the serial line (`[GlieseOS] screen About`, `[TaskManager] end About`), which lands in `out/uart.log`.
 
-Two benches run on Linux with `dotnet run`: `tests/TouchBench` has the touch drivers, and `tests/WifiBench` the WiFi and battery drivers, the alarms, what Clock counts, the memory of the processes, the texts of the time and the fractals.
+Two benches run on Linux with `dotnet run`: `tests/TouchBench` has the touch drivers, and `tests/WifiBench` the WiFi and battery drivers, the main button, the alarms, what Clock counts, the memory of the processes, the texts of the time and the fractals.
 
 ## Where things are
 
@@ -87,7 +87,7 @@ Two benches run on Linux with `dotnet run`: `tests/TouchBench` has the touch dri
 | `src/Wasm/`, `src/Wasm4/` | the WebAssembly engine, and the WASM-4 console |
 | `src/Fractals/` | the figures of the animated wallpaper |
 | `src/Diagnostics/` | the report a watch gives on its network, in a build that asks for it |
-| `Resources/` | the wallpapers, the skin, the font, the screen an alarm rings on and the built packages of the apps the system comes with, which the kernel embeds |
+| `Resources/` | the wallpapers, the skin, the font, the screen an alarm rings on, the power menu and the built packages of the apps the system comes with, which the kernel embeds |
 | `packages/` | the built packages of the other apps, which the Store installs once they are published |
 | `apps/` | the sources of the apps that come as packages, each with a README, and `sdk/`, what their code is compiled with: the system's interfaces in WIT and the classes an app calls |
 | `Bootloader/` | Limine's configuration, and the device trees of the watch and of its benches |

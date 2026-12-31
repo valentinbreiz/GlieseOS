@@ -93,6 +93,7 @@ internal static class Program
         StoreChecks.Run();
         BatteryChecks.Run();
         FractalChecks.Run();
+        ButtonChecks.Run();
 
         Console.WriteLine();
         Console.WriteLine($"{Check.Passed} passed, {Check.Failed} failed");

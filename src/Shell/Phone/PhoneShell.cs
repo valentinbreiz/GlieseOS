@@ -37,7 +37,8 @@ namespace GlieseOS.Shell.Phone;
 /// </para>
 /// <para>
 /// Every tile opens a package: the shell has no screen of its own but Home, and the one an
-/// alarm or the timer rings on, over whatever is shown, which Home does not answer. A package the
+/// alarm or the timer rings on, over whatever is shown, which Home does not answer. The phone's
+/// main button held brings up the power menu, a dialog over the screen shown. A package the
 /// phone gets or loses while it runs gets or loses its screen and its tile at the end of the
 /// pass.
 /// </para>
@@ -59,6 +60,15 @@ internal sealed class PhoneShell : IShell
 
     /// <summary>What rings over the rest, null for nothing.</summary>
     private RingingScreen? _ring;
+
+    /// <summary>
+    /// The phone's main button. The kernel has no driver for the PinePhone's, which is behind its
+    /// power chip: the middle button of a virtual machine's mouse stands in for it.
+    /// </summary>
+    private readonly MainButton _button = new();
+
+    /// <summary>The power menu, null while it is not asked for.</summary>
+    private PowerScreen? _menu;
 
     /// <summary>The screen of each package the phone has, in the order of the tiles.</summary>
     private readonly List<AppScreen> _apps = [];
@@ -263,7 +273,9 @@ internal sealed class PhoneShell : IShell
         DateTime now = SystemClock.Now;
         Gui.Pointer.Update();
         KeyboardInput.Update();
+        _button.Update(MouseManager.MiddleButton, Timekeeper.Milliseconds);
         StepRing();
+        StepMenu();
 
         // The app shown is the one that runs: what its screen takes in a pass, here and when
         // the frame is drawn, is its time.
@@ -351,6 +363,31 @@ internal sealed class PhoneShell : IShell
         if (_ring is not null)
         {
             Open(_ring);
+        }
+    }
+
+    /// <summary>
+    /// Shows the power menu over the screen shown when the main button was held, but over what
+    /// rings, which is to be answered. It goes once it was left, by Home as well, or when
+    /// something rings.
+    /// </summary>
+    private void StepMenu()
+    {
+        if (_menu is not null && (_menu.IsOver || !ReferenceEquals(_menu, Current)))
+        {
+            PowerScreen left = _menu;
+            _menu = null;
+            Close(left);
+            left.Dispose();
+        }
+
+        if (_button.IsHeld && _menu is null && _ring is null)
+        {
+            _menu = new PowerScreen(this, Current)
+            {
+                Visible = false
+            };
+            Open(_menu);
         }
     }
 

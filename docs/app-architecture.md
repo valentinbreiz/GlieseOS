@@ -242,7 +242,7 @@ Only the app on the screen is called. An app that waits gets no event and no tic
 
 ### Dialogs, the keyboard and Back
 
-A `Dialog` of a layout has no place among the screen's elements. The app's code opens it (`app.show`), and the screen then puts a layer over all it shows: the screen as it was, dimmed, the dialog in the middle, and the keyboard under it when the dialog has a `TextField`. While the layer is there, nothing under it takes the finger. The dialog's first button closes it and raises nothing. Its second button, or Enter in its field, closes it and raises its `onAccept`: the code then reads what was typed (`app.text`).
+A `Dialog` of a layout has no place among the screen's elements. The app's code opens it (`app.show`), and the screen then puts a layer over all it shows: the screen as it was, dimmed, the dialog in the middle, and the keyboard under it when the dialog has a `TextField`. While the layer is there, nothing under it takes the finger. The dialog's first button closes it and raises nothing. Its second button, or Enter in its field, closes it and raises its `onAccept`: the code then reads what was typed (`app.text`). One that holds `Button`s closes and raises the `onClick` of the one tapped.
 
 The keyboard on the screen types as a keyboard on the dock does. A tap on a key queues a key where the UI kit keeps the keys of the kernel's keyboards, and the field reads it there, so a field does not know which keyboard typed.
 

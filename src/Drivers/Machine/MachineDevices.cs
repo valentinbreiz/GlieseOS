@@ -15,6 +15,9 @@ internal static class MachineDevices
     /// <summary>The machine's node, null on a machine the kernel does not know.</summary>
     public static DeviceNode? Root { get; private set; }
 
+    /// <summary>Whether the machine is a real Pixel Watch 3: a bench that plays one in a virtual machine is not.</summary>
+    public static bool IsPixelWatch3 { get; private set; }
+
     /// <summary>
     /// Publishes the machine's node when the device tree names a known machine. Call it from
     /// the kernel's constructor: the node is then offered with the rest when Cosmos starts
@@ -24,6 +27,7 @@ internal static class MachineDevices
     {
         if (DeviceTreeRoot.IsCompatible(PixelWatch3Driver.Compatible))
         {
+            IsPixelWatch3 = true;
             Root = SyntheticBus.Publish(PixelWatch3Driver.Key, []);
         }
 #if TOUCH_BENCH

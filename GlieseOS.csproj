@@ -40,6 +40,12 @@
     <RuntimeHostConfigurationOption Include="System.Linq.Expressions.CanEmitObjectArrayDelegate" Value="false" Trim="true" />
   </ItemGroup>
 
+  <!-- The one instruction C# has no word for: the call to the watch's firmware that restarts it
+       and turns it off (src/Hardware/MachinePower.cs). Cosmos assembles it with its own files. -->
+  <ItemGroup>
+    <AsmFiles Include="src\Hardware\SecureMonitor.s" />
+  </ItemGroup>
+
   <!-- WACS is the WebAssembly interpreter the apps run in (src/Wasm). Cosmos.Network.Http is
        what packages are downloaded with, which has TLS and the roots a server's certificate is
        checked against. -->

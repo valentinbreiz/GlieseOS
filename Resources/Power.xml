@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the device asks over everything else once its main button was held. -->
+<Screen title="">
+  <Dialog id="menu" title="Power">
+    <Button text="Restart" onClick="restart" />
+    <Button text="Shut down" onClick="shutDown" />
+  </Dialog>
+</Screen>

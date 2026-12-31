@@ -31,6 +31,8 @@ namespace GlieseOS.Shell.Watch;
 /// <item>An app that stops, or that cannot be opened, leaves a screen that says why.</item>
 /// <item>An alarm, or the timer, rings over whatever is shown, which comes back as it was once
 /// the ring was answered (<see cref="RingScreen"/>).</item>
+/// <item>The crown held asks over whatever is shown whether to restart or to shut down
+/// (<see cref="PowerMenu"/>), but over what rings, which is to be answered.</item>
 /// </list>
 /// The watch's panel is square. On a screen that is not, a virtual machine's, the shell shows
 /// the panel in its middle, at the size the kernel gives it.
@@ -55,7 +57,7 @@ internal sealed partial class WatchShell : IShell
     private readonly WatchFace _face;
     private readonly WatchView _view;
 
-    /// <summary>What the panel shows while the face is not: the list, an app, or what rings.</summary>
+    /// <summary>What the panel shows while the face is not: the list, an app, what rings, or the power menu.</summary>
     private AppHost? _shown;
 
     /// <summary>The panel's width and height, and where its top left corner is on the screen.</summary>
@@ -70,9 +72,14 @@ internal sealed partial class WatchShell : IShell
     private AppHost? _app;
     private RunningProcess? _process;
 
-    /// <summary>What rings over the rest, null for nothing, and whether it is the face that comes back after it.</summary>
+    /// <summary>What rings over the rest, null for nothing.</summary>
     private RingScreen? _ring;
-    private bool _ringOverFace;
+
+    /// <summary>The power menu over the rest, null while it is not asked for. What rings takes its place.</summary>
+    private PowerMenu? _menu;
+
+    /// <summary>Whether it is the face that comes back after either.</summary>
+    private bool _overFace;
 
     /// <summary>The row of the app a tap asked for, opened once the list's own code has returned. -1 for none.</summary>
     private int _opening = -1;
@@ -154,8 +161,16 @@ internal sealed partial class WatchShell : IShell
 
         if (_ring is null && Timekeeper.Ringer.Current is Ring ring)
         {
-            _ringOverFace = _face.Visible;
+            CoverShown();
+            _menu = null;
             ShowRing(ring);
+        }
+        else if (_ring is null && _menu is null && _pointer is { IsButtonHeld: true })
+        {
+            CoverShown();
+            _menu = new PowerMenu(_panel);
+            Show(_menu.Host);
+            WriteScreen(_menu.Host.Name);
         }
 
         PointerManager pointer = Gui.Pointer;
@@ -163,6 +178,10 @@ internal sealed partial class WatchShell : IShell
         if (_ring is not null)
         {
             StepRing(_ring, now);
+        }
+        else if (_menu is not null)
+        {
+            StepMenu(_menu, now);
         }
         else if (_face.Visible)
         {
@@ -228,13 +247,23 @@ internal sealed partial class WatchShell : IShell
         _view.MarkDirty();
     }
 
-    /// <summary>Shows what rings over the face, the list or the app: none of them sees the finger meanwhile.</summary>
-    private void ShowRing(Ring ring)
+    /// <summary>Something comes over the face, the list or the app: none of them sees the finger meanwhile.</summary>
+    private void CoverShown()
     {
-        _ring = new RingScreen(ring, _panel);
+        if (_menu is null)
+        {
+            _overFace = _face.Visible;
+        }
+
         _pressedFace = false;
         _face.Visible = false;
         _view.Visible = true;
+    }
+
+    /// <summary>Shows what rings, over what was covered.</summary>
+    private void ShowRing(Ring ring)
+    {
+        _ring = new RingScreen(ring, _panel);
         Show(_ring.Host);
         WriteScreen("Ringing");
     }
@@ -254,7 +283,27 @@ internal sealed partial class WatchShell : IShell
         {
             ShowRing(next);
         }
-        else if (_ringOverFace)
+        else
+        {
+            Uncover(now);
+        }
+    }
+
+    /// <summary>A pass while the power menu is shown. A watch that did what it was asked does not come back from it.</summary>
+    private void StepMenu(PowerMenu menu, DateTime now)
+    {
+        _view.Update();
+        if (menu.IsOver)
+        {
+            _menu = null;
+            Uncover(now);
+        }
+    }
+
+    /// <summary>Shows again what was covered, as it was.</summary>
+    private void Uncover(DateTime now)
+    {
+        if (_overFace)
         {
             ShowFace(now);
         }

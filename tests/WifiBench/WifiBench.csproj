@@ -26,6 +26,7 @@
     <Compile Include="..\..\src\Settings\AddressSettings.cs" Link="Settings\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Hardware\BatteryStatus.cs" Link="Settings\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Hardware\ChargeState.cs" Link="Settings\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Shell\MainButton.cs" Link="Settings\%(Filename)%(Extension)" />
     <Compile Include="$(AuraUISources)/Touch/Typing/FieldKeys.cs" Link="Settings\%(Filename)%(Extension)" />
     <Compile Include="$(AuraUISources)/Touch/Typing/PickedText.cs" Link="Settings\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Storage\*.cs" Exclude="..\..\src\Storage\DiskStore.cs;..\..\src\Storage\SystemStorage.cs" Link="Storage\%(Filename)%(Extension)" />
