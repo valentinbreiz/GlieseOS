@@ -29,6 +29,8 @@ internal sealed class BluetoothRig
     public const uint WakePin = 108;
     public const uint HostWakePin = 25;
 
+    private bool _isTalking;
+
     public BluetoothRig()
     {
         Clocks = new ClockControllerModel(Ledger, WatchVote, generatorConfig: 0, Engine) { SlaveBusGated = true, PllVoteValue = OtherPllVotes };
@@ -48,7 +50,7 @@ internal sealed class BluetoothRig
             Topic = DriverTrace.Bluetooth,
         };
         Touches = new FirstTouches(Pins, Log);
-        Line = new Sw5100Uart(Uart, Clocks, Touches, board, Delay, Log, () => Delay.Total);
+        Line = new Sw5100Uart(Uart, Clocks, Touches, board, Delay, Log, TimeOfTalk);
         Chip = new Bcm4381Bluetooth(new SerialAccess(Line, new Sw5100DevicePower(Touches, device)), Delay, Log, () => Delay.Total);
     }
 
@@ -65,6 +67,9 @@ internal sealed class BluetoothRig
     public UartEngineModel Uart { get; }
 
     public FakeDelay Delay { get; } = new();
+
+    /// <summary>How long the processor is held up during each talk of the line with itself, in microseconds.</summary>
+    public Queue<uint> HeldUp { get; } = [];
 
     public ListLog Log { get; } = new();
 
@@ -109,6 +114,18 @@ internal sealed class BluetoothRig
         file.AddRange([0x4E, 0xFC, 4, 0xFF, 0xFF, 0xFF, 0xFF]);
         written = pieces.ToArray();
         return file.ToArray();
+    }
+
+    /// <summary>The time, which a talk reads as it starts and as it ends.</summary>
+    private ulong TimeOfTalk()
+    {
+        if (_isTalking && HeldUp.TryDequeue(out uint microseconds))
+        {
+            Delay.Wait(microseconds);
+        }
+
+        _isTalking = !_isTalking;
+        return Delay.Total;
     }
 
     /// <summary>Checks the models saw nothing the watch would not forgive.</summary>

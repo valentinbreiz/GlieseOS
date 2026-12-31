@@ -25,6 +25,7 @@ internal sealed class Sw5100Uart : ISerialLine
 
     /// <summary>What the engine says to itself: enough for its FIFO to be filled more than once, some 6 ms.</summary>
     private const int TalkBytes = 72;
+    private const int MostTalks = 3;
     private const uint BitsPerFrame = 10;
     private const uint LastByteMicroseconds = 5000;
 
@@ -66,6 +67,9 @@ internal sealed class Sw5100Uart : ISerialLine
 
     public int HeardRight { get; private set; }
 
+    /// <summary>Whether that speed is the one asked for. A tenth is more than the timing of a talk is off by, and less than a wrong clock is.</summary>
+    private bool IsOnTime => MeasuredSpeed is >= FirstSpeed * 9 / 10 and <= FirstSpeed * 11 / 10;
+
     /// <inheritdoc/>
     public uint BitsPerSecond { get; private set; }
 
@@ -83,26 +87,15 @@ internal sealed class Sw5100Uart : ISerialLine
         }
 
         _log.Stage("uart: talking to itself");
-        failure = Talk();
+        failure = Measure();
         if (failure is null && MeasuredSpeed < FirstSpeed * 3 / 4)
         {
             Samples = ManySamples;
-            failure = Talk();
+            failure = Measure();
         }
 
-        if (failure is not null)
-        {
-            return failure;
-        }
-
-        // A tenth is more than the timing of the talk is off by, and less than a wrong clock is.
         // A wrong speed would be heard as noise by the device: better to stop on its figure.
-        if (MeasuredSpeed < FirstSpeed * 9 / 10 || MeasuredSpeed > FirstSpeed * 11 / 10)
-        {
-            return $"line at {MeasuredSpeed} bits a second, not {FirstSpeed}";
-        }
-
-        return null;
+        return failure ?? (IsOnTime ? null : $"line at {MeasuredSpeed} bits a second, not {FirstSpeed}");
     }
 
     /// <inheritdoc/>
@@ -165,6 +158,29 @@ internal sealed class Sw5100Uart : ISerialLine
 
         _engine.Stop();
         return _clock.Use(rate) ?? _engine.Listen(rate, _clock.PickedByEngine);
+    }
+
+    /// <summary>
+    /// Has the engine talk to itself until its speed is the right one, a few times at most. The
+    /// processor can be held up during a talk, which makes it look slower and never faster: the
+    /// fastest is the one that counts.
+    /// </summary>
+    private string? Measure()
+    {
+        uint fastest = 0;
+        for (int i = 0; i < MostTalks && (i == 0 || !IsOnTime); i++)
+        {
+            string? failure = Talk();
+            if (failure is not null)
+            {
+                return failure;
+            }
+
+            fastest = Math.Max(fastest, MeasuredSpeed);
+        }
+
+        MeasuredSpeed = fastest;
+        return null;
     }
 
     /// <summary>Has the engine say something with its wires joined, times it, and counts what it hears.</summary>

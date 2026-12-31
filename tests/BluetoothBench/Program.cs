@@ -120,6 +120,25 @@ internal static class Program
         Check.That(rig.Uart.Aborted >= 1, "what it did was aborted");
         rig.CheckClean();
 
+        Check.Case("A processor that is held up while the line is timed");
+        foreach (uint[] delays in new uint[][] { [900], [5000, 900], [40000, 40000] })
+        {
+            rig = new BluetoothRig();
+            Array.ForEach(delays, rig.HeldUp.Enqueue);
+            Check.Null(rig.Line.Start(), $"by {string.Join(" then ", delays)} us: the line starts");
+            Check.That(rig.Line is { Samples: 16, MeasuredSpeed: > 112000 and < 118000 }, "at the speed of a talk that was not");
+            rig.CheckClean();
+        }
+
+        rig = new BluetoothRig();
+        Array.ForEach([900u, 900u, 900u], rig.HeldUp.Enqueue);
+        Check.Fails(rig.Line.Start(), "bits a second, not 115200", "held up each time, it does not");
+
+        rig = new BluetoothRig();
+        Array.ForEach([900u, 900u, 40000u], rig.HeldUp.Enqueue);
+        Check.Fails(rig.Line.Start(), "line at 10", "it says the best speed it saw");
+        Check.Equal(16u, rig.Line.Samples, "and does not take the engine for an older one");
+
         Check.Case("An engine that sends and does not hear itself");
         rig = new BluetoothRig();
         rig.Uart.DoesNotHearItself = true;
