@@ -2,6 +2,10 @@
 
 A phone can find the Pixel Watch 3, be paired with it by a code, and send it its notifications. The app that does it on Android is [Gadgetbridge](https://gadgetbridge.org), which takes the watch for a Bangle.js.
 
+<p align="center">
+  <img src="images/watch-bluetooth.png" width="860" alt="In a virtual machine: the code of a pairing, a notification over the face, the app Notifications, and the page of Bluetooth in Settings">
+</p>
+
 ## Pairing a phone
 
 1. In Gadgetbridge, add a device and choose "Espruino Gliese". Accept the pairing.
