@@ -69,6 +69,7 @@ internal static class FirmwareChecks
         OtherCards();
         Speeds();
         LostCommands();
+        UnsaidRegisters();
         Tables();
         Memories();
         FirmwaresThatDoNotStart();
@@ -385,6 +386,64 @@ internal static class FirmwareChecks
         frames = rig.Wifi.Frames!;
         Check.That(frames.RegisterFailures == 1 && frames.Bad == 0 && rig.Chip.Firmware.RegulatoryComplete, "the answer is found at the next asking");
         rig.CheckClean();
+    }
+
+    private static void UnsaidRegisters()
+    {
+        Check.Case("A controller that says nothing of the first of the card's limits, as the watch's did once");
+        WifiRig rig = WifiRig.Found();
+        rig.Controller.UnsaidAnswers = 1;
+        Check.Null(rig.Wifi.StartFirmware(WifiRig.Firmware()), "the firmware starts and answers");
+        Check.That(rig.Bus.Host.Failures == 1 && rig.Bus.Card.AskedAgain == 1, "one command was lost, and asked again once");
+        Check.Equal("sdhc: 52 lost 0 1F00000 1003 0/0", rig.Bus.Card.LastLoss, "what the controller read of it: no status, its line free, the card's answer in the register");
+        Check.Equal(0, rig.Bus.Card.FailureCount, "commands that did not go through in the end");
+        Check.That(rig.Bus.Card.Capabilities == 0x03 && rig.Clocks.CoreHertz == 19200000 && !rig.Log.Mentions("sdio: one block a command"), "the limits are read, and nothing else is asked of the bus");
+        rig.CheckClean();
+
+        Check.Case("The same, twice in a row");
+        rig = WifiRig.Found();
+        rig.Controller.UnsaidAnswers = 2;
+        ulong before = rig.Delay.Total;
+        Check.Equal(SdioStatus.Done, rig.Bus.Card.ReadLimits(1), "the limits are read");
+        Check.That(rig.Bus.Host.Failures == 2 && rig.Bus.Card.AskedAgain == 2, "two commands were lost, and asked again");
+        Check.That(rig.Delay.Total - before >= 202000 && rig.Delay.Total - before <= 210000, $"after the wait for each answer and 1 ms: {(rig.Delay.Total - before) / 1000} ms");
+        rig.CheckClean();
+
+        Check.Case("The same, for good");
+        rig = WifiRig.Found();
+        rig.Controller.UnsaidAnswers = 1000;
+        Check.Fails(rig.Wifi.StartFirmware(WifiRig.Firmware()), "the card's limits failed (HostStuck)", "the start stops as the watch's did");
+        Check.That(rig.Bus.Host.Failures == 3 && rig.Bus.Card.FailureCount == 1, "after three tries, as the watch's own driver, counted as one command that did not go through");
+        rig.CheckClean();
+
+        Check.Case("A register the card does not answer for, once");
+        rig = WifiRig.Found();
+        rig.Chip.CommandToLose = 1;
+        Check.Equal(SdioStatus.Done, rig.Bus.Card.ReadByte(0, 0, out byte revision), "it is read the second time");
+        Check.That(revision == 0x43 && rig.Bus.Card.AskedAgain == 1 && rig.Bus.Card.FailureCount == 0, $"as it is: {revision:X}");
+        rig.CheckClean();
+
+        Check.Case("A card that refuses a register is not asked again");
+        rig = WifiRig.Found();
+        int sent = rig.Controller.Commands.Count;
+        Check.Equal(SdioStatus.Refused, rig.Bus.Card.ReadByte(5, 0, out _), "function 5, which the card does not have");
+        Check.Equal(1, rig.Controller.Commands.Count - sent, "commands sent: a refusal is an answer");
+
+        Check.Case("Each of the commands between the card and its firmware, lost once");
+        rig = WifiRig.Started();
+        int first = rig.Controller.Commands.Count;
+        Check.Null(rig.Wifi.Start(), "the chip is the watch's");
+        int last = rig.Controller.Commands.Count;
+        int found = 0;
+        for (int i = 0; i < last - first; i++)
+        {
+            rig = WifiRig.Started();
+            rig.Controller.UnsaidAnswersSkips = i;
+            rig.Controller.UnsaidAnswers = 1;
+            found += rig.Wifi.Start() is null && rig.Bus.Host.Failures == 1 && rig.Ledger.Violations.Count == 0 ? 1 : 0;
+        }
+
+        Check.Equal(last - first, found, $"times the chip was found all the same, of {last - first}");
     }
 
     private static void Tables()
@@ -742,8 +801,9 @@ internal static class FirmwareChecks
         rig = WifiRig.Found();
         bus = new BcmBackplane(rig.Bus.Card);
         Check.Equal(SdioStatus.Done, bus.Read32(0x18000000, out _), "a register is read");
-        rig.Chip.CommandToLose = 2;
-        Check.Equal(SdioStatus.NoAnswer, bus.Read32(0x18010040, out _), "the second byte of another window is not taken");
+        rig.Controller.UnsaidAnswersSkips = 1;
+        rig.Controller.UnsaidAnswers = 1 + SdioCard.TimesAgain;
+        Check.Equal(SdioStatus.HostStuck, bus.Read32(0x18010040, out _), "the second byte of another window is lost, each time it is sent");
         Check.Equal(SdioStatus.Done, bus.Read32(0x18010040, out uint index), "the register is asked for again");
         Check.That(index == 0 && rig.Chip.Window == 0x18010000, "the window is set again, whole, before it is read");
         rig.CheckClean();

@@ -33,11 +33,12 @@ internal sealed class Bcm4381Driver : Driver
     public override ProbeResult Probe(DeviceBinding binding)
     {
         KitHost host = new(binding, DriverTrace.Wifi);
-        Bcm4381 chip = new(binding.Node.Access<SdioCard>(), host, host, Stopwatch.GetTimestamp);
+        SdioCard card = binding.Node.Access<SdioCard>();
+        Bcm4381 chip = new(card, host, host, Stopwatch.GetTimestamp);
         string? failure = chip.Start();
         if (failure is not null)
         {
-            WifiStatus.Problem = failure;
+            WifiStatus.Problem = WithLoss(card, failure);
             return ProbeResult.Failed(failure);
         }
 
@@ -54,7 +55,7 @@ internal sealed class Bcm4381Driver : Driver
         failure = chip.StartFirmware(firmware);
         if (failure is not null)
         {
-            return StopAt(host, "bcm", failure);
+            return StopAt(host, "bcm", WithLoss(card, failure));
         }
 
         failure = chip.LookForNetworks();
@@ -96,6 +97,15 @@ internal sealed class Bcm4381Driver : Driver
 
         host.Stage("net: the kernel's card");
         return ProbeResult.Bound;
+    }
+
+    /// <summary>
+    /// A failure with what the controller read of the last command it lost, when it lost one:
+    /// a watch that is on no network has no other way to tell.
+    /// </summary>
+    private static string WithLoss(SdioCard card, string failure)
+    {
+        return card.FailureCount == 0 ? failure : $"{failure}, {card.LastLoss}";
     }
 
     /// <summary>Says why the chip goes no further, to the log and to the screens that show the network. Its node stays bound.</summary>

@@ -209,6 +209,9 @@ internal sealed class SdControllerModel : IRegisters
     /// </summary>
     public int UnsaidAnswers { get; set; }
 
+    /// <summary>How many commands the card answers go through before those.</summary>
+    public int UnsaidAnswersSkips { get; set; }
+
     /// <summary>
     /// The same of every command the card answers, for as long as the delay line is not at
     /// rest (held in reset and powered down), or until a driver reset the whole controller.
@@ -694,7 +697,7 @@ internal sealed class SdControllerModel : IRegisters
 
         // The card answered, the answer is there, the line is free: and nothing says so.
         bool unsaid = (UnsaidUntilDelayLineRests && !DelayLineRests) || (UnsaidUntilBlockReset && _clocks.BlockResets == 0);
-        if (!unsaid && UnsaidAnswers > 0)
+        if (!unsaid && UnsaidAnswers > 0 && UnsaidAnswersSkips-- <= 0)
         {
             UnsaidAnswers--;
             unsaid = true;
