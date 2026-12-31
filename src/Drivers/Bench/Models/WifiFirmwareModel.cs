@@ -163,6 +163,7 @@ internal sealed class WifiFirmwareModel
     private bool _pairwiseIn;
     private bool _groupIn;
     private bool _trafficSent;
+    private bool _isOpen;
     private bool _lastMessageTaken;
     private byte[]? _late;
     private int _lateReads;
@@ -546,6 +547,7 @@ internal sealed class WifiFirmwareModel
         _pairwiseIn = false;
         _groupIn = false;
         _trafficSent = false;
+        _isOpen = false;
         _lastMessageTaken = false;
     }
 
@@ -959,7 +961,7 @@ internal sealed class WifiFirmwareModel
     private void TakeNetworkPacket(ReadOnlySpan<byte> packet, byte priority)
     {
         NetworkPackets++;
-        if (!PortIsOpen || !KeysAreRight || priority != 0 || packet.Length > 1514 || !packet.Slice(6, 6).SequenceEqual(Address))
+        if ((!_isOpen && (!PortIsOpen || !KeysAreRight)) || priority != 0 || packet.Length > 1514 || !packet.Slice(6, 6).SequenceEqual(Address))
         {
             _ledger.Violation($"wifi firmware: a packet of {packet.Length} bytes for the network with priority {priority}, before the port is open, too long or from another station");
             return;
@@ -1978,6 +1980,13 @@ internal sealed class WifiFirmwareModel
             _ledger.Violation($"wifi firmware: a join ordered with the security set to {KeyManagement:X} {Authentication:X} {Ciphers:X} and an element of {_element.Length} bytes");
         }
 
+        // And before it joins one that asks for nothing.
+        bool open = found.Security.Length == 0 && (found.Capability & ModelNetwork.Private) == 0;
+        if (open && (KeyManagement != 0 || Authentication != 0 || Ciphers != 0 || _element.Length != 0))
+        {
+            _ledger.Violation($"wifi firmware: an open network joined with the security set to {KeyManagement:X} {Authentication:X} {Ciphers:X} and an element of {_element.Length} bytes");
+        }
+
         // From here on the events come in the order the watch's firmware sent them on the join
         // that went through: 87 3 88 16 7 1 0 52 52.
         Soon(EventPacket(AskedWith, Success, 0, 0, found.Address, AskedElement()), EventKind);
@@ -2055,6 +2064,12 @@ internal sealed class WifiFirmwareModel
         _awaitsAnswer = first is not null;
         _unansweredReads = 0;
         _sends = 0;
+        _isOpen = open;
+        if (open)
+        {
+            Broadcasts(found);
+        }
+
         return 0;
     }
 

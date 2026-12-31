@@ -1,6 +1,6 @@
 # Settings
 
-Settings changes how the system looks, how it tells the time and how it takes its network address. It comes with the system, on the watch and on the phone.
+Settings changes how the system looks, how it tells the time, which WiFi network it is on and how it takes its network address. It comes with the system, on the watch and on the phone.
 
 <p align="center">
   <img src="../../docs/images/settings-app.png" alt="Settings running in GlieseOS" width="640"><br>
@@ -13,9 +13,9 @@ Its first page lists the parts of the phone that have settings, each with what i
 |---|---|
 | Personalization | the accent color, one of ten; whether every app of the list, or tile of Start, takes it; the wallpaper: none, the picture, or the fractals |
 | Date & time | the time from a server of the network, or a time and a date typed by hand; the time zone, one of 38, each shown with the time it is there; a clock of 24 or 12 hours |
-| Network | an address from a DHCP server, or one set by hand: the IP address, the subnet mask, the gateway and the DNS server, each typed in a dialog |
+| Network | the WiFi network, on a device whose WiFi the kernel drives: the ones around, with the password typed the first time; an address from a DHCP server, or one set by hand: the IP address, the subnet mask, the gateway and the DNS server, each typed in a dialog |
 
-Its code is about 750 lines of C#, which make a module of 106 KB.
+Its code is about 1000 lines of C#, which make a module of 116 KB.
 
 A change is in force when the finger lifts: the next frame has the new accent, Start with or without its picture, the clock in the new zone. The system keeps the settings on its storage, in `/System/Settings.txt`, and reads them when it starts. A storage with no volume, or the memory of a device with no disk, keeps nothing past a restart: the first page says so.
 
@@ -27,12 +27,13 @@ An address set by hand is checked before the phone takes it: four numbers from 0
 
 ## What it reaches
 
-An app reaches nothing of the system but the interfaces its manifest names. Settings' names two:
+An app reaches nothing of the system but the interfaces its manifest names. Settings' names three:
 
 | Interface | What Settings does with it |
 |---|---|
 | `settings` | reads the settings, and changes them |
 | `system` | reads the date and the time, how the device is on its network, and whether it is a watch or a phone |
+| `wifi` | lists the networks around, joins one, leaves it, forgets one |
 
 Settings is an app like the others, with nothing of its own in the kernel: any app has the `settings` interface once its manifest asks for it. That includes the network's address, so the manifest says it before the app runs.
 
@@ -41,8 +42,9 @@ Settings is an app like the others, with nothing of its own in the kernel: any a
 | File | What it holds |
 |---|---|
 | `package.xml` | the manifest |
-| `Settings.xml` | the screen: six pages, a grid of colors, switches, and eight dialogs |
+| `Settings.xml` | the screen: seven pages, a grid of colors, switches, and fourteen dialogs |
 | `Program.cs` | what fills the pages and answers their events |
+| `WifiPage.cs` | the same for the WiFi's page |
 | `Settings.csproj` | the project: its code is in the namespace `SettingsApp`, since the SDK's class for the interface is `Settings` |
 
 `make apps` builds the package into the kernel's image, under `Resources/Apps/Settings/`.
@@ -56,5 +58,6 @@ What Settings stands on in the kernel:
 | [`Touch/Theming/AccentPainter.cs`](https://github.com/aura-systems/Aura.UI/blob/main/src/Aura.UI/Touch/Theming/AccentPainter.cs), in the UI kit | the skin's sheet painted again in an accent |
 | [`src/Shell/Phone/PhoneShell.cs`](../../src/Shell/Phone/PhoneShell.cs) | what the phone's shell does when a setting changed. `src/Shell/Watch/WatchShell.cs` is the watch's |
 | [`src/Network/NetworkLink.cs`](../../src/Network/NetworkLink.cs) | an address set by hand, or one from a DHCP server |
+| [`src/Network/WifiNetworks.cs`](../../src/Network/WifiNetworks.cs) | the WiFi networks, and the ones the device knows |
 
 The switch and the grid of colors are the UI kit's: `Switch` and `Swatches`, in [Aura.UI](https://github.com/aura-systems/Aura.UI)'s `src/Aura.UI/Touch/Lists/`.

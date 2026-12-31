@@ -577,6 +577,8 @@ internal static class Program
                 return "the phone's settings and its network address";
             case "alarms":
                 return "the alarms and the timer";
+            case "wifi":
+                return "the WiFi networks around and the one the device is on";
             case "memory":
                 return "the memory's figures";
             case "processes":

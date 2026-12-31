@@ -302,7 +302,7 @@ Not loaded: Laps.xml: <Button> has no attribute 'onclick'.
 
 A `ListBox` has room for `rows` rows of one line, or takes the height the screen has left with `fill="true"`. A finger scrolls it: the rows follow the finger and go on a little after it lifts, and a thumb on the right says where the list is.
 
-`SetItems` gives rows of one line. `SetRows` gives each row what a `ListRow` has: one of the system's pictures (a `RowIcon`: `Folder`, `File`, `Document`, `Music`, `Picture`, `Text`, `Video`, `App`, or `None`), a title, a note under it and a detail on the right. An empty text leaves its place empty.
+`SetItems` gives rows of one line. `SetRows` gives each row what a `ListRow` has: one of the system's pictures (a `RowIcon`: `Folder`, `File`, `Document`, `Music`, `Picture`, `Text`, `Video`, `App`, a WiFi network's strength, or `None`), a title, a note under it and a detail on the right. An empty text leaves its place empty.
 
 ```csharp
 s_list.SetRows(
@@ -409,7 +409,7 @@ A `Dialog` is not on the screen until the code opens it, with `Show()`. It then 
 
 A question with more than one way to go on has a `Button` for each in the `Dialog`, with its `text` and its `onClick`, in place of `accept`. A tap on one closes the dialog and raises its event.
 
-Or a `Dialog` can hold one `TextField`. The phone's keyboard then shows under the dialog and types in the field, and Enter does what the second button does. A watch has no keyboard: `SetKeys` says what the field takes (`FieldKeys.Address`, `Time`, `Date` or `Duration`), and the watch shows keys for an address, and has the numbers of the others picked with its crown or a finger. A picker starts on the field's text, or on its hint while it is empty, and gives a text that is always right: `18:42`, `26/12/2026`, `5:00` or `1:30:00`, and an empty one for a length of nothing. A field without it cannot be typed in there. `SetHint` is what the field shows, dimmer, while it is empty.
+Or a `Dialog` can hold one `TextField`. The phone's keyboard then shows under the dialog and types in the field, and Enter does what the second button does. A watch has no keyboard for a text: `SetKeys` says what the field takes (`FieldKeys.Address`, `Password`, `Time`, `Date` or `Duration`), and the watch shows keys for an address and a small keyboard for a password, and has the numbers of the others picked with its crown or a finger. A picker starts on the field's text, or on its hint while it is empty, and gives a text that is always right: `18:42`, `26/12/2026`, `5:00` or `1:30:00`, and an empty one for a length of nothing. A field without it cannot be typed in there. `SetHint` is what the field shows, dimmer, while it is empty.
 
 ```xml
 <Dialog id="name-dialog" title="New note" accept="Create" onAccept="create">
@@ -474,6 +474,7 @@ Everything an app does outside its own code goes through the classes of `GlieseO
 | `Phone` | `system` | `Uptime`, milliseconds since the phone started, `Time`, the date and the time, `TimeOffset` and `Clock24`, how its clock counts, what the system found of the machine when it started: `Panel`, `Cores`, `Ram`, `Disk`, `Pointer`, `Kernel`, whether it is a watch or a phone, `Form`, and what changes: `Battery`, `Link` and `Network`, how the network is set now |
 | `Settings` | `settings` | the phone's settings: `Accents`, `Current`, `Address`, `Kept`, and `SetAccent(index)`, `SetAccentTiles(on)`, `SetWallpaper(shown)`, `SetTimeOffset(minutes)`, `SetClock24(on)`, `SetAutomaticAddress()` and `SetManualAddress(address, subnetMask, gateway, dnsServer)` |
 | `Alarms` | `alarms` | what rings with the app closed: `All()`, `Add(minutes)`, `SetTime(id, minutes)`, `SetDays(id, days)`, `SetEnabled(id, on)` and `Remove(id)` for the alarms, `Timer`, `StartTimer(milliseconds)`, `PauseTimer()`, `ResumeTimer()`, `ExtendTimer(milliseconds)` and `CancelTimer()` for the timer |
+| `Wifi` | `wifi` | the WiFi networks around: `Networks()`, `Status`, `Look()`, `Join(id, password)`, `Leave()` and `Forget(id)`. A call returns at once, and `Status` says what came of it |
 | `Memory` | `memory` | the kernel's page allocator and its collector in figures: `TotalPages`, `FreePages`, `PageSize`, `Collections` |
 | `Processes` | `processes` | what the phone runs: `All()`, `MemoryOf(id)`, `Clock`, `ThreadCount`, and `End(id)` and `SwitchTo(id)`, which end an app and show one |
 | `Storage` | `storage` | the folders and the files of the phone's storage: `State`, `ReadFolder(path, order, first, count)`, `CreateFolder(path)`, `Rename(path, name)`, `Delete(path)`, `ReadText(path)`, `WriteText(path, text, replace)`, `LoadText(path, area)`, `SaveText(path, area, replace)`, `Open(path)`, and `SetUp()`, which makes a volume on a blank disk |

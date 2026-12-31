@@ -1,3 +1,5 @@
+using System;
+using System.Diagnostics;
 using Cosmos.Kernel.HAL.DriverKit;
 
 namespace GlieseOS.Drivers;
@@ -10,8 +12,16 @@ namespace GlieseOS.Drivers;
 /// </summary>
 internal sealed class KitHost : IDelay, IDriverLog
 {
+    private const uint MicrosecondsPerMillisecond = 1000;
+
     private readonly DeviceBinding _binding;
     private readonly string _topic;
+
+    /// <summary>
+    /// Whether <see cref="Pause"/> sleeps, for a driver whose code runs on a thread of its own by
+    /// now. While the drivers start it is a busy wait, as <see cref="Wait"/> is.
+    /// </summary>
+    public bool Sleeps { get; set; }
 
     /// <param name="topic">What the driver's stages are about, one of <see cref="DriverTrace"/>'s.</param>
     public KitHost(DeviceBinding binding, string topic)
@@ -24,6 +34,20 @@ internal sealed class KitHost : IDelay, IDriverLog
     public void Wait(uint microseconds)
     {
         _binding.Delay(microseconds);
+    }
+
+    /// <inheritdoc/>
+    public uint Pause(uint microseconds)
+    {
+        if (!Sleeps)
+        {
+            _binding.Delay(microseconds);
+            return microseconds;
+        }
+
+        long start = Stopwatch.GetTimestamp();
+        _binding.Sleep(Math.Max(1, microseconds / MicrosecondsPerMillisecond));
+        return Math.Max(microseconds, (uint)Stopwatch.GetElapsedTime(start).TotalMicroseconds);
     }
 
     /// <inheritdoc/>

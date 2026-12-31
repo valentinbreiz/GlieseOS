@@ -9,7 +9,7 @@ internal static class WifiStatus
     private static volatile string s_network = string.Empty;
     private static volatile string s_problem = string.Empty;
 
-    /// <summary>The name of the network the watch joined or was told to join, as a panel can write it. Empty when it was told none.</summary>
+    /// <summary>The name of the network the watch joined or was told to join, as a screen writes it. Empty when it was told none.</summary>
     public static string Network
     {
         get => s_network;

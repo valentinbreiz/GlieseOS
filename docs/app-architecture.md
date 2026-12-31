@@ -62,7 +62,7 @@ flowchart TB
 | `packages/<Name>/` | the built package of any other app, which is published |
 | `src/Apps/AppPackage.cs` | reads a manifest, from the image or from an installed package's file |
 | `src/Packages/` | the phone's packages: the ones of the image, the ones installed, the repository's list, and what installs and removes one |
-| `src/Network/` | what gets the address (`NetworkLink.cs`), what downloads (`SystemNetwork.cs`), and how the network is set (`NetworkConfiguration.cs`), which `system` hands out |
+| `src/Network/` | what gets the address (`NetworkLink.cs`), what downloads (`SystemNetwork.cs`), how the network is set (`NetworkConfiguration.cs`), which `system` hands out, and the WiFi networks the device knows (`WifiNetworks.cs`, `WifiBook.cs`) |
 | `src/Aura.UI/Screens/`, in the UI kit's repository | reads a layout and builds its components (`ScreenLayout.cs`), shows it with its dialogs and its keyboard (`PhoneView.cs`), and under `Elements/` the elements the code reaches by `id`. `IScreen.cs` is the app's screen as its code reaches it |
 | `src/Shell/Phone/Layout/` | the two elements the kit does not have, those of the games: `Wasm4` and `GamePad` |
 | `src/Shell/Phone/Screens/AppScreen.cs` | an app on the screen: loads it, stops it, unloads it |
@@ -203,9 +203,10 @@ NetWasm leaves out an import the code never reaches. So a module's imports are w
 | `system` | the phone's up time, the date and the time in its time zone, what the kernel found of the machine when it started (the panel's size and its display, the cores online, the memory, the first disk, the pointer, the kernel's version), whether it is a watch or a phone, the battery, how far the device is on its network, and how that network is set now: its device and its hardware address, and the address, the subnet mask, the gateway and the DNS server | an app whose manifest names it |
 | `settings` | the settings: the accents there are, the accent, the tiles, the wallpaper, the time zone, the clock, the time from the network or by hand, and an address from a DHCP server or one set by hand; changing each | an app whose manifest names it |
 | `alarms` | the alarms, 20 at most, and the timer, which ring with the app closed; adding, changing and removing them | an app whose manifest names it |
+| `wifi` | the WiFi networks around, which one the device is on, is joining or did not join, and why; looking around again, joining one, leaving it, forgetting one. No function gives a password back | an app whose manifest names it |
 | `memory` | the page allocator and the collector, in figures | an app whose manifest names it |
 | `processes` | what the phone runs, the CPU time and the memory of each; ending an app, showing one | an app whose manifest names it |
-| `storage` | the folders and the files of the phone's volume: what a folder holds, a part at a time; making one, renaming, deleting; reading and writing a text file, in the app's memory or in a TextArea; opening a file in the app that opens its kind; setting up a blank disk | an app whose manifest names it |
+| `storage` | the folders and the files of the phone's volume: what a folder holds, a part at a time; making one, renaming, deleting; reading and writing a text file, in the app's memory or in a TextArea; opening a file in the app that opens its kind; setting up a blank disk. The file of the WiFi networks' keys is refused to every app | an app whose manifest names it |
 | `packages` | the apps the online repository offers and the ones the phone has; installing one from the repository, removing one, opening one | an app whose manifest names it |
 | `wasm4` | the WASM-4 consoles of the app's layout: running the frames of a cartridge of its package | an app whose manifest names it |
 

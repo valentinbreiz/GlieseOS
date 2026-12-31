@@ -106,7 +106,7 @@ The page of the network shows how the watch is on it at that moment: the network
   <img src="images/watch-network.png" width="860" alt="The page of the network in a virtual machine, on the bench's made-up network: the address a server gave, the note under the rows, an address typed on the keys, and the page once it was set by hand">
 </p>
 
-Which WiFi network the watch joins is not a setting yet: [the build says it](wifi.md).
+Its WiFi row opens the networks around: a tap on one joins it, once its password is typed on a small keyboard the first time. [WiFi](wifi.md#choosing-a-network) has the rest. A watch forgets them when it restarts, since it has no disk the kernel can write.
 
 The time and the date are the network's while the switch of Date & time is on: the watch asks a time server (NTP) as soon as it has an address, and the page says which one answered. With the switch off it asks none, and the clock goes on from where it is. A tap on the row of the time or of the date sets it by hand and turns the switch off. Its numbers start on what the clock says, and the crown turns the one that is outlined: pressed, it goes to the next, and after the last sets the clock, as the button does. A finger turns any of them. The day follows its month and its year, so what is no date cannot be picked. A time that is set starts its minute. The time zone and the 24-hour clock change every clock of the watch: the face, the top of each screen, the list of the zones.
 

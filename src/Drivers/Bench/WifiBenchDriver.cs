@@ -4,6 +4,7 @@ using Cosmos.Kernel.HAL.DriverKit;
 using Cosmos.Kernel.HAL.DriverKit.Buses.Platform;
 using Cosmos.Kernel.HAL.DriverKit.Buses.Synthetic;
 using Cosmos.Kernel.System.Diagnostics;
+using Cosmos.Kernel.System.Timers;
 using GlieseOS.Diagnostics;
 using GlieseOS.Drivers.Bench.Models;
 using GlieseOS.Drivers.Machine;
@@ -11,6 +12,7 @@ using GlieseOS.Drivers.Power;
 using GlieseOS.Drivers.Qualcomm;
 using GlieseOS.Drivers.Rpm;
 using GlieseOS.Drivers.Spmi;
+using GlieseOS.Drivers.Wifi;
 #if NETWORK_DIAGNOSTICS
 using System.Text;
 using System.Threading;
@@ -70,12 +72,15 @@ internal sealed class WifiBenchDriver : Driver
     /// <summary>The address of the model's network that whoever tries Settings on the bench may set by hand: the router answers it too.</summary>
     private static readonly byte[] s_addressByHand = [192, 168, 77, 50];
 
+    /// <summary>How long the chip is given to look around and to join, and the time between two looks at it.</summary>
+    private const int SettleMilliseconds = 60000;
+    private const int LookMilliseconds = 50;
+
     private static BenchLedger? s_ledger;
 
 #if NETWORK_DIAGNOSTICS
-    /// <summary>How long the watch's report is waited for, and between two looks.</summary>
+    /// <summary>How long the watch's report is waited for.</summary>
     private const int ReportMilliseconds = 20000;
-    private const int LookMilliseconds = 50;
 
     /// <summary>Who reads the watch's report from the model's network, until what it read is written.</summary>
     private static ModelReader? s_reader;
@@ -95,6 +100,12 @@ internal sealed class WifiBenchDriver : Driver
     /// </summary>
     public static void Report()
     {
+        // The chip looks around and joins on a thread of its own.
+        for (int waited = 0; !WifiRadio.IsSettled && waited < SettleMilliseconds; waited += LookMilliseconds)
+        {
+            TimerManager.Wait(LookMilliseconds);
+        }
+
         List<string> lines = MachineDevices.Describe();
         for (int i = 0; i < lines.Count; i++)
         {

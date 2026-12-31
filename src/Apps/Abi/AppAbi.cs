@@ -47,7 +47,7 @@ internal static class AppAbi
     public const int ListRowSize = ListRowTextsOffset + (ListRowTexts * 2 * sizeof(int));
 
     /// <summary>How many cases "row-icon" has.</summary>
-    public const int RowIcons = 12;
+    public const int RowIcons = 15;
 
     // A row of a card as the world's "card-row" lays it: two texts (its title, its value), then
     // its switch, as the place of its case in "row-switch".

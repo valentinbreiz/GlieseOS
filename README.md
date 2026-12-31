@@ -15,7 +15,7 @@ It is one kernel, and one image starts on both. It looks at the machine it is on
 | App | What it does | Watch | Phone |
 |---|---|---|---|
 | [About](apps/About/README.md) | what the kernel found of the machine, the battery and the network | yes | yes |
-| [Settings](apps/Settings/README.md) | the accent color, the wallpaper, the time, the network's address | yes | yes |
+| [Settings](apps/Settings/README.md) | the accent color, the wallpaper, the time, the WiFi network, the network's address | yes | yes |
 | [Store](apps/Store/README.md) | installs the apps below from an online repository | yes | yes |
 | [Clock](apps/Clock/README.md) | alarms, a timer, a stopwatch and a world clock | yes | yes |
 | [Files](apps/Files/README.md) | the folders and the files of the storage | yes | yes |
@@ -47,7 +47,7 @@ The drivers were tried on one watch, of 41 mm, but for the crown's. They are wri
 - [Touchscreen](docs/touch.md): the I2C bus of the SW5100 and the touch controller on it, which Cosmos takes as a pointer.
 - [Crown](docs/crown.md): it scrolls, and picks a time.
 - [Vibrator](docs/vibrator.md): for what rings, what scrolls, and a crown that is held.
-- [WiFi](docs/wifi.md): the SD controller, the chip and its firmware. The watch joined a WPA2 network and got its address there. The network's name and passphrase are told to the build. The firmware is Broadcom's and is not in this repository.
+- [WiFi](docs/wifi.md): the SD controller, the chip and its firmware. The watch joined a WPA2 network and got its address there. The network is chosen in Settings, or told to the build. The firmware is Broadcom's and is not in this repository.
 - [Battery](docs/battery.md): how full it is, on the face, and the details in About.
 
 The kernel has no driver for the watch's storage yet: what is installed or set there lasts until it restarts.

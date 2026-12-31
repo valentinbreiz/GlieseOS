@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Unicode;
 using Aura.UI.Screens;
 using GlieseOS.Apps.Abi;
+using GlieseOS.Network;
 using GlieseOS.Packages;
 using GlieseOS.Storage;
 using GlieseOS.Wasm;
@@ -34,6 +35,11 @@ namespace GlieseOS.Apps.Interfaces;
 /// a request, not a mistake of the app: the app goes on. A text outside the app's memory
 /// stops it, as for any interface, and so does an element that is no TextArea.
 /// </para>
+/// <para>
+/// One file is no app's: the one of the WiFi networks the device knows, which holds their keys
+/// (<see cref="WifiBook"/>). It is listed, and any request on it is answered
+/// <see cref="FileResult.Failed"/>, as is one that would move its folder.
+/// </para>
 /// </summary>
 internal static class StorageInterface
 {
@@ -44,6 +50,9 @@ internal static class StorageInterface
 
     /// <summary>The largest text an app reads from a file or writes to one, in bytes of UTF-8: 64 KiB.</summary>
     public const int MaxTextBytes = 64 * 1024;
+
+    /// <summary>The file of the WiFi networks' keys.</summary>
+    private static readonly ReservedFile s_keys = new(WifiBook.FilePath);
 
     /// <summary>How many cases "folder-order" has.</summary>
     private const int FolderOrders = 2;
@@ -181,6 +190,11 @@ internal static class StorageInterface
             return FileResult.BadPath;
         }
 
+        if (s_keys.Is(path))
+        {
+            return FileResult.Failed;
+        }
+
         FileResult outcome = store.ReadFile(path, MaxTextBytes, out byte[] bytes);
         if (outcome != FileResult.Done)
         {
@@ -210,6 +224,11 @@ internal static class StorageInterface
         if (!FilePath.IsValid(path) || path == FilePath.Root)
         {
             return FileResult.BadPath;
+        }
+
+        if (s_keys.Is(path))
+        {
+            return FileResult.Failed;
         }
 
         if (length > MaxTextBytes)
@@ -344,19 +363,19 @@ internal static class StorageInterface
 
     private static FileResult CreateFolder(IFileStore store, string path)
     {
-        return FilePath.IsValid(path) ? store.CreateFolder(path) : FileResult.BadPath;
+        return !FilePath.IsValid(path) ? FileResult.BadPath : s_keys.Is(path) ? FileResult.Failed : store.CreateFolder(path);
     }
 
     private static FileResult Delete(IFileStore store, string path)
     {
         // The root is a path, and not one to delete.
-        return FilePath.IsValid(path) && path != FilePath.Root ? store.Delete(path) : FileResult.BadPath;
+        return !FilePath.IsValid(path) || path == FilePath.Root ? FileResult.BadPath : s_keys.Is(path) ? FileResult.Failed : store.Delete(path);
     }
 
     private static FileResult Rename(IFileStore store, string path, string name)
     {
         // The root has no name to change, and a name is one name: no path.
         bool valid = FilePath.IsValid(path) && path != FilePath.Root && FilePath.IsName(name);
-        return valid ? store.Rename(path, name) : FileResult.BadPath;
+        return !valid ? FileResult.BadPath : s_keys.IsMovedBy(path, name) ? FileResult.Failed : store.Rename(path, name);
     }
 }

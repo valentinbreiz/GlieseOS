@@ -55,6 +55,9 @@ internal sealed class WifiNetwork
     private const byte VendorElement = 221;
     private const int SuiteLength = 4;
 
+    /// <summary>What stands in a text for bytes that are no UTF-8.</summary>
+    private const char NotRead = '\uFFFD';
+
     /// <summary>The ways of proving who one is that the newer element names, by the last of their four bytes.</summary>
     private const byte AccountSuite = 1;
     private const byte PassphraseSuite = 2;
@@ -251,6 +254,31 @@ internal sealed class WifiNetwork
         }
 
         return encryptedOpen ? WifiSecurity.EncryptedOpen : WifiSecurity.Unknown;
+    }
+
+    /// <summary>
+    /// A name as a screen writes it. The standard does not say what its bytes are, and most
+    /// that are not plain letters are UTF-8: those that are not are written byte by byte
+    /// (<see cref="Printable"/>).
+    /// </summary>
+    public static string Readable(byte[] name)
+    {
+        string plain = Printable(name);
+        if (plain.Length == 0)
+        {
+            return plain;
+        }
+
+        string text = Encoding.UTF8.GetString(name);
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (char.IsControl(text[i]) || text[i] == NotRead)
+            {
+                return plain;
+            }
+        }
+
+        return text;
     }
 
     /// <summary>A name's bytes as a panel can write them.</summary>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Settings' screen, in pages. The first lists the parts of the system that have settings: a tap
      on one shows its page, and Back gives the list back. Date & time has a page of time zones
-     under it. Program.cs fills every page from the system's settings, and changes them as the
+     under it, and Network one of the WiFi networks around. Program.cs fills every page from the system's settings, and changes them as the
      finger does; the dialogs open over the screen when it asks. -->
 <Screen title="Settings" onBack="back">
   <Page id="sections">
@@ -44,6 +44,9 @@
     <ListBox id="zones-list" fill="true" onTap="zone" />
   </Page>
   <Page id="network" title="Network">
+    <Card id="wifi-card">
+      <Row id="wifi" label="WiFi" onClick="wifi" />
+    </Card>
     <Card>
       <Row label="Automatic address">
         <Switch id="automatic" onChange="automatic" />
@@ -57,6 +60,27 @@
     </Card>
     <Label id="network-note" color="dim" wrap="true" />
   </Page>
+  <Page id="wifi-page" title="WiFi">
+    <Label id="wifi-note" color="dim" wrap="true" />
+    <ListBox id="wifi-list" fill="true" onTap="wifi-network" />
+    <CommandBar>
+      <Command icon="refresh" text="Search" onClick="wifi-look" />
+    </CommandBar>
+  </Page>
+  <Dialog id="wifi-password-dialog" title="Password" accept="Connect" onAccept="wifi-password">
+    <TextField id="wifi-password-field" />
+  </Dialog>
+  <Dialog id="wifi-open-dialog" title="Open network" accept="Connect" onAccept="wifi-join" />
+  <Dialog id="wifi-known-dialog" title="WiFi">
+    <Button text="Connect" onClick="wifi-join" />
+    <Button text="Forget" onClick="wifi-forget" quiet="true" />
+  </Dialog>
+  <Dialog id="wifi-on-dialog" title="WiFi">
+    <Button text="Disconnect" onClick="wifi-leave" />
+    <Button text="Forget" onClick="wifi-forget" quiet="true" />
+  </Dialog>
+  <Dialog id="wifi-wrong-dialog" title="Wrong password" accept="Try again" onAccept="wifi-retype" />
+  <Dialog id="wifi-notice" title="WiFi" cancel="OK" />
   <Dialog id="time-dialog" title="Time" text="The hours from 0 to 23, then the minutes." accept="Set" onAccept="set-time">
     <TextField id="time-field" />
   </Dialog>

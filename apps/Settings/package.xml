@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Package name="Settings" displayName="Settings" version="1.0.0" author="PegasiOS"
-         description="The system's settings: its accent color and its wallpaper, its clock and time zone, and how it takes its network address."
+         description="The system's settings: its accent color and its wallpaper, its clock and time zone, its WiFi, and how it takes its network address."
          main="main.wasm" layout="Settings.xml">
   <Uses interface="settings" />
   <Uses interface="system" />
+  <Uses interface="wifi" />
 </Package>

@@ -335,6 +335,15 @@ def list_icons():
     globe = union(
         outline(disc(27, 27, 16), 3), outline(ellipse(27.5, 27.5, 7.5, 16.5), 3),
         within(box(11, 26, 33, 3), disc(27, 27, 16)))
+    # A WiFi network: three arcs over a dot, as many lit as it is heard well.
+    above = polygon((27.5, 41), (3.5, 17), (3.5, 0), (51.5, 0), (51.5, 17))
+    spot = box(24.25, 36.25, 6.5, 6.5, 3.25)
+    arcs = [within(outline(box(27.5 - r, 39.5 - r, 2 * r, 2 * r, r), 3.5), above) for r in (11, 18, 25)]
+
+    def wifi(lit):
+        dim = arcs[lit:]
+        return icon(ACCENT, *([(ACCENT_PRESSED, union(*dim))] if dim else []), (WHITE, union(spot, *arcs[:lit])))
+
     return [
         Frame("list.icon.folder", icon(ACCENT, (WHITE, folder))),
         Frame("list.icon.file", icon(PAPER, (WHITE, PAGE), (PAPER_FOLD, PAGE_FOLD))),
@@ -347,6 +356,9 @@ def list_icons():
         Frame("list.icon.personalization", icon(ACCENT, (WHITE, palette))),
         Frame("list.icon.time", icon(ACCENT, (WHITE, clock))),
         Frame("list.icon.network", icon(ACCENT, (WHITE, globe))),
+        Frame("list.icon.wifi.weak", wifi(1)),
+        Frame("list.icon.wifi.fair", wifi(2)),
+        Frame("list.icon.wifi.strong", wifi(3)),
     ]
 
 
