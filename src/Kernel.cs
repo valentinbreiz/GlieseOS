@@ -53,6 +53,7 @@ public class Kernel : Sys.Kernel
             IFileStore storage = SystemStorage.Open();
             SystemSettings settings = SystemSettings.Load(storage, form);
             SystemClock.Use(settings);
+            WifiNetworks.Start(storage);
             _shell = form == DeviceForm.Watch
                 ? WatchShell.Start(canvas, storage, settings)
                 : PhoneShell.Start(canvas, storage, settings);
@@ -107,6 +108,7 @@ public class Kernel : Sys.Kernel
 
                 Battery.Step();
                 Vibrator.Step();
+                WifiNetworks.Step();
                 Timekeeper.Update(SystemClock.Now);
                 bool changed = shell.Update();
                 if (changed)

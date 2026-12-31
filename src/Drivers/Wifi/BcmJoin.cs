@@ -43,6 +43,10 @@ internal static class BcmJoin
     public const uint OpenAuthentication = 0;
     public const uint AesCipher = 4;
 
+    /// <summary>What they take for an open network: no management of keys, and no cipher.</summary>
+    public const uint NoKeyManagement = 0;
+    public const uint NoCipher = 0;
+
     /// <summary>The key of AES in the mode WPA2 uses it, as a key's algorithm.</summary>
     public const uint AesAlgorithm = 4;
 

@@ -39,6 +39,9 @@ internal static class NetworkLink
     private static AddressSettings s_taken = AddressSettings.Default;
     private static IPConfig? s_shown;
 
+    /// <summary>The joins of the WiFi chip when the card last was given its address.</summary>
+    private static int s_joins;
+
     /// <summary>Whether the time is to be asked for now, and when it last was, in Stopwatch ticks.</summary>
     private static volatile bool s_timeWanted = true;
     private static long s_timeAsked;
@@ -120,6 +123,7 @@ internal static class NetworkLink
             return LookMilliseconds;
         }
 
+        ForgetOther();
         bool taken = !ReferenceEquals(wanted, s_taken) && Take(card, wanted);
         s_taken = wanted;
         if (card.IPConfig is null)
@@ -148,6 +152,26 @@ internal static class NetworkLink
 #endif
         AskTime();
         return LookMilliseconds;
+    }
+
+    /// <summary>
+    /// Lets go of the address a server gave on the network the WiFi chip was on before this
+    /// one: it is none here. An address set by hand stays, on any network.
+    /// </summary>
+    private static void ForgetOther()
+    {
+        int joins = WifiRadio.Report.Joins;
+        if (joins == s_joins)
+        {
+            return;
+        }
+
+        s_joins = joins;
+        if (s_taken.Automatic)
+        {
+            NetworkStack.RemoveAllConfigIP();
+            ForgetNameservers();
+        }
     }
 
     /// <summary>Asks the network for the time when it is wanted, then every so often until it is known, unless the device is told not to.</summary>

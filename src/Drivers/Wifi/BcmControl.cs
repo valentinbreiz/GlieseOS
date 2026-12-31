@@ -219,8 +219,7 @@ internal sealed class BcmControl
                 return null;
             }
 
-            _delay.Wait(AnswerStepMicroseconds);
-            waited += AnswerStepMicroseconds;
+            waited += _delay.Pause(AnswerStepMicroseconds);
         }
     }
 

@@ -22,9 +22,9 @@ interface app {
   /// What a TextField shows while it is empty, dimmer.
   set-hint: func(element: u32, text: string);
 
-  /// What a TextField holds. A watch has no keyboard: it gives an address keys of its own, and
-  /// has the numbers of the others picked, with its crown or a finger; a phone types all of
-  /// them on its keyboard.
+  /// What a TextField holds. A watch has no keyboard for a text: it gives an address and a
+  /// password keys of their own, and has the numbers of the others picked, with its crown or a
+  /// finger; a phone types all of them on its keyboard.
   enum field-keys {
     none,
     /// Four numbers with a dot between two.
@@ -35,6 +35,8 @@ interface app {
     date,
     /// The minutes and the seconds of a length of time, and its hours before them.
     duration,
+    /// Letters, digits and signs, shown as they are typed.
+    password,
   }
 
   set-keys: func(element: u32, keys: field-keys);
@@ -62,6 +64,10 @@ interface app {
     time,
     /// The globe: the network.
     network,
+    /// A WiFi network, by how strong it is heard: one arc lit, two, or three.
+    wifi-weak,
+    wifi-fair,
+    wifi-strong,
   }
 
   /// A row of a ListBox that has more than a title.
@@ -545,6 +551,91 @@ interface alarms {
   cancel-timer: func();
 }
 
+/// The WiFi networks around the device, and the one it is on. The device goes about what an app
+/// asks here on its own time, and keeps at it with the app closed: a function answers at once,
+/// and status says what came of it. It knows the networks it joined, and joins the one of them
+/// it hears best when it starts; a device with no storage knows them until it restarts. No
+/// function gives a password back.
+interface wifi {
+  enum wifi-state {
+    /// The device has no WiFi, or it does not work.
+    absent,
+    /// It is on no network.
+    off,
+    /// It is joining the one status names.
+    joining,
+    /// It is on it.
+    on,
+  }
+
+  /// Why the device is not on the network it was to join, or is on it no more.
+  enum wifi-problem {
+    none,
+    /// The network turned the password down.
+    password,
+    /// The network was not heard.
+    not-heard,
+    /// The network did not take the device, or let it go since.
+    refused,
+  }
+
+  /// What a network asks of who joins it.
+  enum wifi-access {
+    /// Nothing. What goes over it can be read by who is near.
+    open,
+    password,
+    /// Something the system does not do yet: WPA3 alone, an account, or an encryption that is
+    /// no longer one.
+    other,
+  }
+
+  record wifi-status {
+    state: wifi-state,
+    /// The network the device is on, is joining or did not join. 0 for none.
+    network: u32,
+    name: string,
+    problem: wifi-problem,
+    /// The device is looking for the networks around, which it does on a network too.
+    looking: bool,
+    /// How many times it looked since it started: the networks are others once this moved.
+    looks: u32,
+  }
+
+  record wifi-network {
+    /// The number of its name, the same until the device restarts.
+    id: u32,
+    name: string,
+    /// How strong it is heard, in dBm: some -40 beside its access point, some -80 where it
+    /// hardly works.
+    signal: s32,
+    access: wifi-access,
+    /// The device knows it: it is joined with no password.
+    known: bool,
+  }
+
+  status: func() -> wifi-status;
+
+  /// The networks the device heard the last time it looked, a name each: the one it is on
+  /// first, then the ones it knows, then the others, the strongest first. One that hides its
+  /// name is not among them.
+  networks: func() -> list<wifi-network>;
+
+  /// Has the device look around again, which takes some seconds.
+  look: func();
+
+  /// Has the device join a network, in the place of the one it is on. The password is empty for
+  /// an open network, and for one the device knows. A network joined is known from then on. It
+  /// answers false, and does nothing, when the text can be no password (8 to 63 bytes), when the
+  /// network needs one that is not known, or when no network has that id.
+  join: func(network: u32, password: string) -> bool;
+
+  /// Has the device leave its network. It is on none until one is joined, or until it restarts.
+  leave: func();
+
+  /// Forgets a network and its password. The device leaves it when it is on it.
+  forget: func(network: u32);
+}
+
 /// The kernel's page allocator and its collector, in figures.
 interface memory {
   total-pages: func() -> u32;
@@ -603,7 +694,9 @@ interface processes {
 /// The phone's storage: the folders and the files of its volume. A path names a place of the
 /// volume from its root, "/", with one "/" before each name ("/Documents/Notes"): an app has
 /// no name for anything outside the volume. A name is not empty, is not made of dots alone,
-/// has 255 characters at most and holds no "\" and no control character.
+/// has 255 characters at most and holds no "\" and no control character. One file is the
+/// system's alone, the one of the WiFi networks it knows (/System/WiFi.txt): what is asked of
+/// it, or would move its folder, is answered failed.
 interface storage {
   /// What the storage is ready for.
   enum storage-state {
@@ -846,6 +939,7 @@ world program {
   import system;
   import settings;
   import alarms;
+  import wifi;
   import memory;
   import processes;
   import storage;

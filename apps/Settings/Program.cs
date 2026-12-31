@@ -6,9 +6,10 @@ using GlieseOS.Sdk;
 namespace SettingsApp;
 
 /// <summary>
-/// Settings: the device's accent color and its wallpaper, its time zone and clock, and how it
-/// takes its network address. The screen is Settings.xml, in pages: the list of the parts of
-/// the device that have settings, a page for each, and the time zones under Date &amp; time.
+/// Settings: the device's accent color and its wallpaper, its time zone and clock, its WiFi, and
+/// how it takes its network address. The screen is Settings.xml, in pages: the list of the parts
+/// of the device that have settings, a page for each, the time zones under Date &amp; time, and
+/// the WiFi networks under Network (WifiPage.cs).
 /// Every value comes from the system and goes back to it: a change is in force at once, and
 /// the system keeps it on the device's storage.
 /// </summary>
@@ -81,6 +82,8 @@ internal static class Program
     private static Element s_zonesList;
 
     private static Element s_networkPage;
+    private static Element s_wifiCard;
+    private static Element s_wifi;
     private static Element s_automatic;
     private static Element s_address;
     private static Element s_subnetMask;
@@ -127,6 +130,8 @@ internal static class Program
         s_zonesPage = App.Find("zones");
         s_zonesList = App.Find("zones-list");
         s_networkPage = App.Find("network");
+        s_wifiCard = App.Find("wifi-card");
+        s_wifi = App.Find("wifi");
         s_automatic = App.Find("automatic");
         s_address = App.Find("address");
         s_subnetMask = App.Find("subnet-mask");
@@ -175,6 +180,8 @@ internal static class Program
             App.Find($"{part}-field").SetKeys(FieldKeys.Address);
         }
 
+        App.On("wifi", ShowWifi);
+        WifiPage.Start();
         App.Every(LookPeriod, OnLook);
 
         ShowSections();
@@ -211,6 +218,11 @@ internal static class Program
         else if (s_shown == "wallpapers")
         {
             ShowPersonalization();
+        }
+        else if (s_shown == "wifi-page")
+        {
+            WifiPage.Leave();
+            ShowNetwork();
         }
         else
         {
@@ -435,7 +447,8 @@ internal static class Program
     {
         LinkInfo link = Phone.Link;
         TimeSettings clock = Settings.Clock;
-        string seen = $"{Phone.Time.Minute} {(int)link.State} {link.Name} {link.Problem} {Phone.Network.Address} {clock.Server} {clock.Automatic}";
+        WifiStatus wifi = Wifi.Status;
+        string seen = $"{Phone.Time.Minute} {(int)link.State} {link.Name} {link.Problem} {Phone.Network.Address} {clock.Server} {clock.Automatic} {(int)wifi.State} {wifi.Name}";
         if (seen == s_seen)
         {
             return;
@@ -510,6 +523,13 @@ internal static class Program
         Show(s_networkPage, "network");
     }
 
+    /// <summary>The WiFi's row was tapped: the networks around.</summary>
+    private static void ShowWifi()
+    {
+        WifiPage.Open();
+        Show(App.Find("wifi-page"), "wifi-page");
+    }
+
     private static void ShowAccentName(int index)
     {
         s_accentName.SetText(index >= 0 && index < s_palette.Length ? s_palette[index].Name : string.Empty);
@@ -571,6 +591,24 @@ internal static class Program
             ? [network.Address, network.SubnetMask, network.Gateway, network.DnsServer]
             : [settings.Address, settings.SubnetMask, settings.Gateway, settings.DnsServer];
         s_automatic.Checked = settings.Automatic;
+
+        // A device with no WiFi has a card of another kind, or none.
+        WifiStatus wifi = Wifi.Status;
+        if (wifi.State == WifiState.Absent)
+        {
+            s_wifiCard.Hide();
+        }
+        else
+        {
+            s_wifiCard.Show();
+        }
+
+        s_wifi.SetText(wifi.State switch
+        {
+            WifiState.On => wifi.Name,
+            WifiState.Joining => "Connecting...",
+            _ => "Not connected"
+        });
 
         s_address.SetText(s_addresses[0].Length > 0 ? s_addresses[0] : IsConnected(link) ? "none yet" : "not connected");
         s_subnetMask.SetText(OrNone(s_addresses[1]));

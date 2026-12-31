@@ -84,6 +84,7 @@ internal static class Program
         CryptoChecks.Run();
         JoinChecks.Run();
         NetworkChecks.Run();
+        ChoiceChecks.Run();
         GroupChecks.Run();
         InterruptChecks.Run();
         AddressChecks.Run();

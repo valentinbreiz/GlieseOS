@@ -172,7 +172,7 @@ internal sealed class AppInterface
     {
         ScreenElement element = Element(arguments[0], "app.set-keys");
         int keys = arguments[1];
-        if (keys is < (int)FieldKeys.None or > (int)FieldKeys.Duration)
+        if (keys is < (int)FieldKeys.None or > (int)FieldKeys.Password)
         {
             throw new WasmException($"app.set-keys: {keys} is not a kind of keys.");
         }
