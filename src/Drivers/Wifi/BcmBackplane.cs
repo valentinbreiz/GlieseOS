@@ -46,7 +46,10 @@ internal sealed class BcmBackplane
     /// <summary>Where the window was last put for a register, 0 before the first.</summary>
     public uint Window => _window;
 
-    /// <summary>Reads a 32-bit register of the chip's bus.</summary>
+    /// <summary>
+    /// Reads a 32-bit register of the chip's bus, again when the controller never said the
+    /// command was done, as the card's own registers are.
+    /// </summary>
     public SdioStatus Read32(uint address, out uint value)
     {
         value = 0;
@@ -57,13 +60,18 @@ internal sealed class BcmBackplane
         }
 
         Span<byte> bytes = stackalloc byte[4];
-        status = _card.ReadBytes(Function, (address & InWindow) | WholeWords, bytes);
+        status = Aborted(_card.ReadBytes(Function, (address & InWindow) | WholeWords, bytes));
+        for (int again = 0; again < SdioCard.TimesAgain && status == SdioStatus.HostStuck; again++)
+        {
+            status = Aborted(_card.ReadBytes(Function, (address & InWindow) | WholeWords, bytes));
+        }
+
         if (status == SdioStatus.Done)
         {
             value = bytes[0] | ((uint)bytes[1] << 8) | ((uint)bytes[2] << 16) | ((uint)bytes[3] << 24);
         }
 
-        return Aborted(status);
+        return status;
     }
 
     /// <summary>Writes a 32-bit register of the chip's bus.</summary>

@@ -409,7 +409,7 @@ internal static class DiagnosticsReport
         SdioCard card = bus.Card;
         SdhciMsmHost host = bus.Host;
         Line(report, $"card: {card.Vendor:X4}:{card.Device:X4}, conditions {card.OperatingConditions:X}, {bus.ClockHertz / 1000} kHz");
-        Line(report, $"commands: {host.Commands}, {host.Failures} lost{(host.Failures == 0 ? string.Empty : $", last {host.LastLoss}")}");
+        Line(report, $"commands: {host.Commands}, {host.Failures} lost{(host.Failures == 0 ? string.Empty : $", {card.AskedAgain} asked again, last {host.LastLoss}")}");
         Line(report, $"first question: answered {bus.FoundBy}, try {bus.TriesMade}, asked alone {bus.Alone}, after a pause {bus.Paused}");
         Line(report, $"at start: delay line {host.DelayLineAtStart:X} {host.DelayLineStatusAtStart:X}, vendor {host.VendorSettings2AtStart:X}, control 2 {host.SecondControlAtStart:X}");
         Line(report, $"wake line: {(bus.HostWakeIsHigh ? "high" : "low")}");

@@ -103,6 +103,13 @@ internal sealed class SdioCard
 
     private const uint HighestFunction = 7;
 
+    /// <summary>
+    /// How many times a register's command that was lost is sent again, and how long is waited
+    /// before: twice after 1 ms, as the watch's own driver of the chip does.
+    /// </summary>
+    public const int TimesAgain = 2;
+    public const uint AgainMicroseconds = 1000;
+
     private readonly ISdioHost _host;
     private readonly IDelay _delay;
     private readonly IDriverLog _log;
@@ -142,6 +149,12 @@ internal sealed class SdioCard
     public SdioStatus LastFailure { get; private set; }
 
     public int FailureCount { get; private set; }
+
+    /// <summary>
+    /// How many times a register's command was sent again because it was lost. One that went
+    /// through in the end is counted here, and is no failure.
+    /// </summary>
+    public int AskedAgain { get; private set; }
 
     /// <summary>What the controller read when the last command was lost: a line for a log.</summary>
     public string LastLoss => _host.LastLoss;
@@ -380,12 +393,15 @@ internal sealed class SdioCard
         return Move(function, address, Span<byte>.Empty, data, sameAddress);
     }
 
-    /// <summary>Tells the card to stop the command a function is in the middle of, after one that failed with data.</summary>
+    /// <summary>
+    /// Tells the card to stop the command a function is in the middle of, after one that failed
+    /// with data. Sent once: who needs it to go through asks again.
+    /// </summary>
     /// <param name="function">The function, 1 to 7.</param>
     public SdioStatus Abort(uint function)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThan(function, HighestFunction);
-        return WriteByte(0, AbortRegister, (byte)function);
+        return Direct(Argument(0, AbortRegister) | WriteBit | function, out _, timesAgain: 0);
     }
 
     /// <summary>Turns a function on and waits for it to say it is ready.</summary>
@@ -692,9 +708,22 @@ internal sealed class SdioCard
         return SdioStatus.Done;
     }
 
-    private SdioStatus Direct(uint argument, out uint answer)
+    /// <summary>
+    /// Sends the command that reads or writes one register, again when it was lost: the watch's
+    /// controller now and then takes a command and never says it is done. A register is read or
+    /// written with the same value, so one that had gone through is none the worse for it. A
+    /// card that refuses has answered, and is not asked again.
+    /// </summary>
+    private SdioStatus Direct(uint argument, out uint answer, int timesAgain = TimesAgain)
     {
         SdioStatus status = _host.Send(ReadWriteDirect, argument, SdioAnswer.Checked, out answer);
+        for (int again = 0; again < timesAgain && status != SdioStatus.Done; again++)
+        {
+            AskedAgain++;
+            _delay.Wait(AgainMicroseconds);
+            status = _host.Send(ReadWriteDirect, argument, SdioAnswer.Checked, out answer);
+        }
+
         if (status == SdioStatus.Done && (answer & RefusalFlags) != 0)
         {
             status = SdioStatus.Refused;
