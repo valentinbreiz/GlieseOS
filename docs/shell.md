@@ -12,10 +12,10 @@ Their text is in [Open Sans](https://github.com/googlefonts/opensans), drawn wit
 
 ## Restart and shut down
 
-The device's main button held for 0.8 s opens a menu over whatever is shown, on the watch and on the phone: **Restart**, **Shut down**, or **Cancel**. The watch [vibrates](vibrator.md) once it is there. Back leaves it too, and Home on the phone, and the screen under it comes back as it was. While an alarm rings the button opens nothing, and an alarm that rings takes the menu's place: it is to be answered first.
+The device's main button held for 0.8 s opens a menu over whatever is shown, on the watch and on the phone: **Restart**, **Shut down**, or **Cancel**. The watch has a third choice, [**Fastboot**](#fastboot). It [vibrates](vibrator.md) once it is there. Back leaves it too, and Home on the phone, and the screen under it comes back as it was. While an alarm rings the button opens nothing, and an alarm that rings takes the menu's place: it is to be answered first.
 
 <p align="center">
-  <img src="images/power-menu.png" width="560" alt="The menu on the watch, which has the whole panel, and on the phone, a card over the home screen">
+  <img src="images/power-menu.png" width="560" alt="The menu on the watch, which has the whole panel and Fastboot, and on the phone, a card over the home screen">
 </p>
 
 | | The main button | In a virtual machine |
@@ -30,6 +30,16 @@ The machine's firmware does the rest, when it is asked (`src/Hardware/MachinePow
 > **On the watch, Restart does not come back to GlieseOS.** Its UEFI firmware is started from a computer for now (`fastboot boot`), and lasts until the watch restarts: the bootloader then starts the system it has, which is Google's.
 
 **Neither was tried on a watch yet.** In QEMU both instructions were seen to restart the machine and to turn it off, each on a machine that takes it.
+
+### Fastboot
+
+On the watch, **Fastboot** restarts it into its bootloader, which waits there for a computer to flash it, as after `adb reboot bootloader`. The buttons and the corners of the screen are then not needed to get there.
+
+The bootloader reads why the watch restarted in a memory of the [power chip](battery.md), which outlives the restart: register `0x7148`, whose seven upper bits are the reason. 2 is fastboot. The kernel writes it, reads it back, then restarts the watch as **Restart** does (`src/Drivers/Power/Pm5100RestartReason.cs`). When either does not go well the byte is put back as it was, and the menu says why. A device whose power chip does not have that memory, a phone or a virtual machine, does not have the button.
+
+The place of the byte is in the device tree of the watch's factory image, and the reasons are in the kernel sources Google publishes for it (`android-msm-seluna-5.15-android14-qpr3`), under the GPL: the facts were read there, no code was copied. The bootloader's own log, on the watch, gives the reason 2 for a start that went to fastboot.
+
+**It was not tried on a watch yet.** `tests/TouchBench` checks what is written on a model of the chip, and the [bench in a virtual machine](touch.md#trying-them) presses the button, sees the byte written and the machine start again.
 
 ## The skin
 

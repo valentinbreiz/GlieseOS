@@ -101,8 +101,8 @@ internal sealed class PixelWatch3Driver : Driver
     public const byte PowerChip = 0;
     public const byte PowerChipLines = 1;
 
-    /// <summary>The power chip's peripherals the kernel writes to: pin 13, which lets the vibrator's chip run, and no other.</summary>
-    public static ushort[] PowerBusWritable => [0x094];
+    /// <summary>The power chip's peripherals the kernel writes to: pin 13, which lets the vibrator's chip run, the memory that has the reason of a restart, and no other.</summary>
+    public static ushort[] PowerBusWritable => [0x094, 0x071];
 
     /// <summary>The memory the processor shares with the RPM, and the register it rings at the RPM's door with.</summary>
     public const ulong RpmMemoryBase = 0x045F0000;

@@ -40,7 +40,7 @@ The I2C bus has the driver of [the touchscreen's](touch.md). In the UI kit, `Wat
 
 **It sleeps** once nothing vibrated for five seconds. Waking it takes a few milliseconds.
 
-**The power chip is written to for its pin**, and for nothing else: see [the battery's page](battery.md).
+**The power chip is written to for its pin**, and for nothing else of the vibrator's: see [the battery's page](battery.md).
 
 ## Trying it
 

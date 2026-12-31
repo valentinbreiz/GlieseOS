@@ -6,7 +6,7 @@ using GlieseOS.Drivers.Touch;
 namespace GlieseOS.Tests;
 
 /// <summary>
-/// The drivers of the touchscreen, of the crown's sensor, of its laser's voltage and of the vibrator against a model of the watch's hardware. The model was written
+/// The drivers of the touchscreen, of the crown's sensor, of its laser's voltage and of the vibrator, and the reason of a restart, against a model of the watch's hardware. The model was written
 /// from the same documents as the drivers: a pass says the drivers hold together and do none
 /// of the things that stop the watch, not that the watch answers as the model does.
 /// </summary>
@@ -34,6 +34,7 @@ internal static class Program
         CrownChecks.Run();
         SupplyChecks.Run();
         VibratorChecks.Run();
+        RestartChecks.Run();
 
         Console.WriteLine();
         Console.WriteLine($"{Check.Passed} passed, {Check.Failed} failed");

@@ -2,6 +2,7 @@ using System;
 using Cosmos.Kernel.HAL.DriverKit;
 using Cosmos.Kernel.HAL.DriverKit.Buses.Platform;
 using Cosmos.Kernel.HAL.DriverKit.Buses.Synthetic;
+using Cosmos.Kernel.System.Diagnostics;
 using GlieseOS.Drivers.Bench.Models;
 using GlieseOS.Drivers.Haptics;
 using GlieseOS.Drivers.I2c;
@@ -56,6 +57,7 @@ internal sealed class TouchBenchDriver : Driver
         PowerChipModel chip = new(ledger);
         VibratorChipModel vibrator = new(ledger) { IsLetGo = () => chip.PinIsHigh, HasVoltage = () => lines.VibratorIsOn };
         chip.Changed = vibrator.Look;
+        chip.ReasonWritten = static reason => Log.WriteString($"[TouchBench] restart reason {reason:X2}\n");
         ScriptedTouch finger = new(new TouchControllerModel(), crown, chip, vibrator, ledger);
         SerialEngineModel engine = new(
             ledger,

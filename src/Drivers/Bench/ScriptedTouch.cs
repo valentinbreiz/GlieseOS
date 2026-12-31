@@ -14,6 +14,7 @@ namespace GlieseOS.Drivers.Bench;
 /// The bench's finger: the model of the touch controller with a script that touches it. Once
 /// the kernel's screen is up it taps the middle of the panel, then drags across it, then turns
 /// the crown, holds it until the power menu is there, has a timer ring, and says each step in the kernel's log, where the bench's runner reads it to take its screen dumps.
+/// Then it says what it saw, and restarts the machine into fastboot from the menu, which a virtual machine starts again from.
 /// The script moves on when a report is read, so it runs on whichever thread reads them.
 /// </summary>
 internal sealed class ScriptedTouch : II2cSlave
@@ -28,6 +29,13 @@ internal sealed class ScriptedTouch : II2cSlave
     private const long LetGoAt = 21500;
     private const long RingAt = 22500;
     private const long EndAt = 28000;
+    private const long StopAt = 30000;
+    private const long HoldAgainAt = 32000;
+    private const long LetGoAgainAt = 33500;
+    private const long FastbootAt = 35000;
+
+    /// <summary>How long a tap lasts.</summary>
+    private const long TapMilliseconds = 300;
 
     /// <summary>The length of the timer that rings.</summary>
     private const long TimerMilliseconds = 1000;
@@ -42,6 +50,12 @@ internal sealed class ScriptedTouch : II2cSlave
     private const int DragFromX = 70;
     private const int DragToX = 340;
     private const int DragY = 250;
+
+    /// <summary>The button that answers what rings, and the power menu's that restarts into fastboot.</summary>
+    private const int StopX = 290;
+    private const int StopY = 268;
+    private const int FastbootX = 204;
+    private const int FastbootY = 284;
 
     private readonly TouchControllerModel _chip;
     private readonly CrownSensorModel _crown;
@@ -166,10 +180,37 @@ internal sealed class ScriptedTouch : II2cSlave
                 _step = 10;
                 Report();
                 break;
+            case 10 when now >= StopAt:
+                _chip.Touch(1, StopX, StopY, moving: false);
+                _step = 11;
+                break;
+            case 11 when now >= StopAt + TapMilliseconds:
+                _chip.Lift(1);
+                _step = 12;
+                Say("ring done");
+                break;
+            case 12 when now >= HoldAgainAt:
+                _power.PressCrown(true);
+                _step = 13;
+                Say("hold again");
+                break;
+            case 13 when now >= LetGoAgainAt:
+                _power.PressCrown(false);
+                _step = 14;
+                break;
+            case 14 when now >= FastbootAt:
+                _chip.Touch(1, FastbootX, FastbootY, moving: false);
+                _step = 15;
+                Say("fastboot");
+                break;
+            case 15 when now >= FastbootAt + TapMilliseconds:
+                _chip.Lift(1);
+                _step = 16;
+                break;
         }
     }
 
-    /// <summary>Says what the bench saw, the last line being the one its runner waits for.</summary>
+    /// <summary>Says what the bench saw up to there.</summary>
     private void Report()
     {
         List<string> nodes = MachineDevices.Describe();
