@@ -9,6 +9,7 @@ the phone, none of it written with GlieseOS's: what both would misread in the sa
 The phone does what the app Gadgetbridge does with a Bangle.js. Exits 0 when every check passes.
 """
 import asyncio
+import base64
 import random
 import re
 import sys
@@ -50,7 +51,7 @@ class Watch:
 
     async def read(self):
         while line := await self.process.stdout.readline():
-            word, _, value = line.decode('latin-1').rstrip('\n').partition(' ')
+            word, _, value = line.decode().rstrip('\n').partition(' ')
             self.said.append((word, value))
 
     async def wait(self, word, match='', after=0, seconds=8):
@@ -160,6 +161,11 @@ async def write_text(peer, end, text, piece=20):
 NOTIFY = '\x10GB({"t":"notify","id":1575479849,"src":"Messages","title":"Someone","body":"' + 'A long message. ' * 24 + '"})'
 
 
+# With accents as Gadgetbridge writes them: by their numbers, or the whole text in base 64 where that is shorter.
+FRENCH = '\x10GB({"t":"notify","id":1575479850,"src":"Messages","title":"Zo\\xe9","body":atob("' + base64.b64encode('Où es-tu\xa0? Le dîner est prêt, on t\'a gardé une crêpe.\nÀ tout à l\'heure'.encode('latin-1')).decode() + '")})'
+FRENCH_READ = "1575479850|Messages|Zoé|Où es-tu ? Le dîner est prêt, on t'a gardé une crêpe.~À tout à l'heure"
+
+
 async def usual(link, bench, port):
     print('\nA phone finds the watch, is paired and writes to it, as Gadgetbridge does')
     watch, phone = Watch(link, bench), await make_phone(link)
@@ -202,6 +208,19 @@ async def usual(link, bench, port):
     check('a notification came, whole', await watch.wait('line', NOTIFY) == NOTIFY)
     await write_text(peer, write, NOTIFY.replace('Someone', 'Another') + '\n', 244)
     check('and one in longer pieces', await watch.wait('line', 'Another') == NOTIFY.replace('Someone', 'Another'))
+    check('it is kept, the second in place of the first', (await watch.wait('book', 'Another') or '').startswith('1575479849|Messages|Another|A long message. A long') and not any(word == 'book' and ' / ' in value for word, value in watch.said))
+    await write_text(peer, write, FRENCH + '\n')
+    check('one with accents is read', (await watch.wait('book', 'Zo') or '').split(' / ')[0] == FRENCH_READ)
+    watch.order('dismiss 1575479850')
+    for _ in range(200):
+        if heard.endswith(b'\n'):
+            break
+        await asyncio.sleep(0.01)
+    check('dismissed on the watch, the phone is told', heard == b'{"t":"notify","id":1575479850,"n":"DISMISS"}\r\n')
+    heard.clear()
+    at = watch.now()
+    await write_text(peer, write, '\x10GB({"t":"notify-","id":1575479849})\n')
+    check('taken back by the phone, it goes from the watch', await watch.wait('book', after=at) == '')
     said = '{"t":"notify","id":1575479849,"n":"DISMISS"}' + ' ' * 500
     watch.order('tell ' + said)
     await watch.wait('told', 'yes')
@@ -408,8 +427,8 @@ async def session(link, bench, port):
     check('the phone was paired', await watch.wait('state', 'trusted') is not None)
     await peer.write_value(told.descriptors[0], b'\x01\x00', with_response=True)
     await peer.request_mtu(517)
-    await write_text(peer, write, '\x10setTime(1798682604);E.setTimeZone(1.0);\n\x10GB({"t":"is_gps_active"})\n' + NOTIFY + '\n', 100)
-    check('its lines came', await watch.wait('line', NOTIFY) is not None)
+    await write_text(peer, write, '\x10setTime(1798682604);E.setTimeZone(1.0);\n\x10GB({"t":"is_gps_active"})\n' + NOTIFY + '\n' + FRENCH + '\n', 100)
+    check('its lines came', await watch.wait('line', FRENCH) is not None)
     at = watch.now()
     await connection.disconnect()
     await watch.wait('state', 'alone', at)
@@ -417,6 +436,8 @@ async def session(link, bench, port):
     at = watch.now()
     await connection.encrypt()
     check('it came back', await watch.wait('state', 'trusted', at) is not None)
+    peer, write, told = await line_of(connection)
+    await peer.write_value(told.descriptors[0], b'\x01\x00', with_response=True)
     await asyncio.sleep(0.3)
     print('  ', await watch.stop())
 

@@ -139,7 +139,7 @@ internal static class TrustChecks
 
         Check.Null(failure, "and stays there");
         Check.That(session.IsOver && session.DiffersAt < 0 && link.IsTrusted, $"every byte is the one of then ({session.Same})");
-        Check.Equal(3, link.Service.Lines, "the lines came");
+        Check.Equal(4, link.Service.Lines, "the lines came");
 
         // The code took 3.9 s to type. A packet longer than the engine's FIFO is taken in one look.
         Check.That(looks < 430, $"in {looks} looks");

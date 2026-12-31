@@ -39,6 +39,7 @@
     <Compile Include="..\..\src\Drivers\Bluetooth\HciPort.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bluetooth\BluetoothVersion.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bluetooth\Link\*.cs" Link="Drivers\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Notifications\*.cs" Exclude="..\..\src\Notifications\PhoneNotifications.cs" Link="Notifications\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bluetooth\Bcm4381Bluetooth.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\BenchLedger.cs" Link="Models\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\ClockControllerModel.cs" Link="Models\%(Filename)%(Extension)" />

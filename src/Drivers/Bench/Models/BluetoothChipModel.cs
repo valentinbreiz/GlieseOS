@@ -23,6 +23,11 @@ internal sealed class BluetoothChipModel : ISerialPeer
 
     /// <summary>The command that ends a link.</summary>
     private const int EndLink = 0x0406;
+
+    /// <summary>What a piece of a packet for the phone starts with, how long the start is, and what the packet has before the text it tells.</summary>
+    private const byte LinkData = 2;
+    private const int DataStart = 5;
+    private const int TextStart = 7;
     private const double Heard = 0.03;
 
     /// <summary>What the chip takes, in microseconds: to start, to forget what it was told, to prepare, to start with a firmware.</summary>
@@ -40,6 +45,7 @@ internal sealed class BluetoothChipModel : ISerialPeer
     private readonly uint _wakePin;
     private readonly Func<double> _now;
     private readonly List<byte> _command = [];
+    private readonly List<byte> _data = [];
     private readonly Queue<byte> _toSay = new();
 
     private bool _on;
@@ -104,6 +110,9 @@ internal sealed class BluetoothChipModel : ISerialPeer
     /// </summary>
     public List<string> AfterSession { get; } = [];
 
+    /// <summary>What the phone of that link was told since, as text.</summary>
+    public string Told { get; private set; } = string.Empty;
+
     /// <summary>What the host did: the times it turned the chip on, the pieces of firmware, their bytes, and those heard at a wrong speed.</summary>
     public int TurnedOn { get; private set; }
 
@@ -148,6 +157,12 @@ internal sealed class BluetoothChipModel : ISerialPeer
         if (_plays && Session is { IsOver: false })
         {
             Session.Hear(value);
+            return;
+        }
+
+        if (_plays && (value == LinkData || _data.Count != 0) && _command.Count == 0)
+        {
+            HearData(value);
             return;
         }
 
@@ -350,6 +365,24 @@ internal sealed class BluetoothChipModel : ISerialPeer
         {
             _toSay.Enqueue(value);
         }
+    }
+
+    /// <summary>A byte of a packet for the phone, which leaves as soon as it is whole. The packets of the bench are of one piece.</summary>
+    private void HearData(byte value)
+    {
+        _data.Add(value);
+        if (_data.Count < DataStart || _data.Count < DataStart + _data[3])
+        {
+            return;
+        }
+
+        Told += Encoding.ASCII.GetString(_data.GetRange(DataStart + TextStart, _data.Count - DataStart - TextStart).ToArray());
+        foreach (byte said in new byte[] { 4, 0x13, 5, 1, _data[1], (byte)(_data[2] & 0x0F), 1, 0 })
+        {
+            _toSay.Enqueue(said);
+        }
+
+        _data.Clear();
     }
 
     private void Take(int number, byte[] parameters)

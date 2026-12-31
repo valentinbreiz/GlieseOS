@@ -53,6 +53,9 @@ internal sealed class LinkPackets
     /// <summary>The link's number, -1 while there is none.</summary>
     public int Link { get; private set; } = -1;
 
+    /// <summary>How many packets wait for the chip to have room.</summary>
+    public int Waiting => _waiting.Count;
+
     /// <summary>The packets that came whole, those that were dropped (too long, or cut), and those that were not sent for want of room.</summary>
     public int Taken { get; private set; }
 

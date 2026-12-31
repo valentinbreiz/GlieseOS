@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Security.Cryptography;
 
 namespace GlieseOS.Drivers.Bluetooth.Link;
@@ -15,7 +16,8 @@ namespace GlieseOS.Drivers.Bluetooth.Link;
 /// <para>
 /// One thread calls <see cref="Start"/> then <see cref="Step"/>. The shell and the apps are on
 /// another: they read <see cref="State"/> and <see cref="Code"/>, and what they ask with
-/// <see cref="Decline"/>, <see cref="Turn"/> and <see cref="Forget"/> is done at the next step.
+/// <see cref="Decline"/>, <see cref="Turn"/>, <see cref="Forget"/> and <see cref="Say"/> is done at the
+/// next step.
 /// </para>
 /// </summary>
 internal sealed class PhoneLink
@@ -80,10 +82,15 @@ internal sealed class PhoneLink
     /// <summary>The most packets one step takes: past it other drivers have their turn.</summary>
     private const int MostPackets = 64;
 
+    /// <summary>The most lines that wait to be told the phone.</summary>
+    private const int MostToSay = 32;
+
     private readonly HciPort _port;
     private readonly IDriverLog _log;
     private readonly Func<ulong> _now;
     private readonly byte[] _answer = new byte[LinkPackets.Longest];
+
+    private readonly Queue<byte[]> _toSay = new();
 
     private LinkPackets? _packets;
     private byte[]? _key;
@@ -134,6 +141,9 @@ internal sealed class PhoneLink
     public HciPort Port => _port;
 
     public LinkPackets? Packets => _packets;
+
+    /// <summary>Called by the thread of the link once the phone that was known is not any more: what it said is nobody's.</summary>
+    public Action? PhoneForgotten { get; set; }
 
     /// <summary>Whether a phone is connected, and whether what it sends is encrypted with a key made with the watch's code.</summary>
     public bool IsConnected => _packets is { Link: >= 0 };
@@ -199,7 +209,24 @@ internal sealed class PhoneLink
         _forgets = true;
     }
 
-    /// <summary>Has the phone told a line's bytes.</summary>
+    /// <summary>Has the phone told a line at one of the next steps. Any thread.</summary>
+    /// <param name="line">Its bytes, with its end. They are the link's from then on.</param>
+    /// <returns>False when no paired phone is there, or when too many lines wait.</returns>
+    public bool Say(byte[] line)
+    {
+        lock (_toSay)
+        {
+            if (!IsTrusted || _toSay.Count >= MostToSay)
+            {
+                return false;
+            }
+
+            _toSay.Enqueue(line);
+            return true;
+        }
+    }
+
+    /// <summary>Has the phone told a line's bytes. The link's own thread.</summary>
     /// <returns>False when no paired phone listens.</returns>
     public bool Tell(ReadOnlySpan<byte> text)
     {
@@ -411,7 +438,20 @@ internal sealed class PhoneLink
             failure = End(packets);
         }
 
+        if (failure is null && packets.Waiting == 0 && Service.IsHeard && TakeLineToSay() is byte[] line)
+        {
+            Tell(line);
+        }
+
         return failure ?? (packets.Pump() ? null : "data not sent");
+    }
+
+    private byte[]? TakeLineToSay()
+    {
+        lock (_toSay)
+        {
+            return _toSay.TryDequeue(out byte[]? line) ? line : null;
+        }
     }
 
     /// <summary>Does what was asked from another thread, and has the watch found whenever it is on with no phone.</summary>
@@ -423,6 +463,7 @@ internal sealed class PhoneLink
             Erase(ref _key);
             Erase(ref _newKey);
             _forgets = false;
+            PhoneForgotten?.Invoke();
         }
 
         if (packets.Link >= 0)
@@ -532,6 +573,11 @@ internal sealed class PhoneLink
         if (isOn && _newKey is not null)
         {
             // The phone that was paired before is not known any more.
+            if (_key is not null)
+            {
+                PhoneForgotten?.Invoke();
+            }
+
             Erase(ref _key);
             _key = _newKey;
             _newKey = null;
@@ -589,6 +635,10 @@ internal sealed class PhoneLink
         Erase(ref _newKey);
         Service.Forget();
         Pairing.Begin(null);
+        lock (_toSay)
+        {
+            _toSay.Clear();
+        }
     }
 
     private static void Erase(ref byte[]? key)

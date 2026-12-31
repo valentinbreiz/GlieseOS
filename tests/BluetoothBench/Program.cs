@@ -30,6 +30,7 @@ internal static class Program
         LinkChecks.Run();
         SwitchChecks.Run();
         TrustChecks.Run();
+        NotificationChecks.Run();
         Speeds();
         LineAlone();
         LineRefused();

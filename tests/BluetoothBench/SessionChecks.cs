@@ -5,6 +5,7 @@ using System.Text;
 using GlieseOS.Drivers.Bench.Models;
 using GlieseOS.Drivers.Bluetooth;
 using GlieseOS.Drivers.Bluetooth.Link;
+using GlieseOS.Notifications;
 
 namespace GlieseOS.Tests;
 
@@ -21,7 +22,14 @@ internal static class SessionChecks
         FakeDelay delay = new();
         PhoneLink link = new(new HciPort(new SessionLine(session, delay), delay), ChipAddress, "Espruino Gliese", static bytes => bytes.Clear(), new ListLog(), () => delay.Total);
         List<string> lines = [];
-        link.Service.LineCame = line => lines.Add(Encoding.Latin1.GetString(line));
+        NotificationBook book = new(static () => 0);
+        PhoneFeed feed = new(book);
+        feed.Join(link);
+        link.Service.LineCame = line =>
+        {
+            lines.Add(Encoding.Latin1.GetString(line));
+            feed.Take(line);
+        };
 
         bool mayCome = false;
         session.PhoneMayCome = () => mayCome;
@@ -52,8 +60,9 @@ internal static class SessionChecks
         Check.Null(link.Code, "and is not any more");
         Check.Equal(2, link.Links, "the phone came twice");
         Check.That(link.IsTrusted && link.HasPhone, "and is trusted at the end");
-        Check.Equal(3, lines.Count, "its lines came");
-        Check.That(lines.Count == 3 && lines[2].EndsWith("A long message. \"})", StringComparison.Ordinal), "the last one whole");
+        Check.Equal(4, lines.Count, "its lines came");
+        Check.That(lines.Count == 4 && lines[2].EndsWith("A long message. \"})", StringComparison.Ordinal), "the long one whole");
+        Check.That(book.All() is [{ Title: "Zoé", App: "Messages" } last, { Title: "Someone" }] && last.Text.EndsWith("crêpe.\nÀ tout à l'heure", StringComparison.Ordinal), "and its two notifications are kept, the last one first");
         Check.Equal(1, link.Pairing.Successes, "after one pairing");
         Check.Equal(0, link.Pairing.Failures + link.KeysMissing + link.Packets!.Dropped + link.Port.Noise, "and nothing went wrong");
     }

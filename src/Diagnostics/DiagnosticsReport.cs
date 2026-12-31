@@ -19,6 +19,7 @@ using GlieseOS.Drivers.Touch;
 using GlieseOS.Drivers.Wifi;
 using GlieseOS.Drivers.Wifi.Wpa;
 using GlieseOS.Hardware;
+using GlieseOS.Notifications;
 using GlieseOS.Network;
 using GlieseOS.Shell.Watch;
 using GlieseOS.Timekeeping;
@@ -455,6 +456,8 @@ internal static class DiagnosticsReport
         Line(report, $"pairings: {link.Pairing.Successes} done, {link.Pairing.Failures} failed (last {link.Pairing.LastFailure:X2}), random {link.Random.Draws} drawn {link.Random.Failures} not");
         Line(report, $"requests: {link.Service.Server.Requests}, {link.Service.Server.Refusals} refused (last {link.Service.Server.LastRefusal:X2}), messages of {link.Service.Server.MessageLength}, {(link.Service.IsHeard ? "listens" : "does not listen")}");
         Line(report, $"lines: {link.Service.Lines} in {link.Service.Bytes} bytes, {link.Service.TooLong} too long");
+        NotificationBook book = PhoneNotifications.Book;
+        Line(report, $"notifications: {book.Came} came, {book.All().Length} kept, {book.DismissedHere} dismissed here, {book.TakenBack} taken back by the phone, {PhoneNotifications.Feed.Unreadable} lines not read");
         Line(report, $"packets: {link.Packets?.Taken} taken, {link.Packets?.Dropped} dropped, {link.Packets?.Refused} refused, {link.Port.Lost} lost");
     }
 

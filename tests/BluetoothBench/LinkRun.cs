@@ -1,11 +1,13 @@
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using GlieseOS.Drivers;
 using GlieseOS.Drivers.Bluetooth;
 using GlieseOS.Drivers.Bluetooth.Link;
+using GlieseOS.Notifications;
 
 namespace GlieseOS.Tests;
 
@@ -31,7 +33,15 @@ internal static class LinkRun
         RandomFiller random = record is null ? RandomNumberGenerator.Fill : static bytes => bytes.Clear();
         long start = Stopwatch.GetTimestamp();
         PhoneLink link = new(new HciPort(line, new Pause()), s_chipAddress, "Espruino Gliese", random, new Output(), () => (ulong)Stopwatch.GetElapsedTime(start).TotalMicroseconds);
-        link.Service.LineCame = text => Say("line", Encoding.Latin1.GetString(text));
+        NotificationBook book = new(static () => Environment.TickCount64);
+        PhoneFeed feed = new(book);
+        feed.Join(link);
+        link.Service.LineCame = text =>
+        {
+            Say("line", Encoding.Latin1.GetString(text));
+            feed.Take(text);
+        };
+        int revision = book.Revision;
 
         string? order = null;
         Thread reader = new(() =>
@@ -68,6 +78,12 @@ internal static class LinkRun
                 Say("state", $"{state}, end {link.LastEnd:X2}, missing {link.KeysMissing}, failure {link.Pairing.LastFailure:X2}");
             }
 
+            if (book.Revision != revision)
+            {
+                revision = book.Revision;
+                Say("book", string.Join(" / ", Array.ConvertAll(book.All(), one => $"{one.Id}|{one.App}|{one.Title}|{one.Text.Replace('\n', '~')}")));
+            }
+
             string? asked = Interlocked.Exchange(ref order, null);
             if (asked == "end")
             {
@@ -91,6 +107,14 @@ internal static class LinkRun
             else if (asked == "forget")
             {
                 link.Forget();
+            }
+            else if (asked == "dismiss all")
+            {
+                book.DismissAll();
+            }
+            else if (asked is not null && asked.StartsWith("dismiss ", StringComparison.Ordinal))
+            {
+                book.Dismiss(int.Parse(asked.AsSpan(8), CultureInfo.InvariantCulture));
             }
             else if (asked is not null && asked.StartsWith("tell ", StringComparison.Ordinal))
             {

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the watch shows over its face when the phone has a notification: its app at the top, who wrote, what it says. -->
+<Screen title="Notification" onBack="close">
+  <Label id="title" wrap="true" />
+  <TextArea id="text" />
+  <Label id="others" color="dim" />
+  <Button text="Dismiss" quiet="true" onClick="dismiss" />
+</Screen>

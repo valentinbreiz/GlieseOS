@@ -6,6 +6,7 @@ using Cosmos.Kernel.HAL.DriverKit.Buses.Platform;
 using Cosmos.Kernel.HAL.DriverKit.Threading;
 using GlieseOS.Drivers.Bluetooth.Link;
 using GlieseOS.Drivers.Serial;
+using GlieseOS.Notifications;
 
 namespace GlieseOS.Drivers.Bluetooth;
 
@@ -89,6 +90,7 @@ internal sealed class Bcm4381BluetoothDriver : Driver
         RandomFiller random = RandomNumberGenerator.Fill;
 #endif
         PhoneLink link = new(chip.Port, chip.Address, WatchName, random, host, now);
+        PhoneNotifications.Use(link);
         if (link.Start() is null && !binding.TrySchedulePeriodic(PeriodMilliseconds, binding.CreateWorkItem(() => Serve(link, host))))
         {
             link.Stop("this kernel has no worker to serve the link");
