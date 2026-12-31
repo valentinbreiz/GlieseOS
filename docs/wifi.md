@@ -223,9 +223,9 @@ The watch has no serial port. A kernel built with `-p:NetworkDiagnostics=true` l
 nc <the watch's address> 2323
 ```
 
-Settings shows the address. The report has a part for the devices and why one has no driver, the kernel's timer and threads, the watch's clock, what the face costs, the network, the [battery](battery.md), the [crown](crown.md), the [vibrator](vibrator.md), the [touchscreen](touch.md), the chip and its firmware, the scan with the networks heard, the join, the frames, the card's bus, and the stages the drivers named as they started. Its last line is `end`: without it the report was cut. It is made when a connection comes, so another connection reads newer figures. The watch reads nothing of what it is sent.
+Settings shows the address. The report has a part for the devices and why one has no driver, the kernel's timer and threads, the watch's clock, what the face costs, the network, the [battery](battery.md), the [crown](crown.md), the [vibrator](vibrator.md), the [touchscreen](touch.md), the chip and its firmware, the scan with the networks heard, the join, the frames, the card's bus, the [Bluetooth](bluetooth.md) chip, and the stages the drivers named as they started. Its last line is `end`: without it the report was cut. It is made when a connection comes, so another connection reads newer figures. The watch reads nothing of what it is sent.
 
-Anyone on the network can read it. It holds the names of the networks heard and no passphrase. A build that is not told listens on nothing.
+Anyone on the network can read it. It holds the names of the networks heard, the chip's Bluetooth address, and no passphrase. A build that is not told listens on nothing.
 
 A watch that is on no network cannot say it there: Settings shows why it is not. If it stops while the drivers start, the last line on the panel is the stage it stopped at.
 

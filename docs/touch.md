@@ -32,12 +32,14 @@ synthetic:pixel-watch-3     PixelWatch3Driver   the machine: publishes its devic
     i2c:4a84000-75          Pat9126Driver       the sensor of the crown (crown.md)
   platform:i2c@4a80000      GeniI2cDriver       the second I2C bus, on an engine of its own
     i2c:4a80000-43          Cs40l26Driver       the chip of the vibrator (vibrator.md)
+  platform:serial@4a94000   GeniUartDriver      a serial line, on an engine of its own
+    platform:bluetooth@4a94000  Bcm4381BluetoothDriver  the Bluetooth chip (bluetooth.md)
 ```
 
 | Folder | What is in it |
 |---|---|
 | `Machine/` | Which machine this is, read from the device tree, and the description of the watch: the addresses above, as nodes |
-| `Qualcomm/` | The SW5100's side: its clock votes, its pins, and an I2C master on a serial engine in FIFO mode |
+| `Qualcomm/` | The SW5100's side: its clock votes, its pins, and an I2C master and a UART on a serial engine in FIFO mode |
 | `I2c/` | What Cosmos's kit has no word for yet: an I2C device's identity, a match on it, and the bus as its driver sees it |
 | `Touch/` | The NT38350's protocol, the touchscreen as a pointer, and where the pointer goes on the screen |
 | `Bench/` | Models of the hardware and a scripted finger, only in a bench build |
