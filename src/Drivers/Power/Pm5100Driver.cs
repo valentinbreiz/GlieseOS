@@ -6,8 +6,9 @@ namespace GlieseOS.Drivers.Power;
 
 /// <summary>
 /// The driver of the watch's power chip, over Cosmos's driver kit: it checks what the chip is
-/// and leaves it on its node (<see cref="Pm5100"/>), for whoever wants the battery to read, and
-/// its pin for the driver of the vibrator's chip (<see cref="Pm5100Pin"/>).
+/// and leaves it on its node (<see cref="Pm5100"/>), for whoever wants the battery to read, its
+/// pin for the driver of the vibrator's chip (<see cref="Pm5100Pin"/>), and the reason of a restart
+/// for the power menu (<see cref="Pm5100RestartReason"/>).
 /// <see cref="Probe"/> runs in thread context.
 /// </summary>
 [Driver]
@@ -36,7 +37,8 @@ internal sealed class Pm5100Driver : Driver
             return ProbeResult.Declined("no bus on the node");
         }
 
-        Pm5100 chip = new(access, new KitHost(binding, DriverTrace.Battery));
+        KitHost host = new(binding, DriverTrace.Battery);
+        Pm5100 chip = new(access, host);
         string? failure = chip.Start();
         if (failure is not null)
         {
@@ -46,6 +48,8 @@ internal sealed class Pm5100Driver : Driver
         binding.DriverState = chip;
         Pm5100.Use(chip);
         Pm5100Pin.UseForVibrator(new Pm5100Pin(access, VibratorPin));
+        Pm5100RestartReason reason = new(access, host);
+        Pm5100RestartReason.Use(reason.Start() ? reason : null);
         return ProbeResult.Bound;
     }
 
@@ -56,6 +60,7 @@ internal sealed class Pm5100Driver : Driver
         {
             Pm5100.Use(null);
             Pm5100Pin.UseForVibrator(null);
+            Pm5100RestartReason.Use(null);
         }
     }
 }

@@ -6,8 +6,8 @@ namespace GlieseOS.Shell;
 
 /// <summary>
 /// What a device asks over everything else once its main button was held
-/// (<see cref="MainButton"/>): to restart, to shut down, or nothing. A shell puts it on its panel,
-/// and the vibrator says it is there.
+/// (<see cref="MainButton"/>): to restart, to shut down, to restart into fastboot where the device
+/// can, or nothing. A shell puts it on its panel, and the vibrator says it is there.
 /// </summary>
 internal sealed class PowerMenu
 {
@@ -26,7 +26,8 @@ internal sealed class PowerMenu
         Host = new AppHost("Power", width, LayoutFile, EmbeddedFiles.ReadText(LayoutFile));
         Host.On("restart", OnRestart);
         Host.On("shutDown", OnShutDown);
-        _dialog = Host.Find("menu");
+        Host.On("fastboot", OnFastboot);
+        _dialog = Host.Find(MachinePower.HasFastboot ? "menuWithFastboot" : "menu");
         _dialog.Visible = true;
         Vibrator.Knock();
     }
@@ -43,11 +44,24 @@ internal sealed class PowerMenu
         SayRefused(MachinePower.ShutDown());
     }
 
-    /// <summary>The device is still on: the menu stays, and says so.</summary>
+    private void OnFastboot()
+    {
+        Host.Log("fastboot");
+        string failure = MachinePower.RestartToFastboot();
+        Host.Log(failure);
+        Say($"Not restarted: {failure}.");
+    }
+
     private void SayRefused(int answer)
     {
         Host.Log($"refused, {answer}");
-        _dialog.Text = $"The firmware refused ({answer}).";
+        Say($"The firmware refused ({answer}).");
+    }
+
+    /// <summary>The device is still on: the menu stays, and says so.</summary>
+    private void Say(string text)
+    {
+        _dialog.Text = text;
         _dialog.Visible = true;
     }
 }

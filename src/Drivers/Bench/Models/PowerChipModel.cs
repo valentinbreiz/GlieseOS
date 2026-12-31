@@ -8,17 +8,20 @@ namespace GlieseOS.Drivers.Bench.Models;
 /// A model of the watch's power chip, as far as its registers are used: a watch on its charger,
 /// its battery at 4319 mV as the bootloader said of one. The registers that name the chip's
 /// model and revision, and those of the charger's paths, hold made-up numbers. It takes a write
-/// to the pin that lets the vibrator's chip run, and to nothing else.
+/// to the pin that lets the vibrator's chip run, to the reason of a restart, and to nothing else.
 /// </summary>
 internal sealed class PowerChipModel
 {
-    /// <summary>The peripherals the model has: the chip's name, the keys, the charger's four, the gauge, the memory that has the battery's resistor, pin 13.</summary>
-    public static readonly byte[] Peripherals = [0x01, 0x13, 0x26, 0x27, 0x28, 0x29, 0x4F, 0x77, Pin];
+    /// <summary>The peripherals the model has: the chip's name, the keys, the charger's four, the gauge, the memory that has the reason of a restart, the one that has the battery's resistor, pin 13.</summary>
+    public static readonly byte[] Peripherals = [0x01, 0x13, 0x26, 0x27, 0x28, 0x29, 0x4F, 0x71, 0x77, Pin];
 
     /// <summary>Pin 13, and the registers of it that take a write.</summary>
     public const byte Pin = 0x94;
     private const ushort FirstWritten = 0x9440;
     private const ushort LastWritten = 0x9446;
+
+    /// <summary>The byte that has the reason of a restart, whose lowest bit is something else's.</summary>
+    public const ushort RestartReason = 0x7148;
 
     private readonly BenchLedger _ledger;
 
@@ -39,6 +42,8 @@ internal sealed class PowerChipModel
         [0x4F09] = 0x00,
         [0x4F0A] = 0x03,
         [0x4F46] = 0x80,
+        [0x7144] = 0x04,
+        [RestartReason] = 0x01,
         [0x7745] = 38,
         [0x7746] = 0x00,
         [0x9404] = 0x10,
@@ -57,6 +62,9 @@ internal sealed class PowerChipModel
 
     /// <summary>Called once a register was written.</summary>
     public Action? Changed { get; set; }
+
+    /// <summary>Called with the reason of a restart once it was written.</summary>
+    public Action<byte>? ReasonWritten { get; set; }
 
     /// <summary>The same for a write.</summary>
     public Dictionary<ushort, SpmiStatus> WriteRefusals { get; } = [];
@@ -98,7 +106,7 @@ internal sealed class PowerChipModel
 
     public void Write(ushort address, byte value)
     {
-        if (address is < FirstWritten or > LastWritten)
+        if (address is (< FirstWritten or > LastWritten) and not RestartReason)
         {
             _ledger.Violation($"power chip: write of 0x{value:X2} to 0x{address:X4}");
             return;
@@ -106,6 +114,10 @@ internal sealed class PowerChipModel
 
         _registers[address] = value;
         Changed?.Invoke();
+        if (address == RestartReason)
+        {
+            ReasonWritten?.Invoke(value);
+        }
     }
 
     public byte Read(ushort address)

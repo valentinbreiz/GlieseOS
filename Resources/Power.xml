@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What the device asks over everything else once its main button was held. -->
+<!-- What the device asks over everything else once its main button was held: the second dialog
+     on a device that can restart into fastboot, the first on any other. -->
 <Screen title="">
   <Dialog id="menu" title="Power">
     <Button text="Restart" onClick="restart" />
     <Button text="Shut down" onClick="shutDown" />
+  </Dialog>
+  <Dialog id="menuWithFastboot" title="Power">
+    <Button text="Restart" onClick="restart" />
+    <Button text="Shut down" onClick="shutDown" />
+    <Button text="Fastboot" onClick="fastboot" />
   </Dialog>
 </Screen>
