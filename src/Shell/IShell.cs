@@ -13,8 +13,14 @@ internal interface IShell
     /// <summary>How long the loop waits after a pass that had nothing to draw, in milliseconds. 0 for not at all.</summary>
     uint IdleWait { get; }
 
-    /// <summary>How long after a collection the loop asks for the next one, in milliseconds.</summary>
+    /// <summary>
+    /// How long after a collection the loop asks for the next one, in milliseconds. It asks sooner
+    /// when the memory in use has grown a lot since.
+    /// </summary>
     long CollectPeriod { get; }
+
+    /// <summary>Whether the garbage can be collected now: a collection holds the loop.</summary>
+    bool CanCollect { get; }
 
     /// <summary>What the device runs, which the loop tells where its time and its memory went.</summary>
     ProcessTable Processes { get; }

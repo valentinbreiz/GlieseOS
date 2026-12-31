@@ -26,6 +26,13 @@ namespace GlieseOS;
 /// </summary>
 public class Kernel : Sys.Kernel
 {
+    /// <summary>
+    /// How much the memory in use may grow by before the garbage is collected without waiting for
+    /// its time, in bytes. A loop that does not sleep makes hundreds of thousands of passes a
+    /// second on the watch: a few bytes left at each fill its memory within a minute.
+    /// </summary>
+    private const ulong MostGrowth = 32 * 1024 * 1024;
+
     private IShell? _shell;
 
     public Kernel()
@@ -86,6 +93,7 @@ public class Kernel : Sys.Kernel
         // inside one call. It ends when the kernel stops.
         bool announced = false;
         long collected = Environment.TickCount64;
+        ulong freePages = MemoryDiagnostics.FreePages;
         try
         {
             while (!Stopped)
@@ -98,12 +106,14 @@ public class Kernel : Sys.Kernel
                 // found no memory: the garbage of the frames would pile up until then. What is
                 // left after one is what the processes hold.
                 long now = Environment.TickCount64;
-                if (now - collected >= shell.CollectPeriod)
+                bool hasGrown = MemoryDiagnostics.FreePages + (MostGrowth / MemoryDiagnostics.PageSizeBytes) <= freePages;
+                if (shell.CanCollect && (hasGrown || now - collected >= shell.CollectPeriod))
                 {
                     MemoryDiagnostics.Collect();
                     GCMemoryInfo heap = GC.GetGCMemoryInfo();
                     shell.Processes.CountMemory(heap.HeapSizeBytes - heap.FragmentedBytes);
                     collected = now;
+                    freePages = MemoryDiagnostics.FreePages;
                 }
 
                 Battery.Step();
