@@ -19,23 +19,30 @@ internal sealed class BatteryMark : Component
     private const int BoltGap = 6;
 
     private string _text = string.Empty;
+
+    /// <summary>The percentage the text says, -1 before the first one.</summary>
+    private int _percent = -1;
     private bool _bolt;
 
     public BatteryMark() : base(0, 0, MarkWidth, MarkHeight)
     {
     }
 
-    /// <summary>Shows another battery, when it reads differently.</summary>
+    /// <summary>
+    /// Shows another battery, when it reads differently. The face calls it at each pass of the
+    /// kernel's loop, so the text is made only once the percentage is another one: made each time,
+    /// it filled 13 MB of the watch's memory a second.
+    /// </summary>
     /// <returns>True when it does.</returns>
     public bool Show(BatteryStatus battery)
     {
-        string text = battery.PercentText;
-        if (text == _text && battery.IsPluggedIn == _bolt)
+        if (battery.Percent == _percent && battery.IsPluggedIn == _bolt)
         {
             return false;
         }
 
-        _text = text;
+        _percent = battery.Percent;
+        _text = battery.PercentText;
         _bolt = battery.IsPluggedIn;
         MarkDirty();
         return true;
