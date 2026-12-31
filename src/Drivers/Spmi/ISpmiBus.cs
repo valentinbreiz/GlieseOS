@@ -5,7 +5,8 @@ namespace GlieseOS.Drivers.Spmi;
 /// <summary>
 /// An SPMI bus, seen from what reads the devices on it: one read at a time, from thread
 /// context. It has no write. What sits on such a bus is a power chip, which holds the
-/// machine's voltages and its battery's charge, and nothing here has a reason to change them.
+/// machine's voltages and its battery's charge. The battery's is the chip's own to see to, and
+/// a voltage is asked of the RPM, which shares them out (<c>RpmLink</c>).
 /// </summary>
 internal interface ISpmiBus
 {

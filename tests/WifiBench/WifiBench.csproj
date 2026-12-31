@@ -88,6 +88,7 @@
     <Compile Include="..\..\src\Drivers\Power\Pm5100.cs" Link="Drivers\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\BenchLedger.cs" Link="Models\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\PowerChipModel.cs" Link="Models\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Drivers\Bench\Models\PowerLinesModel.cs" Link="Models\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\SpmiArbiterModel.cs" Link="Models\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\ModelAccessPoint.cs" Link="Models\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Drivers\Bench\Models\ModelNetwork.cs" Link="Models\%(Filename)%(Extension)" />

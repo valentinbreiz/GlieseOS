@@ -13,14 +13,8 @@ namespace GlieseOS.Hardware;
 /// </summary>
 internal static class Crown
 {
-    /// <summary>
-    /// The sensor's steps in a turn of the crown. A guess, until one is turned: the watch's own
-    /// sources name that number as the sensor's usual count, and do not say of what.
-    /// </summary>
-    private const int StepsPerTurn = 350;
-
-    /// <summary>The notches a turn is made to count for. One is a number of a picker: a turn is a day's hours.</summary>
-    private const int NotchesPerTurn = 24;
+    /// <summary>The sensor's steps in a notch, which is a number of a picker. Set by feel on a watch: 15 was a little fast.</summary>
+    private const int StepsPerNotch = 18;
 
     /// <summary>The time between two looks at the key.</summary>
     private const long KeyPeriodMilliseconds = 10;
@@ -54,9 +48,9 @@ internal static class Crown
             sensor.PollIfDue();
         }
 
-        s_rest += sensor.Take() * NotchesPerTurn * PointerManager.WheelNotch;
-        int turned = s_rest / StepsPerTurn;
-        s_rest -= turned * StepsPerTurn;
+        s_rest += sensor.Take() * PointerManager.WheelNotch;
+        int turned = s_rest / StepsPerNotch;
+        s_rest -= turned * StepsPerNotch;
         return turned;
     }
 

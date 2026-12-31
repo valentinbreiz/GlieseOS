@@ -45,7 +45,7 @@ make run-watch    # build, then open it as a watch
 The drivers were tried on one watch, of 41 mm, but for the crown's. They are written on Cosmos's driver kit, and also run against models of the hardware, on Linux and in a virtual machine.
 
 - [Touchscreen](docs/touch.md): the I2C bus of the SW5100 and the touch controller on it, which Cosmos takes as a pointer.
-- [Crown](docs/crown.md): it scrolls, and picks a time. Turning it was not seen to work on the watch yet.
+- [Crown](docs/crown.md): it scrolls, and picks a time.
 - [WiFi](docs/wifi.md): the SD controller, the chip and its firmware. The watch joined a WPA2 network and got its address there. The network's name and passphrase are told to the build. The firmware is Broadcom's and is not in this repository.
 - [Battery](docs/battery.md): how full it is, on the face, and the details in About.
 

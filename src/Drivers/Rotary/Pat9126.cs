@@ -153,7 +153,9 @@ internal sealed class Pat9126
         if (status == I2cStatus.Done)
         {
             int value = ((high & HighMask) << HighShift) | low;
-            counts = (value & SignBit) == 0 ? value : value - Range;
+
+            // The way the sensor sits in the watch, it counts down when the crown turns towards the end.
+            counts = -((value & SignBit) == 0 ? value : value - Range);
         }
 
         return status;

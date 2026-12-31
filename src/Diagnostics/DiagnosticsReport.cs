@@ -94,6 +94,7 @@ internal static class DiagnosticsReport
 #endif
         Part(report, "start: battery", static text => WriteStages(text, DriverTrace.Battery));
         Part(report, "start: touch", static text => WriteStages(text, DriverTrace.Touch));
+        Part(report, "start: supplies", static text => WriteStages(text, DriverTrace.Supplies));
         Part(report, "start: crown", static text => WriteStages(text, DriverTrace.Crown));
         Part(report, "start: wifi", static text => WriteStages(text, DriverTrace.Wifi));
         Line(report, string.Empty);
