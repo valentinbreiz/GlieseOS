@@ -77,11 +77,11 @@ internal sealed class CrownSensorModel : II2cSlave
 
     public byte this[byte register] => _registers[register];
 
-    /// <summary>Turns the crown by that many steps, positive towards the end of a list.</summary>
+    /// <summary>Turns the crown by that many steps, positive towards the end of a list. The sensor counts them down, as on the watch.</summary>
     public void Turn(int steps)
     {
         // With no light there is nothing to see move.
-        _turned += IsLit ? steps : 0;
+        _turned -= IsLit ? steps : 0;
     }
 
     /// <inheritdoc/>

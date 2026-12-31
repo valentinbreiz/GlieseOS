@@ -25,7 +25,7 @@ internal sealed class ScriptedTouch : II2cSlave
     private const long TurnAt = 17000;
     private const long EndAt = 20000;
 
-    /// <summary>How far the crown turns, a few steps at each report: some seven notches.</summary>
+    /// <summary>How far the crown turns, a few steps at each report: some five notches.</summary>
     private const int TurnSteps = 100;
     private const int TurnStepsAReport = 4;
 
