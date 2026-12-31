@@ -42,6 +42,9 @@ internal sealed class SdhciMsmBoard
 
     public uint HostWakePin { get; }
 
+    /// <summary>The line of the power chip the bus has its voltage from, 0 when it is not known: named when the bus does not start.</summary>
+    public uint SupplyLine { get; init; }
+
     /// <summary>The registers a bench puts in the place of the node's memory windows.</summary>
     public IRegisterProvider? Bench { get; }
 }

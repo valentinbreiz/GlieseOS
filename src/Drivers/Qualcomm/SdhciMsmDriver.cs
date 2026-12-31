@@ -1,7 +1,9 @@
 using System;
 using Cosmos.Kernel.HAL.DriverKit;
 using Cosmos.Kernel.HAL.DriverKit.Buses.Platform;
+using GlieseOS.Drivers.Power;
 using GlieseOS.Drivers.Sdio;
+using GlieseOS.Drivers.Wifi;
 
 namespace GlieseOS.Drivers.Qualcomm;
 
@@ -58,6 +60,10 @@ internal sealed class SdhciMsmDriver : Driver
         string? failure = bus.Start();
         if (failure is not null)
         {
+            // No card, so no driver of the chip's to say it: the screens that show the network
+            // have it from here. A watch that is on none has no other way to tell.
+            string? supply = board.SupplyLine == 0 ? null : Pm5100Lines.Current?.Describe(board.SupplyLine);
+            WifiStatus.Problem = supply is null ? failure : $"{failure}, {supply}";
             return ProbeResult.Failed(failure);
         }
 

@@ -5,16 +5,19 @@ namespace GlieseOS.Drivers.Bench.Models;
 
 /// <summary>
 /// A model of the half of the watch's power chip that has its low-dropout lines, as far as they
-/// are read: the one that is always on and the one of the crown's laser, off until the RPM
-/// turns it on. The bytes that name a line's kind are made up.
+/// are read: the one that is always on, the one of the WiFi chip's bus, which the boot firmware
+/// leaves on, and the one of the crown's laser, off until the RPM turns it on. The bytes that
+/// name a line's kind are made up.
 /// </summary>
 internal sealed class PowerLinesModel
 {
-    /// <summary>The peripherals the model has: line 21, then line 28.</summary>
-    public static readonly byte[] Peripherals = [0x54, 0x5B];
+    /// <summary>The peripherals the model has: lines 17, 21 and 28.</summary>
+    public static readonly byte[] Peripherals = [0x50, 0x54, 0x5B];
 
+    private const ushort WifiLine = 0x5000;
     private const ushort KnownLine = 0x5400;
     private const ushort LaserLine = 0x5B00;
+    private const uint WifiNumber = 17;
     private const uint LaserNumber = 28;
 
     private readonly BenchLedger _ledger;
@@ -23,6 +26,7 @@ internal sealed class PowerLinesModel
     public PowerLinesModel(BenchLedger ledger)
     {
         _ledger = ledger;
+        Set(WifiLine, 1800, on: true);
         Set(KnownLine, 1800, on: true);
         Set(LaserLine, 0, on: false);
     }
@@ -31,15 +35,23 @@ internal sealed class PowerLinesModel
     public Dictionary<ushort, SpmiStatus> Refusals { get; } = [];
 
     /// <summary>Whether the crown's laser has its voltage.</summary>
-    public bool LaserIsOn => (_registers[LaserLine + 0x46] & 0x80) != 0;
+    public bool LaserIsOn => IsOn(LaserLine);
+
+    /// <summary>Whether the bus of the WiFi chip has its voltage.</summary>
+    public bool WifiIsOn => IsOn(WifiLine);
 
     /// <summary>Does what the RPM was asked.</summary>
     public void Turn(uint line, uint microvolts, bool on)
     {
-        if (line == LaserNumber)
+        if (line is WifiNumber or LaserNumber)
         {
-            Set(LaserLine, (int)(microvolts / 1000), on);
+            Set(line == WifiNumber ? WifiLine : LaserLine, (int)(microvolts / 1000), on);
         }
+    }
+
+    private bool IsOn(ushort line)
+    {
+        return (_registers[(ushort)(line + 0x46)] & 0x80) != 0;
     }
 
     public byte Read(ushort address)

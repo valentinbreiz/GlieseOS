@@ -79,12 +79,12 @@ internal sealed class TouchBenchDriver : Driver
             new SpmiArbiterModel(ledger, new PowerChipModel(ledger), PixelWatch3Driver.PowerBusEnvironment, lines));
         binding.PublishChild(new PlatformIdentity($"spmi@{PixelWatch3Driver.PowerBusBase:x}", [SpmiArbiterDriver.Compatible]), [], [], power);
 
-        RpmSupply laser = PixelWatch3Supplies.CrownLaser;
-        RpmBoard rpm = new([laser], new RpmModel(ledger, lines, laser.Line, laser.Millivolts * 1000));
+        RpmBoard rpm = new(PixelWatch3Supplies.All, new RpmModel(ledger, lines, PixelWatch3Supplies.All));
         binding.PublishChild(new PlatformIdentity($"rpm@{PixelWatch3Driver.RpmMemoryBase:x}", [RpmDriver.Compatible]), [], [], rpm);
 
         // No memory window: the bus's driver takes its registers from the board's bench.
-        binding.PublishChild(new PlatformIdentity($"i2c@{PixelWatch3Driver.TouchBusBase:x}", [GeniI2cDriver.Compatible]), [], [], board);
+        SimpleBus buses = new(new SimpleBus.Device(new PlatformIdentity($"i2c@{PixelWatch3Driver.TouchBusBase:x}", [GeniI2cDriver.Compatible]), [], board));
+        binding.PublishChild(new PlatformIdentity(PixelWatch3Driver.BusesAddress, [SimpleBusDriver.Compatible]), [], [], buses);
         return ProbeResult.Bound;
     }
 }
