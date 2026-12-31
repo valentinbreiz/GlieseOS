@@ -47,7 +47,7 @@ The download is over HTTPS, and the server's certificate is checked, its dates i
 
 What rings belongs to the system and not to the app (`src/Timekeeping/`): an app that is left ends, and an alarm rings all the same. The app sets the alarms and the timer through [an interface](app-architecture.md#what-rings), and removing it from the Store drops them. The stopwatch goes on too: the system keeps for the app when it was started. When an alarm or the timer rings, it takes the whole panel, over the face or whatever app is open, and what it covered comes back as it was. On the phone the two bars stay, and Home does not answer it. The panel goes from black to the accent and back, once a second, until it is answered. Stop ends it. Snooze puts an alarm off for ten minutes, and a timer takes a minute more. Back does the same as Snooze, so that no gesture made by mistake stops an alarm.
 
-The kernel has no driver for a speaker nor for a vibrator: an alarm makes no sound and does not vibrate.
+The watch [vibrates](vibrator.md) with it, a beat each time the panel lights. The kernel has no driver for a speaker, so an alarm makes no sound, nor for a phone's vibrator.
 
 The timer and the stopwatch count on the processor's counter, which setting the clock does not move. The alarms follow the clock the watch shows. One whose minute passed while the kernel waited for an app rings late, up to ten minutes; what a clock that is set goes over does not ring.
 
@@ -154,7 +154,7 @@ The serial log says what the watch shows and what an app does, and once a minute
 ## What is missing
 
 - A storage that lasts. What was installed, Clock included, every setting and every alarm is gone once the watch restarts.
-- A sound, or a vibration, for an alarm.
+- A sound for an alarm.
 - A keyboard. Only an address can be typed, on keys of its own, and a time, a date and a length of time picked. The Text Editor shows a text and writes none, and Files cannot name a folder.
 - `Wasm4` and `GamePad`, the elements of the games.
 - The Store and its apps say "the phone" where they mean the watch: the words are in their modules.

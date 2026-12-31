@@ -12,7 +12,7 @@ Their text is in [Open Sans](https://github.com/googlefonts/opensans), drawn wit
 
 ## Restart and shut down
 
-The device's main button held for 0.8 s opens a menu over whatever is shown, on the watch and on the phone: **Restart**, **Shut down**, or **Cancel**. Back leaves it too, and Home on the phone, and the screen under it comes back as it was. While an alarm rings the button opens nothing, and an alarm that rings takes the menu's place: it is to be answered first.
+The device's main button held for 0.8 s opens a menu over whatever is shown, on the watch and on the phone: **Restart**, **Shut down**, or **Cancel**. The watch [vibrates](vibrator.md) once it is there. Back leaves it too, and Home on the phone, and the screen under it comes back as it was. While an alarm rings the button opens nothing, and an alarm that rings takes the menu's place: it is to be answered first.
 
 <p align="center">
   <img src="images/power-menu.png" width="560" alt="The menu on the watch, which has the whole panel, and on the phone, a card over the home screen">

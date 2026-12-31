@@ -46,6 +46,7 @@ The drivers were tried on one watch, of 41 mm, but for the crown's. They are wri
 
 - [Touchscreen](docs/touch.md): the I2C bus of the SW5100 and the touch controller on it, which Cosmos takes as a pointer.
 - [Crown](docs/crown.md): it scrolls, and picks a time.
+- [Vibrator](docs/vibrator.md): for what rings, what scrolls, and a crown that is held.
 - [WiFi](docs/wifi.md): the SD controller, the chip and its firmware. The watch joined a WPA2 network and got its address there. The network's name and passphrase are told to the build. The firmware is Broadcom's and is not in this repository.
 - [Battery](docs/battery.md): how full it is, on the face, and the details in About.
 

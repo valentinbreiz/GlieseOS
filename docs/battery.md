@@ -7,7 +7,7 @@ The watch's battery is measured by its power chip, a PM5100 from Qualcomm, which
 
 The chip also has the watch's keys, and [the crown](crown.md) is one: it is read there too.
 
-The drivers only read. The chip also makes the voltages the watch runs on, so the bus has no way to write, and the channels that would are not mapped.
+What has to do with the battery is only read. The chip also makes the voltages the watch runs on, so the bus refuses a write anywhere but in the parts of the chip `PixelWatch3Driver` names, and that is one: pin 13, which lets [the vibrator's chip](vibrator.md) run.
 
 ## The percentage
 
