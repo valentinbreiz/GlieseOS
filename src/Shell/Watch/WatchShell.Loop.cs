@@ -62,6 +62,7 @@ internal sealed partial class WatchShell
 
         // The kit's components are created once it has started.
         Gui.Initialize(canvas, WatchFont.Load(lineHeight));
+        Gui.Windows.ComposesChangesOnly = true;
         WatchShell shell = new(canvas, panel, storage, settings)
         {
             // CosmosEnableMouse in the project says whether the kernel reads a pointer: the
@@ -81,8 +82,8 @@ internal sealed partial class WatchShell
 
     public void Draw()
     {
-        // Composing the frame puts what is shown back over the whole screen, so the mark of the
-        // frame before is gone: the pointer is marked on top of it, last.
+        // Composing the frame puts what is shown back over the mark of the frame before: the
+        // pointer is marked on top of it, last.
         long started = Stopwatch.GetTimestamp();
         Gui.Windows.DrawWindows();
         _pointer?.Draw(_canvas);
