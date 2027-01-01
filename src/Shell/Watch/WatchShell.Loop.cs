@@ -29,6 +29,10 @@ internal sealed partial class WatchShell
     private const long ModuleCollectPeriod = 5000;
     private const long RestCollectPeriod = 60000;
 
+    /// <summary>How long after a frame the watch is at rest, and what the loop then waits after each pass, in milliseconds.</summary>
+    private const long RestDelay = 250;
+    private const uint RestWait = 10;
+
     /// <summary>The finger, or the mouse that stands in for it. Null in a kernel built without mouse support.</summary>
     private TouchPointer? _pointer;
 
@@ -36,11 +40,15 @@ internal sealed partial class WatchShell
     private int _frames;
     private long _frameTicks;
 
+    /// <summary>When the last frame was drawn, by <see cref="Timekeeper.Milliseconds"/>.</summary>
+    private long _lastFrame;
+
     /// <summary>
-    /// None: Cosmos's wait halts the CPU until an interrupt, and nothing says yet that the
-    /// watch's timer raises one.
+    /// None under a finger, or while something moves: the next pass is then wanted at once. The
+    /// wait halts the CPU until an interrupt, so there is none either on a kernel whose timer
+    /// raises none: the driver kit has no worker there.
     /// </summary>
-    public uint IdleWait => 0;
+    public uint IdleWait => DriverDiagnostics.HasWorker && !Gui.Pointer.IsLeftButtonDown && Timekeeper.Milliseconds - _lastFrame >= RestDelay ? RestWait : 0;
 
     /// <summary>At once when an app was opened or left: its memory is counted then.</summary>
     public long CollectPeriod => Processes.IsCountDue ? 0 : RunsModule ? ModuleCollectPeriod : RestCollectPeriod;
@@ -62,6 +70,7 @@ internal sealed partial class WatchShell
 
         // The kit's components are created once it has started.
         Gui.Initialize(canvas, WatchFont.Load(lineHeight));
+        Gui.Windows.ComposesChangesOnly = true;
         WatchShell shell = new(canvas, panel, storage, settings)
         {
             // CosmosEnableMouse in the project says whether the kernel reads a pointer: the
@@ -81,12 +90,13 @@ internal sealed partial class WatchShell
 
     public void Draw()
     {
-        // Composing the frame puts what is shown back over the whole screen, so the mark of the
-        // frame before is gone: the pointer is marked on top of it, last.
+        // Composing the frame puts what is shown back over the mark of the frame before: the
+        // pointer is marked on top of it, last.
         long started = Stopwatch.GetTimestamp();
         Gui.Windows.DrawWindows();
         _pointer?.Draw(_canvas);
         _canvas.Display();
+        _lastFrame = Timekeeper.Milliseconds;
         _frames++;
         _frameTicks += Stopwatch.GetTimestamp() - started;
         if (MinuteChanged)

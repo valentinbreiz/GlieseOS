@@ -164,6 +164,7 @@ internal sealed class PhoneShell : IShell
         // components and the shell's own take their frames from the shell's skin, and every
         // component draws its text in the shell's font.
         Gui.Initialize(canvas, ShellFont.Load());
+        Gui.Windows.ComposesChangesOnly = true;
         ShellSkin.Load();
 
         SystemNetwork network = new();
